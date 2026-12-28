@@ -1,0 +1,11 @@
+# I'm the Ruler: pitch card
+
+Greenlit by the Director on 28 Dec 2026. Read `room-notes.md` too: the Director's decisions there are final and win over this card where they differ.
+
+- **Hook:** Rule a country from the phone: pick your nation and era, tap counties, spend a tight budget, and watch a wry ticker and a note-taking moose chronicle your sandbox reign.
+- **Genre:** Mobile-first pixel-art browser sandbox strategy sim, Paradox-lite, no win condition.
+- **Loop:** The clock ticks in real time, one month every few seconds. Tap a county to pause, preview the ripple, and spend budget on levers that shift its pop groups and mood. Resume, watch dated events and the ticker react, and keep debt and county mood in check for bragging-rights streaks.
+- **Look:** Pixel art readable on small phone screens. Sweden 1950 palette of Falu red, birch cream and Baltic blue, brightening by decade. Counties wear tiny felt hats and a small crooked crown marks the tapped county. The start menu has a felt-hatted map, with locked countries as foggy Baltic blue silhouettes.
+- **Tone:** Cosy, wry and gentle, never mean. The ticker addresses the Ruler directly, with dated era headlines and budget-health roasts. The moose takes notes. Example teasers: "Build the People's Home. Mind the moose." and "Coming soon. The moose is negotiating."
+- **Scope (v1):** Start menu with country then era screens reading from a data pack, with only Sweden and Folkhemmet (starting 1950) unlocked and other slots showing coming soon. Real-time clock with pause, slow, normal and fast buttons, and auto-pause on county tap. 21 county tiles with a few pop groups each, three levers, a budget, soft pressure from debt and county mood with no game over, the ticker with dated headlines (the card's text is cut off here; the room also decided: autosave, about 30 fact-checked headlines, predictable ripples to bordering counties, a bragging-rights streak that decays only while the clock runs).
+- **Risks:** Fact-checking Sweden 1950 county data and headlines. Keeping three levers meaningful without a win goal so the sandbox does not feel like a spreadsheet. Tuning clock speeds and debt and mood pressure. Making the menu data pack flexible for future countries and eras. Fitting 21 counties readably on a small phone screen.
