@@ -3,7 +3,7 @@
 // Months are jumped with window.__ruler. Emblem content here is made up and lives only in this file.
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), { spawn } = require('child_process');
-const ROOT = path.join(__dirname, '../../game'), SHOTS = process.argv[2], PART = process.argv[3], PARTS = ['layout', 'thumb', 'close', 'close2', 'preview', 'preview2', 'levers', 'event', 'shield', 'reign'];
+const ROOT = path.join(__dirname, '../../game'), SHOTS = process.argv[2], PART = process.argv[3], PARTS = ['layout', 'thumb', 'close', 'close2', 'preview', 'preview2', 'levers', 'event', 'shield', 'reign', 'money', 'bank', 'save', 'faces'];
 if (!PART) {
   const t = Date.now(); let bad = 0, n = 0, left = PARTS.length;
   for (const p of PARTS) {
@@ -31,7 +31,8 @@ const srv = http.createServer((q, r) => {
   pg.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.text()); }); pg.on('pageerror', e => errs.push(String(e)));
   const shot = async name => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await pg.screenshot({ path: path.join(SHOTS, name + '.png') }); } };
   const S = f => pg.evaluate(f), wait = ms => pg.waitForTimeout(ms);
-  const fresh = async () => { await pg.goto(`http://localhost:${PORT}/`); await pg.waitForFunction(() => window.__ruler); await wait(150); };
+  // A new page and a new reign: the leaving page must not save itself again
+  const fresh = async () => { await pg.evaluate(() => { if (window.__ruler) { __ruler.R.save.write = () => false; localStorage.clear(); } }); await pg.goto(`http://localhost:${PORT}/`); await pg.waitForFunction(() => window.__ruler); await wait(150); };
   // Where a thumb can hit each area right now (page pixels), found by asking the map itself.
   const spots = () => S(() => {
     const m = document.querySelector('#map').getBoundingClientRect(), o = {}; o.none = [];
@@ -63,7 +64,7 @@ const srv = http.createServer((q, r) => {
     const bad = [], vis = [...document.querySelectorAll('button')].filter(b => b.offsetParent && getComputedStyle(b).visibility !== 'hidden' && !b.closest('[inert]'));
     const top = document.querySelector('.veil:last-child'), list = top ? vis.filter(b => top.contains(b)) : vis, r = list.map(b => b.getBoundingClientRect()), name = b => b.getAttribute('aria-label') || b.textContent;
     list.forEach((b, i) => {
-      const q = r[i]; if (q.width < (b.id === 'ver' || b.className === 'x' ? 48 : 56) || q.height < 48 - 0.01) bad.push(name(b) + ' is ' + q.width + 'x' + q.height);
+      const q = r[i]; if (q.width < (b.id === 'ver' || b.className === 'x' || b.className === 'face' ? 48 : 56) || q.height < 48 - 0.01) bad.push(name(b) + ' is ' + q.width + 'x' + q.height);
       if (q.left < 0 || q.right > innerWidth || q.top < 0 || q.bottom > innerHeight) bad.push(name(b) + ' is off screen');
       const hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); if (!hit || hit.closest('button') !== b) bad.push(name(b) + ' is covered');
       r.forEach((p, j) => { if (j > i && q.left < p.right - 0.5 && p.left < q.right - 0.5 && q.top < p.bottom - 0.5 && p.top < q.bottom - 0.5) bad.push(name(b) + ' overlaps ' + name(list[j])); });
@@ -122,6 +123,7 @@ const srv = http.createServer((q, r) => {
     ok(!left.size && !missed.length, '2 each of the 25 opens with a thumb after scrolling, 44 px or more', { left: [...left], missed }); ok(!opened, '2 scrolling never opens a card', String(opened)); await shot('04-south');
     ok(!(await layout()).length, '2 nothing scrolls sideways');
     await tapArea('narke'); await still(); const s0 = await sheet(), c0 = (await probe()).cam.y; await finger(200, 330, -120); const s1 = await sheet(), c1 = (await probe()).cam.y; ok(s0 === 'narke' && s1 === s0 && c1 > c0 + 5, '2 the map still drags above an open card', { s0, s1, c0, c1 });
+    await tapArea('uppland'); await still(); const k0 = (await probe()).cam; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 216, y: 110 }] }); await wait(400); const k1 = (await probe()).cam; await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); ok(k0.x === k1.x && k0.y === k1.y, '2 a resting finger never moves the map under itself', { k0, k1 });
   },
   async close(list = [[1, 'slow'], [2, 'normal']]) { // ---- 4: five ways to close ----
     for (const [sp, name] of list) for (const how of ['check', 'close', 'sea', 'swipe', 'swipe from a button', 'swipe from the shield', 'speed']) {
@@ -129,7 +131,7 @@ const srv = http.createServer((q, r) => {
       const held = await clock(), was = await S(() => __ruler.R.clock.part); await wait(100); const froze = await S(() => __ruler.R.clock.part) === was;
       if (how === 'check') { await S(() => { const a = __ruler.R.area(__ruler.S, 'uppland'); a.wait.tax = 0; __ruler.R.sheet.refresh(__ruler.S); }); await tap('.tax button:not(.in) >> nth=0'); await tap('#sheet .ok'); }
       else if (how === 'close') await tap('#sheet .x'); else if (how === 'speed') await tap('#sheet .back');
-      else if (how === 'sea') { await still(); const p = (await spots()).none; if (!p) { ok(false, '4 no sea to tap'); continue; } await pg.touchscreen.tap(...p); await wait(60); }
+      else if (how === 'sea') { await still(); const p = (await spots()).none; if (!p) { ok(false, '4 no sea to tap'); continue; } await pg.touchscreen.tap(...p); await pg.waitForFunction(() => !__ruler.R.sheet.area(), null, { timeout: 2000 }).catch(() => {}); }
       else await swipe(how === 'swipe' ? '#sheet h1' : how === 'swipe from a button' ? '#sheet .services button:nth-of-type(2)' : '.crest');
       await wait(250); const c = await clock(), gone = await S(() => getComputedStyle(document.querySelector('#sheet')).visibility === 'hidden' && !document.querySelector('.paper') && !document.querySelector('#bar').inert);
       ok(!held.run && froze && gone && await sheet() === null && c.speed === sp && c.run === sp > 0, `4 ${name}: ${how} brings it back`, { held, froze, gone, c });
@@ -152,10 +154,11 @@ const srv = http.createServer((q, r) => {
       const l = await layout(), sum = await S(() => [...document.querySelectorAll('#sheet .sum span')].map(e => e.textContent)), pv = await pg.evaluate(([l, c, id]) => __ruler.R.preview(__ruler.S, id, l, c), [lever, choice, id]);
       await wait(250); await shot(`05-preview-${lever}-${choice}`); await tap('#sheet .x'); await wait(250); const b = await snap();
       await tapArea(id); await tap(`#sheet button[data-l="${lever}"][data-c="${choice}"]`); await tap('#sheet .ok');
-      await pg.evaluate(id => { for (const p of __ruler.R.area(__ruler.S, id).projects) p.left = 0; }, id); const c = await snap(), near = await pg.evaluate(id => __ruler.R.neighbours(__ruler.S, id), id);
+      await pg.evaluate(id => { for (const p of __ruler.R.area(__ruler.S, id).projects) p.left = 0; }, id); // the finished effect
+      const c = await snap(), near = await pg.evaluate(id => __ruler.R.neighbours(__ruler.S, id), id);
       const real = { cost: a.coins - c.coins, per: c.net - a.net, from: a.t[id], to: c.t[id], nb: near.map(n => [n, c.t[n] - a.t[n]]) }, [from, to] = sum[2].split('\u203a').map(s => num(s.trim()));
       ok(!l.length, `5 ${lever} ${choice}: the preview fits`, l); ok(a.all === b.all, `5 ${lever} ${choice}: closing changes nothing`);
-      ok(num(sum[0]) === -real.cost + 0 && num(sum[1]) === Math.round(real.per) && from === Math.round(real.from) && to === Math.round(real.to), `5 ${lever} ${choice}: numbers on screen come true`, { sum, real });
+      ok(num(sum[0]) === -real.cost + 0 && Math.abs(num(sum[1]) - real.per) < 0.051 && from === Math.round(real.from) && to === Math.round(real.to), `5 ${lever} ${choice}: numbers on screen come true`, { sum, real });
       ok(pv.neighbours.length === near.length && pv.neighbours.every(x => Math.abs(real.nb.find(y => y[0] === x.id)[1] - x.points) < 1e-9), `5 ${lever} ${choice}: neighbour points come true`, { pv, real });
       ok(ids.filter(x => x !== id && !near.includes(x)).every(x => a.t[x] === c.t[x]), `5 ${lever} ${choice}: nothing two borders away moves`);
       if (id === 'gotland') ok(near.slice().sort().join() === 'oland,smaland', '5 Gotland reaches Öland and Småland', near);
@@ -175,8 +178,8 @@ const srv = http.createServer((q, r) => {
     const crane = c => tap(`.project button[data-c="${c}"]`), shutP = () => S(() => [...document.querySelectorAll('.project button')].every(b => b.disabled)), stands = () => S(() => document.querySelectorAll('.stands .ic').length);
     await rich(900); await crane('small'); await tap('#sheet .ok'); await wait(250); await tapArea('uppland'); const p1 = await shutP(), s1 = await stands(); await shot('06-building'); await jump(6); const p2 = await shutP(), s2 = await stands(); await rich(900); await crane('big'); await tap('#sheet .ok'); await wait(250); await tapArea('uppland'); await jump(18); const p3 = await shutP(), s3 = await stands();
     ok(p1 && !p2 && p3 && await S(() => __ruler.R.area(__ruler.S, 'uppland').projects.length) === 2, '7 one project at a time, two at most', { p1, p2, p3 }); ok(s1 === 0 && s2 === 1 && s3 === 2, '3 finished projects stand on the band', { s1, s2, s3 }); await wait(300); await shot('07-two-projects');
-    await tap('#sheet .x'); await wait(250); await tapArea('narke'); await rich(40); await crane('big'); const grey = await S(() => !document.querySelector('#sheet .ok').classList.contains('go')); await tap('#sheet .ok');
-    ok(grey && await S(() => document.querySelector('#chest').classList.contains('shake') && __ruler.S.coins === 40 && !__ruler.R.area(__ruler.S, 'narke').projects.length), '7 too few coins: grey check, the chest shakes, nothing is spent');
+    await tap('#sheet .x'); await wait(250); await tapArea('narke'); await rich(-90); await crane('big'); const grey = await S(() => !document.querySelector('#sheet .ok').classList.contains('go')); await tap('#sheet .ok');
+    ok(grey && await S(() => document.querySelector('#chest').classList.contains('shake') && __ruler.S.coins === -90 && !__ruler.R.area(__ruler.S, 'narke').projects.length), '7 past the bank\'s line: grey check, the chest shakes, nothing is spent');
   },
   async event() { // ---- 6: January 1968 ----
     for (const sp of [2, 3]) {
@@ -217,11 +220,79 @@ const srv = http.createServer((q, r) => {
     await wait(200); const e1 = await S(() => [__ruler.R.clock.running(), [...document.querySelectorAll('.spd')].map(b => b.disabled)]); await wait(1300); const e2 = await S(() => [...document.querySelectorAll('.spd')].map(b => b.disabled));
     ok(!e1[0] && e1[1].every(Boolean) && !e2[0] && e2.slice(1).every(Boolean), '10 the clock stops after December 1976, only "new game" is lit', { e1, e2 }); await shot('12-end'); await tap('.spd[data-i="0"]'); await wait(200);
     const g = await S(() => ({ y: __ruler.S.year, m: __ruler.S.month, n: __ruler.S.areas.length, coins: __ruler.S.coins, run: __ruler.R.clock.running(), over: __ruler.S.over, dis: document.querySelectorAll('.spd:disabled').length })); ok(g.y === 1950 && g.m === 1 && g.n === 25 && g.coins === 120 && !g.run && !g.over && !g.dis, '10 "new game" starts again, paused', g);
-    await tap('#chest'); await wait(100); ok(await S(() => document.querySelectorAll('#purse.on div').length === 4), 'the chest opens income and spending');
+    await tap('#chest'); await wait(100); ok(await S(() => document.querySelectorAll('#purse.on div').length === 5), 'the chest opens income and spending');
     await tap('#stamp'); await wait(250); await shot('13-stamp'); ok(await S(() => document.querySelectorAll('.facts li').length === __ruler.R.openFacts().length), '11 the stamp lists every open fact'); await tap('.paper .x');
     await tap('#ver'); await wait(250); await shot('14-changes'); ok(await S(() => !!document.querySelector('.news-list li')), 'the version opens what is new'); await tap('.paper .x');
     await tapArea('vastmanland'); await tap('.project button[data-c="big"]');
     const words = await S(() => { const o = [], w = document.createTreeWalker(document.querySelector('#app'), NodeFilter.SHOW_TEXT), names = __ruler.S.areas.map(a => a.name).concat(__ruler.R.MONTHS); while (w.nextNode()) { const t = w.currentNode.textContent.trim(), p = w.currentNode.parentElement; if (t && !p.closest('#ticker, script, style') && !names.includes(t) && /[a-z]/i.test(t.replace(/^b\d+$/, ''))) o.push(t); } return o.concat([...document.querySelectorAll('[title],[placeholder]')].map(e => e.outerHTML)); }); ok(!words.length, '12 no helper text anywhere', words);
+  },
+  async money() { // ---- step 2, check 2: what the card promises is what happens, with and without a wish, in debt and out ----
+    const bad = await S(() => {
+      const R = __ruler.R, G = __ruler.S, id = 'narke', $ = q => document.querySelector(q), out = [], txt = e => e.textContent, num = s => +s.replace('\u2212', '-').replace('\u00b1', '').replace('+', ''), base = JSON.stringify(G); let n = 0;
+      const load = () => { const c = JSON.parse(base); for (const k of Object.keys(G)) delete G[k]; Object.assign(G, c); };
+      for (const [l, c] of [['tax', 'low'], ['tax', 'normal'], ['tax', 'high'], ['services', 'lean'], ['services', 'normal'], ['services', 'generous'], ['project', 'small'], ['project', 'big']]) for (const wish of [0, 1]) for (const coins of [300, -45]) for (const mood of [55, 21]) {
+        load(); const a = R.area(G, id); G.coins = coins; G.debt = coins < 0; a.mood = mood; a.face = mood < 34 ? 'grumpy' : 'calm'; if (c === 'normal') a[l] = l === 'tax' ? 'high' : 'lean'; if (wish) G.asks = [{ area: id, lever: l, choice: c, left: 7 }];
+        const was = { coins: G.coins, net: R.budget.net(G), all: JSON.stringify(G), face: a.face }, tag = [l, c, wish, coins, mood].join(' ');
+        R.sheet.open(G, id); const b = $(`#sheet button[data-l="${l}"][data-c="${c}"]`); if (b.dataset.wish !== (wish ? 'ask' : '')) out.push(tag + ': bubble ' + b.dataset.wish);
+        b.click(); const sum = [...document.querySelectorAll('#sheet .sum span')].map(txt), faces = [...document.querySelectorAll('#sheet .face .ic')].map(e => [...e.classList].at(-1).slice(3)), said = faces.at(-1), yes = b.dataset.wish === 'yes'; if (JSON.stringify(G) !== was.all) out.push(tag + ': the preview changed something');
+        if (faces[0] !== was.face) out.push(tag + ': face now ' + faces); if (yes !== !!wish) out.push(tag + ': granted ' + yes);
+        $('#sheet .ok').click(); if (R.sheet.area()) { out.push(tag + ': refused'); R.sheet.close(); continue; }
+        for (const p of a.projects) p.left = 0; n++;
+        const real = { cost: was.coins - G.coins, per: R.budget.net(G) - was.net, to: R.target(G, id), face: R.mood.faceAt(a, R.mood.target(G, a)).id };
+        if (num(sum[0]) !== -real.cost && real.cost) out.push([tag, 'price', sum[0], real.cost]); if (Math.abs(num(sum[1]) - real.per) > 0.051) out.push([tag, 'a month', sum[1], real.per]);
+        if (num(sum[2].split('\u203a')[1].trim()) !== Math.round(real.to)) out.push([tag, 'target', sum[2], real.to]); if (said !== real.face) out.push([tag, 'face', faces, real.face]); if (!!R.asks.at(G, id)) out.push(tag + ': the wish is still there');
+      }
+      return { out, n };
+    });
+    ok(!bad.out.length && bad.n === 64, 'S2-2 64 previews (8 choices, wish or not, debt or not, two moods) come true', bad);
+    await fresh(); await S(() => { const a = __ruler.R.area(__ruler.S, 'narke'); a.mood = 36; a.tax = 'high'; a.memory = 6; a.projects = [{ kind: 'big', left: 0, life: 60 }]; __ruler.S.asks = [{ area: 'narke', lever: 'tax', choice: 'normal', left: 7 }]; __ruler.S.coins = -60; });
+    await tapArea('narke'); await shot('01-wish'); ok(!(await layout()).length, 'S2 a card with a wish fits', await layout());
+    await tap('#sheet .face'); await shot('02-why'); const w = await S(() => [...document.querySelectorAll('#sheet .why span')].map(e => e.textContent)); ok(w.join() === '\u221210,+8,+6,\u22121' && !(await layout()).filter(x => !/covered/.test(x)).length, 'S2 the face opens what drives it, zeros left out', w);
+    await tap('#sheet h1'); ok(await S(() => !document.querySelector('.asked')) && await sheet() === 'narke', 'S2 the next tap closes it');
+    await tap('.tax button[data-c="low"]'); await shot('03-grant'); ok(await S(() => document.querySelector('.tax button[data-c="low"]').dataset.wish === 'yes' && document.querySelector('.tax button[data-c="normal"]').dataset.wish === 'ask' && document.querySelectorAll('#sheet .face .ic').length === 2), 'S2 a kinder choice grants it too, and the face it leads to shows'); ok(!(await layout()).length, 'S2 the preview fits');
+  },
+  async bank() { // ---- step 2, check 3: debt, the bank's line, services stay yours; the chest and the streak ----
+    const open = c => pg.evaluate(c => { const R = __ruler.R, G = __ruler.S; G.coins = c; const a = R.area(G, 'narke'); a.wait.tax = a.wait.services = 0; a.projects = []; R.sheet.close(); R.sheet.open(G, 'narke'); return [...document.querySelectorAll('#sheet .row button:not(.in)')].filter(b => !b.disabled && !b.classList.contains('poor')).map(b => b.dataset.l + '-' + b.dataset.c).join(); }, c);
+    const a = await open(-201), b = await open(-199), c = await open(-140), d = await open(-139), e = await open(-50), f = await open(-51);
+    ok(a === 'tax-high,services-lean', 'S2-3 at -201 only earning levers', a); ok(b === 'tax-low,tax-high,services-lean,services-generous', 'S2-3 at -199 tax and services, no project', b);
+    ok(/project-small/.test(c) && !/project-big/.test(c) && /project-small/.test(d) && /project-big/.test(e) && !/project-big/.test(f), 'S2-3 a project only down to -200', { c, d, e, f });
+    await open(-201); await wait(300); await tap('.tax button[data-c="low"]'); const all = await S(() => JSON.stringify([__ruler.S.coins, __ruler.S.areas])), grey = await S(() => !document.querySelector('#sheet .ok').classList.contains('go') && !!document.querySelector('.sum .bad')); await tap('#sheet .ok'); await wait(200); await shot('04-bank-no');
+    const no = await S(() => ({ shake: document.querySelector('#chest').classList.contains('shake'), line: [__ruler.R.ticker.text(), ...__ruler.R.ticker.queue().map(x => x.text)].some(t => __ruler.R.lines['bank-no'].includes(t)), all: JSON.stringify([__ruler.S.coins, __ruler.S.areas]) }));
+    ok(await S(() => { const v = [...document.querySelectorAll('#sheet .nobank')].filter(e => e.offsetWidth).map(e => e.closest('button')); return v.length === 4 && v.every(b => b.classList.contains('poor')); }), 'S2-3 every lever the bank refuses wears the bank');
+    ok(grey && no.shake && no.line && no.all === all && await sheet() === 'narke', 'S2-3 the bank says no: grey, a shake, a line, nothing changes', { grey, shake: no.shake, line: no.line, same: no.all === all });
+    await open(-199); await tap('.services button[data-c="generous"]'); ok(await S(() => !document.querySelector('.sum .bad')), 'S2-3 a price in debt is not red while the bank allows it'); await tap('#sheet .x'); await wait(250);
+    const kept = await S(() => { const G = __ruler.S; G.areas.forEach((a, i) => { a.services = ['generous', 'normal', 'lean'][i % 3]; a.tax = 'low'; }); const was = G.areas.map(a => a.services).join(); __ruler.jump(60); return [was === G.areas.map(a => a.services).join(), G.coins]; }); ok(kept[0] && kept[1] < -200, 'S2-3 deep debt never touches your services', kept);
+    await tap('#chest'); await wait(80); await shot('05-chest'); const rows = await S(() => [...document.querySelectorAll('#purse div')].map(e => [e.querySelector('.ic').classList[1], +e.querySelector('b').textContent.replace('\u2212', '-').replace('\u00b1', '')])), net = await S(() => __ruler.R.budget.net(__ruler.S));
+    ok(rows.length === 6 && rows[4][0] === 'ic-bank' && Math.abs(rows.slice(0, 5).reduce((s, x) => s + x[1], 0) - rows[5][1]) < 0.31 && Math.abs(rows[5][1] - net) < 0.051, 'S2 the chest panel adds up, interest on its own line', { rows, net });
+    ok(await S(() => { const e = document.querySelector('#chest .num'); return e.classList.contains('down') && e.textContent[0] === '\u2212'; }), 'S2 below 0 is red with a minus'); await S(() => { __ruler.S.coins = -0.4; }); await wait(60); ok(await S(() => document.querySelector('#chest .num').textContent === '0'), 'S2 -0.4 shows as 0');
+    await tap('#chest'); await S(() => { Object.assign(__ruler.S, { streak: 1, streakLeft: 7, streakMax: 12, best: 9 }); }); await wait(60); const one = await S(() => document.querySelector('#streak').offsetWidth); await S(() => { __ruler.S.streak = 7; __ruler.S.coins = -199; localStorage.setItem('itr_best', '14'); }); await wait(60); await tap('#streak'); await wait(80); await shot('06-streak');
+    ok(!one && await S(() => document.querySelector('#streak b').textContent === '7' && [...document.querySelectorAll('#best b')].map(e => e.textContent).join() === '9,14'), 'S2 the streak shows from 2, a tap shows the best of now and ever'); await open(-140); await S(() => { __ruler.S.month = 9; __ruler.S.streak = 12; }); await wait(400); await tap('.project button[data-c="big"]'); ok(await S(() => !!document.querySelector('#chest .pv.cost')), 'S2 the price shows by the chest'); const l = await layout(); ok(!l.length, 'S2 the fullest top row fits', l); await shot('07-top-row');
+  },
+  async save() { // ---- step 2, check 4: reload ----
+    const state = () => S(() => JSON.stringify(__ruler.S)), reload = async () => { await pg.reload(); await pg.waitForFunction(() => window.__ruler); await wait(200); }, clear = async () => { await tap('.ev .ok'); await wait(500); };
+    await tap('.spd[data-i="3"]'); await wait(300); await tapArea('uppland'); await tap('.services button[data-c="generous"]'); await tap('#sheet .ok'); await wait(200); await S(() => __ruler.jump(30)); await S(() => { __ruler.R.clock.part = 0.5; }); await wait(100);
+    const a = await state(); await reload(); const c = await clock(); ok(a === await state() && !c.run && c.speed === 0, 'S2-4 a reload in the middle of a month: same state, paused', c);
+    const lines = await S(() => __ruler.R.ticker.text()); ok(!lines, 'S2-4 no opening line in a saved reign', lines);
+    const twin = await S(() => { const R = __ruler.R, C = JSON.parse(JSON.stringify(__ruler.S)); const o = []; for (let i = 0; i < 60; i++) { R.tick(C); o.push(C.asks.map(q => q.area + q.lever + q.choice + q.left).join()); } return o.join('|'); }); await reload();
+    const same = await S(() => { const o = []; for (let i = 0; i < 60; i++) { __ruler.jump(1); o.push(__ruler.S.asks.map(q => q.area + q.lever + q.choice + q.left).join()); } return o.join('|'); }); ok(twin === same && twin.length > 200, 'S2-4 the same wishes come afterwards');
+    await pg.evaluate(() => __ruler.to(1968, 1)); await pg.waitForSelector('.ev .ok'); const b = await state(); await reload(); await pg.waitForSelector('.ev .ok', { timeout: 4000 }); await wait(800); ok(b === await state() && await S(() => document.querySelectorAll('.ev').length === 1), 'S2-4 a reload with the event card open: it is back, once');
+    await clear(); await reload(); await wait(300); ok(await S(() => !document.querySelector('.ev') && !__ruler.S.cards.length && !__ruler.R.event.isOpen()), 'S2-4 a closed card stays closed');
+    await tap('.spd[data-i="2"]'); await wait(100); await pg.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); __ruler.S.coins = 77; document.dispatchEvent(new Event('visibilitychange')); }); ok(await S(() => JSON.parse(localStorage.getItem('itr_save')).S.coins === 77), 'S2-4 a hidden page is saved');
+    await pg.evaluate(() => __ruler.to(1980, 1)); const end = await state(); await reload(); await wait(1300); ok(end === await state() && await S(() => __ruler.S.over && !document.querySelector('.spd').disabled && document.querySelectorAll('.spd:disabled').length === 3), 'S2-4 after December 1976: still over, only new game is lit'); ok(await S(() => !__ruler.S.asks.length), 'S2 no wishes after the end');
+    await tap('.spd[data-i="0"]'); await wait(200); ok(await S(() => __ruler.S.year === 1950 && !__ruler.S.over), 'S2-4 and a new game starts');
+    await jump(5); await tap('#date'); await wait(80); await tap('#reign .fresh'); await wait(80); await shot('08-new-reign'); const l = await S(() => [...document.querySelectorAll('#reign button')].map(b => b.getAttribute('aria-label')).join()); await tap('#reign .x'); await wait(80); const no = await S(() => __ruler.S.month);
+    await tapArea('uppland'); await tap('#date'); await wait(80); { const p = await S(() => { const r = document.querySelector('#reign .fresh').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await pg.touchscreen.tap(...p); await wait(90); for (const q of ['.ok', '.x']) await S(q => { const b = document.querySelector('#reign ' + q); if (b) b.click(); }, q); await pg.touchscreen.tap(...p); await wait(80); ok(await S(() => __ruler.S.month === 6 && !!document.querySelector('#reign.on .ok')), 'S2 a double tap on the crown never ends a reign'); } await wait(800); await tap('#reign .ok'); await wait(300); ok(l === 'Yes, new reign,No' && no === 6 && await sheet() === null && await S(() => __ruler.S.month === 1 && !document.querySelector('.drop.on')), 'S2 a new reign from the date: crown, then yes or no', { l, no });
+    await tap('#chest'); await wait(80); await tapArea('uppland'); await wait(300); const quiet = await S(() => !document.querySelector('.drop.on') && __ruler.R.sheet.area() === null); await tapArea('uppland'); ok(quiet && await sheet() === 'uppland', 'S2 a tap that closes a panel opens nothing');
+    await S(() => localStorage.setItem('itr_save', '{"v":1,"S":{}}')); await pg.evaluate(() => { __ruler.R.save.write = () => false; }); await reload(); ok(await S(() => __ruler.S.year === 1950 && __ruler.S.v === 2), 'S2-4 an old save starts a new reign');
+    await S(() => localStorage.setItem('itr_save', 'broken')); await pg.evaluate(() => { __ruler.R.save.write = () => false; }); await reload(); ok(await S(() => __ruler.S.year === 1950), 'S2-4 a broken save too');
+    await pg.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('no storage'); } }); }); await pg.goto(`http://localhost:${PORT}/`); await pg.waitForFunction(() => window.__ruler); await jump(3); ok(await S(() => __ruler.S.month === 4), 'S2-4 without storage the game just runs');
+  },
+  async faces() { // ---- step 2, check 6: the faces without colour ----
+    const r = await S(async () => { const grid = async (n, h, k) => { const im = new Image(), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); im.src = 'data:image/svg+xml,' + encodeURIComponent(__ruler.R.icon(n, h).replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')); await im.decode(); c.width = c.height = k; g.drawImage(im, 0, 0, k, k); const d = g.getImageData(0, 0, k, k).data, p = []; for (let i = 0; i < d.length; i += 4) p.push(d[i + 3] ? 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2] : -1);
+        const inner = p.filter((_, i) => { const x = i % k, y = i / k | 0; return x > 1 && x < k - 2 && y > 1 && y < k - 2; }), sorted = [...inner].sort((a, b) => a - b), fill = sorted[sorted.length >> 1]; return p.map(v => v < 0 ? '.' : Math.abs(v - fill) > 45 ? 'x' : ' ').join(''); }; // the drawing only, whatever the ground
+      const out = []; for (const [h, k] of [[28, 14], [16, 8]]) { const m = []; for (const n of ['sulk', 'grumpy', 'calm', 'happy']) m.push(await grid(n, h, k)); for (let i = 0; i < 4; i++) for (let j = 0; j < i; j++) out.push([h, i, j, [...m[i]].filter((c, q) => c !== m[j][q]).length]); }
+      const d = document.createElement('div'); d.id = 'sheetshot'; d.style.cssText = 'position:fixed;inset:0;z-index:99;background:#f3e8d0;padding:20px;display:flex;flex-direction:column;gap:24px'; const all = h => ['sulk', 'grumpy', 'calm', 'happy', 'ask', 'yes', 'crane', 'bank', 'cup'].map(n => __ruler.R.icon(n, h)).join(''); d.innerHTML = [28, 16, 28, 16, 64].map((h, i) => `<div style="display:flex;flex-wrap:wrap;gap:12px;${i === 2 || i === 3 ? 'filter:grayscale(1)' : ''}">${all(h)}</div>`).join(''); document.body.appendChild(d); return out; });
+    await shot('09-icons'); await S(() => document.querySelector('#sheetshot').remove()); ok(r.every(x => x[3] >= (x[0] === 28 ? 14 : 5)), 'S2-6 four faces differ in their drawing alone, 28 and 16 px', r);
   },
   };
   await parts[PART](); ok(!errs.length, 'no console errors', errs);

@@ -1,7 +1,7 @@
 var R = globalThis.R = globalThis.R || {};
 // Page start, frame loop and wiring.
 (() => {
-  let S, last = 0, jobs = [];
+  let S, last = 0;
   const changeOf = f => (R.eraOf(S).changes || []).find(c => c.fact === f);
 
   // Checked people only; the stand-ins never reach the screen.
@@ -19,24 +19,30 @@ var R = globalThis.R = globalThis.R || {};
       if (S.over || R.event.isOpen()) return;
       R.clock.set(i); R.hud.speed(i); R.sheet.close();
     },
+    save() { R.save.write(S); },
     say(ev) { R.ticker.push(R.ticker.filter ? R.ticker.filter(ev, S) : ev, S); },
     fit() { R.map.resize(); },
-    start() {
-      S = R.newGame(R.packs.sweden, 'folkhemmet'); jobs = [];
+    // A saved reign goes on in the same month, paused; without one a new reign starts.
+    start(saved) {
+      S = saved || R.newGame(R.packs.sweden, 'folkhemmet');
       R.sheet.close(); R.event.clear(); R.clock.reset(); if (document.hidden) R.clock.hold('hidden');
-      R.hud.preview(null); R.hud.end(false); R.hud.speed(0); R.ticker.reset(); R.map.clearPreview(); R.map.select(null); R.map.draw(S, 0); R.hud.draw(S);
-      R.ticker.push([{ type: 'start' }], S);
+      R.hud.preview(null); R.hud.end(S.over); R.hud.speed(0); R.ticker.reset(); R.map.clearPreview(); R.map.select(null); R.map.draw(S, 0); R.hud.draw(S);
+      if (saved) next(); else R.ticker.push([{ type: 'start' }], S);
     },
-    restart() { if (S.over) G.start(); },
+    renew() { R.save.clear(); G.start(); },
+    restart() { if (S.over) G.renew(); },
     step() {
       const ev = R.tick(S);
-      for (const e of ev) if (e.type === 'change') jobs.push(e.change || changeOf(e.fact)); // every real event gets its card
-      G.say(ev); R.sheet.refresh(S); next();
+      G.say(ev); G.save(); R.sheet.refresh(S); next();
       if (S.over) { R.sheet.close(); R.clock.set(0); R.hud.end(true); }
     },
   };
-  // Real events, one card at a time.
-  function next() { if (jobs.length && !R.event.isOpen()) R.event.show(jobs.shift(), next); }
+  // Real events, one card at a time. They wait in S.cards until they are closed, also over a reload.
+  function next() {
+    if (R.event.isOpen()) return;
+    while (S.cards.length && !changeOf(S.cards[0])) R.closeCard(S, S.cards[0]);
+    const f = S.cards[0]; if (f) R.event.show(changeOf(f), () => { R.closeCard(S, f); G.save(); next(); });
+  }
 
   function frame(t) {
     const dt = Math.min(1000, t - last); last = t;
@@ -45,13 +51,15 @@ var R = globalThis.R = globalThis.R || {};
     requestAnimationFrame(frame);
   }
 
-  R.hud.init(); R.map.init(R.$('#map')); G.start();
+  R.hud.init(); R.map.init(R.$('#map')); G.start(R.save.read());
   R.$('#map').addEventListener('click', e => {
-    if (R.event.isOpen()) return;
-    const b = R.$('#map').getBoundingClientRect(), id = R.map.hit(e.clientX - b.left, e.clientY - b.top);
+    if (R.event.isOpen() || R.hud.shut()) return;
+    const b = R.$('#map').getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, far = R.map.hitEdge && R.map.hitEdge(x, y); if (far) return R.map.scrollTo(far); // a wish off the screen
+    const id = R.map.hit(x, y);
     if (id && !S.over) R.sheet.open(S, id); else R.sheet.close();
   });
-  document.addEventListener('visibilitychange', () => document.hidden ? R.clock.hold('hidden') : R.clock.release('hidden'));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { R.clock.hold('hidden'); G.save(); } else R.clock.release('hidden'); });
+  addEventListener('pagehide', () => G.save());
   addEventListener('resize', () => R.map.resize());
   requestAnimationFrame(t => { last = t; frame(t); });
 

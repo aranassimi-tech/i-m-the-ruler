@@ -6,12 +6,13 @@ var R = globalThis.R = globalThis.R || {};
 //   R.map.select(id|null)   crown; the camera brings the area and its neighbours into view, and goes back on null
 //   R.map.showPreview(p)    p from R.preview                       R.map.clearPreview()
 //   R.map.silhouette(id, w, h, colour) -> canvas, w x h css px: the outline filled, middle of the box. Kept: don't draw on it
+//   R.map.hitEdge(x, y)     -> id of a wish that waits at the edge because its landskap is off the screen, or null
 //   R.map.scrollTo(id, now) glides there (now = at once)           R.map.merge(change, done)  no show on this map: just done()
 // The map scrolls itself (pointer events, momentum). A drag never reaches the page as a click, a tap does.
 // The land is painted once, in strips, when a strip is first needed. A frame is only redrawn when something moves.
 const W = 505, H = 960, OX = 70, OY = 70;       // world size in art pixels, and where the outlines' 0,0 sits in it
 const STRIP = 80, START = 'uppland', EDGE = 3, SPAN = 292; // strip height; the first view; water kept beside the coast; the widest stretch, Bohuslän's name to Gotland, that must fit sideways
-const TAP = 46, POP_MS = 280, MAXH = 21, FEW = 2800;        // smallest tap area in css px
+const TAP = 46, POP_MS = 280, BUB_MS = 320, MAXH = 21, FEW = 2800;        // smallest tap area in css px
 const C = { sea: '#2f6f9f', sea2: '#3a7dac', shal: '#5b9cc0', foam: '#a9d0de', fog: '#8aa9b8', fog2: '#81a1b1', fogD: '#6b8fa2',
   line: '#6d4a35', line2: '#b99b74', ink: '#3b2a26', cream: '#f7ecd2', gold: '#f4bd3f', blue: '#8fd6f5', night: '#1d3d59' };
 // Ground: [plain, speckle] by the pack's tint. c = cool, w = warm, n = beige
@@ -37,6 +38,8 @@ const ART = {
   chevL: ['...c', '..cc', '.ccc', 'cccc', '.ccc', '..cc', '...c'],
   chevU: ['...c...', '..ccc..', '.ccccc.', 'ccccccc'],
   chevD: ['ccccccc', '.ccccc.', '..ccc..', '...c...'],
+  coins: ['..OOO..', '.OooyO.', 'OoyoooO', 'OoooooO', 'OoooooO', '.OoooO.', '..OOO..'],
+  hearts: ['.rr.rr.', 'rwrrrrR', 'rrrrrrR', '.rrrrR.', '..rrR..', '...R...'],
   crown: ['.o..o....', '.oo.oo..o', '.oyooooo.', '..oyoooO.', '..oooOOO.', '..kOOkk..'],
   up: ['...c...', '..ccc..', '.ccccc.', 'ccccccc', '..ccc..', '..ccc..', '..ccc..'],
   down: ['..c..', '..c..', '..c..'],
@@ -99,6 +102,30 @@ function textCan(lines, col) {
   return cache[k] = c;
 }
 
+// An icon of the page (R.icon) as a canvas, one pixel a cell
+function icon(name) {
+  const k = 'I' + name; if (cache[k] || !R.icon || !R.icon.cells) return cache[k] || can(1, 1);
+  const { rows, ink } = R.icon.cells(name), c = can(Math.max(...rows.map(r => r.length)), rows.length), g = c.getContext('2d');
+  rows.forEach((r, y) => [...r].forEach((q, x) => { if (ink[q]) { g.fillStyle = ink[q]; g.fillRect(x, y, 1, 1); } }));
+  return cache[k] = c;
+}
+// A wish: a round bubble with what is asked for, as many coins or hearts as on the card's button, and a ring that empties
+const RB = 12;
+function bubble(q, open) {
+  const n = Math.max(0, Math.min(1, q.left / open)), late = n <= 0.25, k = ['B', q.lever, q.choice, q.left, open].join(); if (cache[k]) return cache[k];
+  const c = can(RB * 2, RB * 2), g = c.getContext('2d');
+  for (let y = 0; y < RB * 2; y++) for (let x = 0; x < RB * 2; x++) {
+    const dx = x + 0.5 - RB, dy = y + 0.5 - RB, d = Math.hypot(dx, dy); if (d > RB) continue;
+    const turn = (Math.atan2(dx, -dy) / Math.PI / 2 + 1) % 1; // from the top, clockwise: the empty part grows that way
+    g.fillStyle = d > RB - 1 ? C.ink : d > RB - 3.2 ? (turn >= 1 - n ? (late ? '#a63a2b' : '#e3b341') : '#cbbd9c') : d > RB - 4.1 ? C.ink : '#fffaf0'; g.fillRect(x, y, 1, 1);
+  }
+  const many = q.lever === 'project' ? 1 : 1 + ({ low: 0, normal: 1, high: 2, lean: 0, generous: 2 })[q.choice], coin = q.lever === 'tax';
+  if (many === 1) { const im = icon(coin ? 'coin' : q.lever === 'services' ? 'heart' : q.choice === 'big' ? 'craneB' : 'craneS'); g.drawImage(im, Math.round(RB - im.width / 2), Math.round(RB - im.height / 2)); }
+  else for (const [x, y] of many === 2 ? [[-7, -3], [0, -3]] : [[-7, -6], [0, -6], [-3, 0]]) g.drawImage(spr(coin ? 'coins' : 'hearts'), RB + x, RB + y);
+  return cache[k] = c;
+}
+const TINTS = { happy: '#f2a81d', grumpy: '#7a5c98', sulk: '#43305f' }; // the ground under a mood, at a quarter strength
+
 // 'M x y L x y ... Z' -> rings
 const rings = (path, k, dx, dy) => (path || '').split(/M/i).slice(1).map(s => { const n = s.match(/-?\d+(\.\d+)?/g).map(Number), r = []; for (let i = 0; i + 1 < n.length; i += 2) r.push([n[i] * k + dx, n[i + 1] * k + dy]); return r; });
 // Even-odd fill of the pixel centres of an array that is w wide and h high; the path is scaled by k and moved by dx, dy
@@ -120,6 +147,7 @@ let geo = null, packKey = '', cur = null;  // geo: { own, area:{ id:{...} }, lis
 let sel = null, prev = null, dirty = true, t = 0, water = 0, pulseAt = -1, lookAt = -1;
 let cam = null, goal = null, home = null;  // cam: { x, y: world pixel at the middle, s: device px per art pixel }; goal: () => cam
 let drag = null, vel = null, eat = false, easing = false;
+let bubs = {}, asked = null;                // wishes on screen: id -> { key, age, edge, box }
 let show = {}, links = [];                 // show, per area: { n, size, peak, pop:[ms...], trend, projects }
 
 // ---- building the land ----
@@ -231,7 +259,7 @@ function mask(o, col, rim) {
   const [r, G, b] = rgb(col), v = (255 << 24 | b << 16 | G << 8 | r) >>> 0;
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     const p = y * W + x; if (own[p] !== me) continue;
-    let e = !rim;
+    let e = rim < 0 ? (x + y) % 7 < 2 : !rim; // -1 = stripes
     for (let q = 1; q <= rim && !e; q++) e = own[p + q] !== me || own[p - q] !== me || own[p + q * W] !== me || own[p - q * W] !== me;
     if (e) d[(y - y0) * w + x - x0] = v;
   }
@@ -278,7 +306,7 @@ function moveCam(dt) {
       const f = Math.exp(-dt / 325); vel.x *= f; vel.y *= f;
       if (Math.hypot(vel.x, vel.y) * cam.s / dpr < 0.02) vel = null;
     }
-    if (!sel || drag || vel) {
+    if (!sel || (drag && drag.on) || vel) { // a finger that only rests must not slide the map under itself
       const y = clampY(cam.y, cam.s), x = clampX(cam.x, y, cam.s);
       if (y !== cam.y) { if (vel) vel.y *= Math.exp(-dt / 40); if (!drag) cam.y = Math.abs(y - cam.y) < 0.2 ? y : cam.y + (y - cam.y) * (1 - Math.exp(-dt / 90)); }
        cam.x = Math.abs(x - cam.x) < 0.2 ? x : cam.x + (x - cam.x) * (1 - Math.exp(-dt / 90));
@@ -317,11 +345,12 @@ function follow(S, dt) {
     if (n !== s.n) { for (let i = Math.min(n, s.n); i < Math.max(n, s.n); i++) s.pop[i] = POP_MS; s.n = n; s.peak = Math.max(s.peak, n); }
     for (const i in s.pop) { move = true; if ((s.pop[i] -= dt) <= 0) delete s.pop[i]; }
     if (!look) continue;
-    const gap = R.target ? R.target(S, a.id) - a.size : 0, trend = Math.abs(gap) > 1 ? Math.sign(gap) : 0, pr = a.projects.map(p => p.kind + (p.left > 0 ? 1 : 0)).join();
+    const gap = R.target ? R.target(S, a.id) - a.size : 0, trend = Math.abs(gap) > 1 ? Math.sign(gap) : 0, pr = moodOf(a) + a.projects.map(p => p.kind + (p.left > 0 ? 1 : 0)).join();
     if (s.trend !== trend || s.pr !== pr) { s.trend = trend; s.pr = pr; move = true; }
   }
   return move;
 }
+const moodOf = a => R.mood && a.face ? R.mood.face(a).id : 'calm';
 function stamp(img, x, y, alpha, rows) { // rows: how much of it has risen, from the ground up
   if (alpha !== 1) sx.globalAlpha = alpha;
   if (rows == null) sx.drawImage(img, x, y); else if (rows > 0) sx.drawImage(img, 0, 0, img.width, rows, x, y + img.height - rows, img.width, rows);
@@ -365,6 +394,7 @@ function render(S) {
   if (prev) for (const l of geo.sea) if (pts[l.a === prev.own.id ? l.b : l.b === prev.own.id ? l.a : ''])
     for (const [x, y] of crossing(l)) { sx.fillStyle = C.night; sx.fillRect(x - 1, y, 3, 3); sx.fillStyle = C.cream; sx.fillRect(x - 1, y - 1, 3, 3); }
   const over = (o, col, rim, alpha) => { sx.globalAlpha = alpha; sx.drawImage(mask(o, col, rim), o.box[0], o.box[1]); sx.globalAlpha = 1; };
+  for (const [a, o] of vis) { const f = TINTS[moodOf(a)]; if (f) { over(o, f, 0, 0.25); if (moodOf(a) === 'sulk') over(o, f, -1, 0.25); } }
   if (prev) for (const [a, o] of vis) if (pts[a.id]) over(o, pts[a.id] > 0 ? '#fffdf2' : C.blue, 0, 0.5);
   for (const [a, o] of vis) { place(o); drawArea(a, o, list); }
   list.sort((p, q) => p[0] - q[0]); for (const p of list) stamp(p[1], p[2], p[3], p[4], p[5]);
@@ -378,14 +408,17 @@ function render(S) {
   const X = v => Math.round((v - cam.x) * cam.s + vw / 2), Y = v => Math.round((v - cam.y) * cam.s + vh / 2);
   if (X(x0) > 0 || Y(y0) > 0 || X(x0 + w) < vw || Y(y0 + h) < vh) { cx.fillStyle = C.sea; cx.fillRect(0, 0, vw, vh); }
   cx.drawImage(scene, 0, 0, w, h, X(x0), Y(y0), X(x0 + w) - X(x0), Y(y0 + h) - Y(y0));
-  names(on, pts, X, Y);
+  names(S, on, pts, X, Y);
 }
 // 3. Names, crown and arrows keep one size on screen. A name stands at its own place; when that is out of view it moves to
 // where the landskap still shows; a neighbour that doesn't show at all gets its arrow at the edge.
-let drawn = {};
-function names(on, pts, X, Y) {
+let drawn = {}, askSig = '';
+function names(S, on, pts, X, Y) {
   const px = Math.max(1, Math.round(dpr * 1.4)), was = drawn, taken = [], s = cam.s, m = 2 * dpr, vx = cam.x - vw / s / 2, vy = cam.y - vh / s / 2; drawn = {};
   const free = b => b[0] >= m && b[1] >= m && b[0] + b[2] <= vw - m && b[1] + b[3] <= vh - m && !taken.some(q => b[0] < q[0] + q[2] && b[0] + b[2] > q[0] && b[1] < q[1] + q[3] && b[1] + b[3] > q[1]);
+  if (sel && vh > 200 * dpr) taken.push([0, vh - 22 * dpr, 80 * dpr, 22 * dpr], [vw - 74 * dpr, vh - 62 * dpr, 74 * dpr, 62 * dpr]); // the card's shield and the pause button stand here
+  for (const q of taken) q.at = [q[0], q[1]];
+  const wish = wishes(S, X, Y, free, taken);
   const rank = a => a.id === sel ? 0 : pts[a.id] ? 1 : 2, home = o => { const x = X(o.label[0]), y = Y(o.label[1]); return x > 0 && x < vw && y > 0 && y < vh ? 0 : 1; };
   const line = on.map(([a, o]) => ({ a, o, k: rank(a) * 2 + home(o) })).sort((p, q) => p.k - q.k);
   for (const { a, o } of line) {
@@ -393,7 +426,7 @@ function names(on, pts, X, Y) {
     const natural = home(o) === 0; if (!shows && !n && !natural) continue;
     if (o.name.join(' ') !== a.name) o.name = a.name.split(' ');
     const c = textCan(o.name, C.cream), tr = !prev && show[a.id] ? show[a.id].trend : 0, q = Math.round(px * 1.35), cq = Math.round(px * 1.5);
-    const num = n ? textCan([String(Math.abs(Math.round(n)))], n > 0 ? '#fffdf2' : C.blue) : null, tw = c.width * px, th = c.height * px, w = Math.max(tw, num ? (9 + num.width) * q : 0), up = mine ? 5 * cq : 0, down = n ? 9 * q : tr ? 7 * px : 0;
+    const num = n ? textCan([String(Math.abs(Math.round(n)))], n > 0 ? '#fffdf2' : C.blue) : null, fc = moodOf(a) === 'calm' ? null : icon(moodOf(a) + '16'), fw = fc ? 14 * px : 0, tw = c.width * px + fw, th = c.height * px, w = Math.max(tw, num ? (9 + num.width) * q : 0), up = mine ? 5 * cq : 0, down = n ? 9 * q : tr ? 7 * px : 0;
     const box = (x, y) => [x - w / 2, y - th / 2 - up, w, up + th + down], half = w / 2 + m + 1;
     let at = null, edge = null;
     // its own place, or a small push in from the edge
@@ -426,7 +459,8 @@ function names(on, pts, X, Y) {
     const wx = p && far > 0.5 ? p.wx + (goalX - p.wx) * 0.3 : goalX, wy = p && far > 0.5 ? p.wy + (goalY - p.wy) * 0.3 : goalY; if (p && far > 0.5) dirty = true;
     const lx = p ? X(wx) : at[0], ly = p ? Y(wy) : at[1];
     drawn[a.id] = { wx, wy, edge, box: box(lx, ly).map(v => v / dpr) };
-    text(c, lx, ly, px, prev && !mine && !n ? 0.55 : 1);
+    const pale = prev && !mine && !n ? 0.55 : 1; text(c, lx + fw / 2, ly, px, pale);
+    if (fc) text(fc, lx - tw / 2 + 6 * px, ly + px / 2, px, pale);
     if (mine) cx.drawImage(spr('crown'), Math.round(lx - 5 * cq), Math.round(ly - th / 2 - 5 * cq), 9 * cq, 6 * cq);
     if (n) {
       const ay = Math.round(ly + th / 2 + 5 * q), ax = Math.round(lx - (9 + num.width) * q / 2);
@@ -439,7 +473,48 @@ function names(on, pts, X, Y) {
       cx.drawImage(e, Math.round(gx), Math.round(gy), ew, eh);
     }
   }
+  wish(px, was);
 }
+// Wishes. Those whose landskap is off the screen take their place at the edge first; the names make room for them.
+// The others are drawn after the names, in the free spot nearest their own name. Each has 44 x 44 css px to itself.
+function wishes(S, X, Y, free, taken) {
+  const list = (S.asks || []).filter(q => geo.area[q.area]), open = R.TUNE.ask ? R.TUNE.ask.open : 12, z = 44 * dpr, old = bubs, s = cam.s, near = []; bubs = {};
+  const box = (x, y) => [x - z / 2, y - z / 2, z, z], add = (q, x, y, more) => { const b = box(x, y); b.at = [x, y]; taken.push(b); bubs[q.area] = { key: q.lever + q.choice, q, age: old[q.area] && old[q.area].key === q.lever + q.choice ? old[q.area].age : asked === S ? 0 : 1e9, x, y, ...more }; };
+  for (const q of list) {
+    const [lx, ly] = geo.area[q.area].label, x = X(lx), y = Y(ly);
+    if (x >= 0 && x <= vw && y >= 0 && y <= vh) { near.push(q); continue; }
+    const edge = y < vh / 2 ? 'top' : 'bottom', ey = edge === 'top' ? z / 2 + 2 * dpr : vh - z / 2 - 2 * dpr, ex = mid(x, z / 2 + 2 * dpr, vw - z / 2 - 2 * dpr); let best = null;
+    for (let i = 0; i <= 60; i++) for (const w of [1, -1]) { const p = ex + w * i * 6 * dpr; if (!best && free(box(p, ey))) best = p; }
+    if (best !== null) add(q, best, ey, { edge });
+  }
+  asked = S;
+  return (px, was) => {
+    for (const q of near) {
+      const o = geo.area[q.area], n = drawn[q.area], at = n && !n.edge ? [X(n.wx), Y(n.wy)] : [X(o.label[0]), Y(o.label[1])], me = o.i + 1, st = 5 * dpr; let best = null;
+      for (let j = -26; j <= 26; j++) for (let i = -26; i <= 26; i++) {
+        const x = at[0] + i * st, y = at[1] + j * st, wx = (x - vw / 2) / s + cam.x | 0, wy = (y - vh / 2) / s + cam.y | 0, g = geo.own[wy * W + wx];
+        const cost = Math.hypot(i, j * 1.05) + (j > 0 ? 0.6 : 0) + (g === me ? 0 : g && g !== 200 ? 8 : 3); // own land, then sea, then somebody else's
+        if ((!best || cost < best[0]) && free(box(x, y))) best = [cost, x, y];
+      }
+      if (!best) continue;
+      const p = old[q.area], gx = (best[1] - vw / 2) / s + cam.x, gy = (best[2] - vh / 2) / s + cam.y; let wx = gx, wy = gy;
+      if (p && !p.edge && Math.hypot(gx - p.wx, gy - p.wy) > 0.5) { wx = p.wx + (gx - p.wx) * 0.3; wy = p.wy + (gy - p.wy) * 0.3; dirty = true; }
+      add(q, best[1], best[2], { wx, wy, dx: X(wx), dy: Y(wy), to: at });
+    }
+    for (const b of Object.values(bubs)) {
+      const x = b.dx ?? b.x, y = b.dy ?? b.y, a = b.age / BUB_MS, z = a >= 1 ? 1 : a < 0.6 ? Math.max(0.15, a / 0.6 * 1.18) : 1.18 - (a - 0.6) / 0.4 * 0.18, pale = prev && b.q.area !== prev.own.id ? 0.55 : 1;
+      if (a < 1) dirty = true;
+      b.box = [x - 22 * dpr, y - 22 * dpr, 44 * dpr, 44 * dpr].map(v => v / dpr);
+      // the tail: towards its name, or off the screen
+      const [tx, ty] = b.edge ? [0, b.edge === 'top' ? -1 : 1] : [b.to[0] - x, b.to[1] - y], l = Math.hypot(tx, ty) || 1, c = bubble(b.q, open);
+      cx.globalAlpha = pale;
+      const u = px * z, nib = (g, col) => { cx.fillStyle = col; for (let r = 9; r <= 16; r += 0.5) { const w = (16.5 - r) * 1.25 + g; if (w > 0) cx.fillRect(Math.round(x + (tx / l * r - w / 2) * u), Math.round(y + (ty / l * r - w / 2) * u), Math.ceil(w * u), Math.ceil(w * u)); } };
+      nib(1, C.ink); nib(-1.2, b.edge ? C.gold : '#fffaf0');
+      const w = Math.round(c.width * px * z); cx.drawImage(c, Math.round(x - w / 2), Math.round(y - w / 2), w, w); cx.globalAlpha = 1;
+    }
+  };
+}
+const inBox = (b, x, y) => b && x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
 // The outline in one colour, in blocks of 2 px
 const shapes = {};
 function silhouette(id, w, h, col = C.ink) {
@@ -477,10 +552,12 @@ R.map = {
     dt = Math.min(100, Math.max(0, dt)); t += dt;
     const k = (S.pack.id || S.pack) + '/' + S.era;
     if (k !== packKey) { build(R.eraOf ? R.eraOf(S) : (R.packs[S.pack] || S.pack).eras[S.era]); packKey = k; cam = null; dirty = true; }
-    if (S !== cur) { cur = S; show = {}; lookAt = -1; dirty = true; }
+    for (const b of Object.values(bubs)) if (b.age < BUB_MS) { b.age += dt; dirty = true; }
+    if (S !== cur) { cur = S; show = {}; bubs = {}; asked = null; askSig = ''; lookAt = -1; dirty = true; }
     links = S.links;
     easing = moveCam(dt); if (easing) dirty = true;
     if (follow(S, dt)) dirty = true;
+    const sig = (S.asks || []).map(q => q.area + q.lever + q.choice + q.left).join(); if (sig !== askSig) { askSig = sig; dirty = true; }
     const wv = Math.floor(t / 900); if (wv !== water) { water = wv; dirty = true; }
     const pv = prev ? Math.floor(t / 66) : -1; if (pv !== pulseAt) { pulseAt = pv; dirty = true; } // the glow breathes 15 times a second
     if (dirty) { dirty = false; render(S); }
@@ -493,6 +570,7 @@ R.map = {
   // Small ones get at least a thumb's width; a near miss of the shore still counts
   hit(x, y) {
     if (!geo || !cam) return null;
+    for (const id in bubs) if (inBox(bubs[id].box, x, y)) return id;
     const k = dpr / cam.s, wx = (x * dpr - vw / 2) / cam.s + cam.x, wy = (y * dpr - vh / 2) / cam.s + cam.y, r = TAP / 2 * k;
     const who = (a, b) => { a = Math.floor(a); b = Math.floor(b); const v = a < 0 || b < 0 || a >= W || b >= H ? 0 : geo.own[b * W + a]; return v && v !== 200 ? geo.list[v - 1].id : null; };
     const by = geo.list.filter(o => o.n < 2300 && Math.abs(wx - o.cx) <= r && Math.abs(wy - o.cy) <= r);
@@ -504,6 +582,7 @@ R.map = {
     for (const q of [4, 8, 12, 16, 20]) for (let i = 0; i < 12; i++) { const id = who(wx + Math.cos(i * Math.PI / 6) * q * k, wy + Math.sin(i * Math.PI / 6) * q * k); if (id) return id; }
     return null;
   },
+  hitEdge(x, y) { for (const id in bubs) if (bubs[id].edge && inBox(bubs[id].box, x, y)) return id; return null; },
   select(id) {
     id = id || null; dirty = true; if (!id) prev = null;
     if (id === sel) return;
@@ -522,7 +601,7 @@ R.map = {
   merge(change, done) { if (done) done(); },
   busy: () => false,
   // for tests: houses that fit, and where things are on screen (css px)
-  probe: () => ({ cam: { ...cam }, moving: !!(goal || vel || drag || easing), strips: geo.strips.filter(Boolean).length, names: drawn, areas: Object.fromEntries(geo.list.map(o => { place(o); const f = (v, c, s) => ((v - c) * cam.s + s / 2) / dpr;
+  probe: () => ({ cam: { ...cam }, moving: !!(goal || vel || drag || easing), strips: geo.strips.filter(Boolean).length, names: drawn, wishes: Object.fromEntries(Object.entries(bubs).map(([id, b]) => [id, { box: b.box, edge: b.edge || null, age: b.age }])), areas: Object.fromEntries(geo.list.map(o => { place(o); const f = (v, c, s) => ((v - c) * cam.s + s / 2) / dpr;
     return [o.id, { slots: o.slots.length, small: o.small, few: o.few, n: o.n, x: f(o.cx, cam.x, vw), y: f(o.cy, cam.y, vh), label: [f(o.label[0], cam.x, vw), f(o.label[1], cam.y, vh)], box: [f(o.box[0], cam.x, vw), f(o.box[1], cam.y, vh), f(o.box[2], cam.x, vw), f(o.box[3], cam.y, vh)] }]; })) }),
 };
 })();

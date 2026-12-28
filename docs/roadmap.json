@@ -11,22 +11,24 @@
     ]
   },
   {
-    "title": "v0.2 · All of Sweden",
+    "title": "v0.2 · The 25 landskap",
     "items": [
-      "All of Sweden's 1950 counties and the City of Stockholm, to scroll",
-      "The map changes when it did in history, like Stockholm in 1968",
-      "Chunky shapes that are easy to read and tap",
-      "Gotland joins the ripples by ferry",
-      "A few pop groups in each county, who react differently",
-      "Tap a county for icons, tap an icon for the detail"
+      "All of Sweden as its 25 landskap, on a tall map you scroll",
+      "Every landskap opens its own unique card",
+      "The real emblem on each card, drawn from the official description",
+      "Works for 25: less tapping, bigger choices",
+      "Gotland and Öland join the ripples by sea",
+      "Stockholm 1968 stays as a real event card"
     ]
   },
   {
     "title": "v0.4 · The budget bites",
     "items": [
+      "Every landskap has a mood you can see on the map",
+      "Landskap ask for things: up to 3 wishes at once, a year to answer",
       "Debt: overspend now, pay interest later",
-      "Every county has a mood you can see on the map",
-      "Unhappy counties pay less and grow slower, but no game over",
+      "Unhappy landskap pay less and grow slower, but no game over",
+      "A real choice about once a minute",
       "A streak for good chained reforms, just for bragging rights",
       "Autosave: close the game and carry on later"
     ]

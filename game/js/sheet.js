@@ -20,8 +20,6 @@ var R = globalThis.R = globalThis.R || {};
   // { open, live, e }: open = no proof yet (red stamp); live = the proven emblem, once its date has come
   const emblem = id => { const st = R.emblem.state(id); return { open: st === 'open', live: st === 'art', e: areaOf(id).emblem || {} }; };
   const put = (e, h) => { if (e._h !== h) { e._h = h; e.innerHTML = h; } };
-  // A ring that empties: f = the part still to go.
-  const ring = (f, r) => { const c = 2 * Math.PI * r, d = 2 * r + 6; return `<svg class="ring" viewBox="0 0 ${d} ${d}" aria-hidden="true"><circle cx="${d / 2}" cy="${d / 2}" r="${r}"/><circle class="on" cx="${d / 2}" cy="${d / 2}" r="${r}" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}"/></svg>`; };
   const blocked = why => why === 'wait' || why === 'building' || why === 'slots' || why === 'over';
 
   function graph(a) {
@@ -44,19 +42,26 @@ var R = globalThis.R = globalThis.R || {};
   }
   function confirm() {
     if (!pick) return;
-    if (R.can(S, id, ...pick).why === 'coins') return R.hud.shake();
-    const r = R.pull(S, id, ...pick); if (!r.ok) return R.sheet.refresh(S);
-    R.game.say(r.events);
+    const r = R.pull(S, id, ...pick); if (r.why === 'coins') R.hud.shake(); // past the bank's line: nothing happens, and the ticker says so
+    if (r.events.length) R.game.say(r.events);
+    if (!r.ok) return R.sheet.refresh(S);
+    R.game.save();
     R.sheet.close();
+  }
+  // What drives the mood, as icons with numbers; the next tap closes it.
+  function why(on) {
+    el.classList.toggle('asked', on); const w = R.$('.why', el); w.setAttribute('aria-hidden', !on); if (!on) return;
+    const a = R.area(S, id), l = R.mood.why(S, a).filter(x => Math.round(x.points));
+    put(w, l.map(x => `<span>${R.icon(x.icon, 20)}<b class="${x.points < 0 ? 'down' : 'up'}">${R.signed(x.points)}</b></span>`).join('') || `<span>${R.icon(a.face, 20)}<b>\u00b10</b></span>`);
   }
   function build() {
     el = R.$('#sheet');
-    el.innerHTML = `<button class="back"></button><div class="band"><span class="land"></span><span class="stands"></span><h1></h1><div class="nums"><span class="ppl"></span><span class="chg"></span></div><button class="x" aria-label="Close">${R.icon('close', 16)}</button></div><span class="hook"></span><div class="in">` +
+    el.innerHTML = `<button class="back"></button><div class="band"><span class="land"></span><span class="stands"></span><h1></h1><div class="nums"><span class="ppl"></span><span class="chg"></span><button class="face"></button></div><button class="x" aria-label="Close">${R.icon('close', 16)}</button></div><div class="why" aria-hidden="true"></div><span class="hook"></span><div class="in">` +
       ROWS.map(([k, ic, lab, ch]) => `<div class="row ${k}" role="group" aria-label="${lab}"><span class="lev">${R.icon(ic, 30)}<span class="r"></span></span>` +
-        ch.map(([c, i, n]) => `<button data-l="${k}" data-c="${c}" aria-label="${lab} ${c}">${R.icon(i, i === 'craneB' ? 36 : i === 'craneS' ? 22 : 19).repeat(n)}</button>`).join('') + (k === 'project' ? '<span class="slots"></span>' : '') + '</div>').join('') +
+        ch.map(([c, i, n]) => `<button data-l="${k}" data-c="${c}" data-wish="" data-name="${lab} ${c}" aria-label="${lab} ${c}">${R.icon(i, i === 'craneB' ? 36 : i === 'craneS' ? 22 : 19).repeat(n)}</button>`).join('') + (k === 'project' ? '<span class="slots"></span>' : '') + '</div>').join('') +
       `<div class="last"><span class="graph" role="img"></span><span class="sum"></span><button class="ok" aria-label="Confirm">${R.icon('check', 24)}</button></div></div>`;
     el.addEventListener('click', e => {
-      if (dragged) return; const b = e.target.closest('button'); if (!b || id === null) return;
+      if (dragged) return; const b = e.target.closest('button'), face = !!b && b.classList.contains('face'); why(face && !el.classList.contains('asked')); if (!b || id === null || face) return;
       if (b.classList.contains('x')) R.sheet.close(); else if (b.classList.contains('back')) R.game.speed(R.clock.speed); else if (b.classList.contains('crest')) R.sheet.emblem(id); else if (b.classList.contains('ok')) confirm(); else tap(b.dataset.l, b.dataset.c);
     });
     // Swipe down closes, wherever on the sheet it starts.
@@ -101,7 +106,7 @@ var R = globalThis.R = globalThis.R || {};
       S = s; const was = id; id = area; pick = null;
       R.hud.preview(null); R.map.clearPreview(); R.map.select(id);
       if (was === null) { R.game.hold('sheet'); document.body.classList.add('sheet'); el.setAttribute('aria-hidden', 'false'); R.$('#bar').inert = true; R.game.fit(); }
-      if (was !== id) dress(was === null);
+      why(false); if (was !== id) dress(was === null);
       this.refresh(S);
     },
     close() {
@@ -120,22 +125,28 @@ var R = globalThis.R = globalThis.R || {};
       put(q('.ppl'), R.icon('people', 18) + (ppl === null ? '\u2013' : ppl.toLocaleString('en-GB')));
       const pct = Math.round((a.size / a.startSize - 1) * 100);
       put(q('.chg'), R.icon('house', 17) + `<b class="${pct < 0 ? 'down' : pct ? 'up' : ''}">${pct > 0 ? '+' : pct < 0 ? '\u2212' : ''}${Math.abs(pct)}%</b>`);
+      const v = pick && R.preview(S, id, ...pick), dear = !!pick && R.can(S, id, ...pick).why === 'coins', wish = R.asks.at(S, id), next = v && v.mood.face !== a.face ? v.mood.face : null;
+      put(q('.face'), R.icon(a.face, 28) + (next ? `<i>\u203a</i>${R.icon(next, 28)}` : '')); q('.face').setAttribute('aria-label', 'Mood: ' + a.face + (next ? ', then ' + next : ''));
       for (const b of el.querySelectorAll('.row button')) {
         const [l, c] = [b.dataset.l, b.dataset.c], can = R.can(S, id, l, c), on = l !== 'project' && a[l] === c, pre = !!pick && pick[0] === l && pick[1] === c;
         b.classList.toggle('in', on); b.classList.toggle('pre', pre); b.classList.toggle('poor', can.why === 'coins');
+        if (can.why === 'coins' && !R.$('.nobank', b)) b.insertAdjacentHTML('beforeend', `<span class="nobank">${R.icon('bank', 18)}</span>`); // the bank says no: not the grey of a cooldown
+        // the wish sits on the button that was asked for; a tick when the picked choice grants it
+        const asked = !!wish && wish.lever === l && wish.choice === c, yes = pre && v && v.granted, k = asked || yes ? yes ? 'yes' : 'ask' : '';
+        if (b.dataset.wish !== k) { b.dataset.wish = k; const o = R.$('.wish', b); if (o) o.remove(); if (k) b.insertAdjacentHTML('beforeend', `<span class="wish">${R.icon(k, 24)}</span>`); b.setAttribute('aria-label', b.dataset.name + (asked ? ', wished for' : '')); }
         b.disabled = blocked(can.why) || a.wait[l] > 0; b.setAttribute('aria-pressed', on || pre);
       }
       for (const [l] of ROWS) {
         const site = a.projects.find(p => p.left > 0);
         const f = l === 'project' ? (site ? site.left / T.project[site.kind].build : 0) : a.wait[l] / (a.waitMax ? a.waitMax[l] : T.cooldown);
-        const lev = q(`.${l} .lev`); lev.classList.toggle('wait', f > 0); put(R.$('.r', lev), f > 0 ? ring(f, 21) : '');
+        const lev = q(`.${l} .lev`); lev.classList.toggle('wait', f > 0); put(R.$('.r', lev), f > 0 ? R.ring(f, 21) : '');
       }
       const mark = (p, h) => R.icon(p.kind === 'big' ? 'hall' : 'tower', h);
       put(q('.stands'), a.projects.filter(p => p.left <= 0).map(p => mark(p, p.kind === 'big' ? 34 : 28)).join(''));
-      put(q('.slots'), [0, 1].map(i => { const p = a.projects[i]; return `<span class="slot">${p ? (p.left > 0 ? R.icon(p.kind === 'big' ? 'craneB' : 'craneS', p.kind === 'big' ? 18 : 13) : mark(p, 19)) + (p.left > 0 ? '' : ring(p.life / T.projectLasts, 17)) : ''}</span>`; }).join(''));
+      put(q('.slots'), [0, 1].map(i => { const p = a.projects[i]; return `<span class="slot">${p ? (p.left > 0 ? R.icon(p.kind === 'big' ? 'craneB' : 'craneS', p.kind === 'big' ? 18 : 13) : mark(p, 19)) + (p.left > 0 ? '' : R.ring(p.life / T.projectLasts, 17)) : ''}</span>`; }).join(''));
       put(q('.graph'), graph(a)); q('.graph').setAttribute('aria-label', `Size ${Math.round(a.size)}`);
-      const v = pick && R.preview(S, id, ...pick), chip = (i, h, t, c) => `<span class="${c || ''}">${R.icon(i, h)}${t}</span>`;
-      put(q('.sum'), v ? chip('chest', 15, R.signed(-v.cost), v.cost > S.coins ? 'bad' : '') + chip('coin', 15, R.signed(v.perMonth), v.perMonth < 0 ? 'down' : v.perMonth > 0 ? 'up' : '') +
+      const chip = (i, h, t, c) => `<span class="${c || ''}">${R.icon(i, h)}${t}</span>`;
+      put(q('.sum'), v ? chip('chest', 15, R.signed(-v.cost), dear ? 'bad' : '') + chip('coin', 15, R.signed1(v.perMonth), v.perMonth < -0.05 ? 'down' : v.perMonth > 0.05 ? 'up' : '') +
         chip('house', 15, `${Math.round(v.own.from)}\u2009\u203a\u2009${Math.round(v.own.to)}`) + (v.months ? chip('glass', 15, v.months) : '') : '');
       const ok = q('.ok'), go = !!pick && R.can(S, id, ...pick).ok; ok.classList.toggle('go', go); ok.setAttribute('aria-disabled', !go);
     },

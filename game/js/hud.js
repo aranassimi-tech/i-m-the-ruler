@@ -1,7 +1,7 @@
 var R = globalThis.R = globalThis.R || {};
 // Pixel icons, the top row (date, chest) and the bottom row (speeds, version, stamp).
 (() => {
-  const INK = { k: '#33261f', r: '#a63a2b', d: '#74251b', p: '#d98a75', c: '#f3e8d0', w: '#fffaf0', b: '#3f7396', n: '#26495f', l: '#8fb6cc', y: '#e3b341', o: '#a8771f', g: '#6b8f4e', t: '#9a6b42', u: '#6d472a', s: '#a99c88', x: 'currentColor' };
+  const INK = { k: '#33261f', r: '#a63a2b', d: '#74251b', p: '#d98a75', c: '#f3e8d0', w: '#fffaf0', b: '#3f7396', n: '#26495f', l: '#8fb6cc', y: '#e3b341', o: '#a8771f', g: '#6b8f4e', t: '#9a6b42', u: '#6d472a', s: '#a99c88', v: '#a48db5', V: '#5c4a70', x: 'currentColor' };
   const G = {
     coin: '...oooo...|..oyyyyo..|.oywwyyyo.|oywyyyyyyo|oywyyooyyo|oyyyyooyyo|oyyyyyyyyo|.oyyyyyyo.|..oyyyyo..|...oooo...',
     heart: '.ddd...ddd.|drrrd.drrrd|drwrrdrrrrd|drwrrrrrrrd|drrrrrrrrrd|.drrrrrrrd.|..drrrrrd..|...drrrd...|....drd....|.....d.....',
@@ -28,55 +28,91 @@ var R = globalThis.R = globalThis.R || {};
     shield: 'kkkkkkkkkkk|kccccccccck|kccccccccck|kccccccccck|kccccccccck|kccccccccck|kccccccccck|.kccccccck.|.kccccccck.|..kccccck..|...kccck...|....kkk....',
     tower: '...rr...|..rrrd..|.rrrrdd.|wwwwwwss|wbwbwbss|wwwwwwss|.k.ww.k.|.k.ws.k.|..kwsk..|..kwsk..|.k.ws.k.|.k.ws.k.|k..ws..k',
     hall: '.....y........|....yyo.......|.....k........|....kkk.......|...kkkkk......|...wwwws......|...wyyws......|...wwwws......|.kkwyywskkkkk.|kkkwwwwskkkkkk|wwwwwwwswwwwws|wbwbwkwswbwbws|wwwwwkwswwwwws|wbwbwkwswbwbws|wwwwwkwswwwwws',
+    ask: '.kkkkkkkkkk.|kwwwwwwwwwwk|kwwwwwwwwwwk|kwwwwwwwwwwk|kwkkwkkwkkwk|kwkkwkkwkkwk|kwwwwwwwwwwk|kwwwwwwwwwwk|.kkkwwkkkkk.|...kwwk.....|...kwk......|...kk.......',
+    yes: '.kkkkkkkkkk.|kwwwwwwwwwwk|kwwwwwwwggwk|kwwwwwwgggwk|kwggwwgggwwk|kwggggggwwwk|kwwggggwwwwk|kwwwggwwwwwk|.kkkwwkkkkk.|...kwwk.....|...kwk......|...kk.......',
+    bank: '.....kk.....|...kkwwkk...|.kkwwyywwkk.|kwwwwyywwwwk|kkkkkkkkkkkk|.kswk..kswk.|.kswk..kswk.|.kswk..kswk.|.kswk..kswk.|kkkkkkkkkkkk|kssssssssssk|kkkkkkkkkkkk',
+    cup: '..oooooooo..|oooyyyyyyooo|o.oywyyyyo.o|o.oywyyyyo.o|oo.oyyyyo.oo|.oooyyyyooo.|...oyyyyo...|....oyyo....|.....oo.....|.....oo.....|...oooooo...|..oyyyyyyo..|..oooooooo..',
     link: '.kkkk......|k....k.....|k.kk.kkkkk.|k.k.k.k...k|k.kk.k.kk.k|k....k.k..k|.kkkkkkkk.k|.....k....k|......kkkk.',
   };
   G.play2 = G.play1.split('|').map(r => r + r).join('|');
   G.play3 = G.play1.split('|').map(r => r + r + r).join('|');
+  G.crane = G.craneS;
+  // The four faces: told apart by eyes, mouth and how dark they are, not by colour. 14 cells for the card, 12 cells (key + 16) for the map and small places.
+  const face = (fill, base, marks) => base.map((r, y) => [...r].map((c, x) => { const m = (marks[y] || '')[x]; return m && m !== '.' ? m : c === 'F' ? fill : c; }).join('')).join('|');
+  const BIG = ['....kkkkkk....', '..kkFFFFFFkk..', '.kFFFFFFFFFFk.', '.kFFFFFFFFFFk.', ...Array(6).fill('kFFFFFFFFFFFFk'), '.kFFFFFFFFFFk.', '.kFFFFFFFFFFk.', '..kkFFFFFFkk..', '....kkkkkk....'];
+  const TINY = ['...kkkkkk...', '..kFFFFFFk..', '.kFFFFFFFFk.', ...Array(6).fill('kFFFFFFFFFFk'), '.kFFFFFFFFk.', '..kFFFFFFk..', '...kkkkkk...'];
+  G.happy = face('y', BIG, { 4: '...k......k...', 5: '..k.k....k.k..', 8: '...kkkkkkkk...', 9: '...krrrrrrk...', 10: '....krrrrk....', 11: '.....kkkk.....' });
+  G.calm = face('c', BIG, { 5: '...kk....kk...', 6: '...kk....kk...', 9: '....kkkkkk....' });
+  G.grumpy = face('v', BIG, { 3: '..kk......kk..', 4: '...kkk..kkk...', 5: '.....k..k.....', 6: '...kk....kk...', 9: '.....kkkk.....', 10: '....k....k....', 11: '...k......k...' });
+  G.sulk = face('V', BIG, { 5: '..www....www..', 6: '..l...........', 7: '.lll..........', 8: '.lll.wwww.....', 9: '....w....w....', 10: '...w......w...', 11: '...w......w...' });
+  G.happy16 = face('y', TINY, { 3: '...k....k...', 4: '..k.k..k.k..', 6: '..kkkkkkkk..', 7: '..kwwwwwwk..', 8: '...krrrrk...', 9: '....kkkk....' });
+  G.calm16 = face('c', TINY, { 4: '...k....k...', 5: '...k....k...', 8: '....kkkk....' });
+  G.grumpy16 = face('v', TINY, { 2: '..k......k..', 3: '..kkk..kkk..', 4: '....k..k....', 5: '...kk..kk...', 7: '....kkkk....', 8: '...k....k...', 9: '...k....k...' });
+  G.sulk16 = face('V', TINY, { 4: '..www..www..', 5: '...w....w...', 6: '........ll..', 7: '....www.ll..', 8: '...w...w....', 9: '...w...w....' });
   const memo = {};
   R.icon = (name, h) => {
+    h = h || 20; if (h <= 16 && G[name + '16']) name += '16';
     if (!memo[name]) {
       const rows = G[name].split('|'), W = Math.max(...rows.map(r => r.length)), P = {};
       rows.forEach((r, y) => { for (let x = 0; x < r.length;) { const c = r[x]; let n = 1; while (r[x + n] === c) n++; if (c !== '.') P[c] = (P[c] || '') + `M${x} ${y}h${n}v1h-${n}z`; x += n; } });
       memo[name] = { W, H: rows.length, s: Object.keys(P).map(c => `<path fill="${INK[c]}" d="${P[c]}"/>`).join('') };
     }
-    const m = memo[name]; h = h || 20;
+    const m = memo[name];
     return `<svg class="ic ic-${name}" aria-hidden="true" width="${Math.round(h * m.W / m.H)}" height="${h}" viewBox="0 0 ${m.W} ${m.H}" shape-rendering="crispEdges">${m.s}</svg>`;
   };
+  R.icon.cells = name => ({ rows: G[name].split('|'), ink: INK }); // the same drawing for a canvas (map.js)
   R.$ = (sel, el) => (el || document).querySelector(sel);
   R.esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   R.MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   R.signed = n => { n = Math.round(n); return n > 0 ? '+' + n : n < 0 ? '\u2212' + -n : '\u00b10'; };
+  R.signed1 = n => { n = Math.round(n * 10) / 10; return n ? (n > 0 ? '+' : '\u2212') + Math.abs(n) : '\u00b10'; };
+  // A ring that empties: f = the part still to go.
+  R.ring = (f, r) => { const c = 2 * Math.PI * r, d = 2 * r + 6; return `<svg class="ring" viewBox="0 0 ${d} ${d}" aria-hidden="true"><circle cx="${d / 2}" cy="${d / 2}" r="${r}"/><circle class="on" cx="${d / 2}" cy="${d / 2}" r="${r}" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}"/></svg>`; };
   const put = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } }; // only touch the page when something changed
 
   const SPEEDS = ['Pause', 'Slow', 'Normal', 'Fast'], IC = ['pause', 'play1', 'play2', 'play3'];
-  let date, chest, box, btns, pv = null, open = false, over = false;
+  let date, chest, streak, box, crown, best, btns, pv = null, open = null, over = false, sure = 0, shut = false;
 
   function totals(S) {
-    const inc = Math.round(R.budget.income(S)), out = Math.round(R.budget.spend(S)), state = Math.round(R.TUNE.stateCost || 0);
-    return { inc, state, care: out - state, net: inc - out };
+    const B = R.budget, sum = f => S.areas.reduce((s, a) => s + B[f](a), 0);
+    return { inc: B.income(S), care: sum('costOf'), works: sum('upkeep'), state: S.state, step: B.stateStep(S), interest: B.interest(S), net: B.net(S) };
   }
+  // One small panel at a time under the top row: the chest, the crown (new reign) or the streak. A tap elsewhere closes it.
+  function panel(p) { open = open === p ? null : p; sure = 0; for (const q of [box, crown, best]) { q.classList.toggle('on', q === open); q.setAttribute('aria-hidden', q !== open); } }
   const H = R.hud = {
     init() {
-      R.$('#hud').innerHTML = '<div id="date"></div><button id="chest"></button><div id="purse" aria-hidden="true"></div>';
+      R.$('#hud').innerHTML = '<button id="date" aria-label="Date"></button><button id="streak"></button><button id="chest"></button><div id="purse" class="drop" aria-hidden="true"></div><div id="reign" class="drop" aria-hidden="true"></div><div id="best" class="drop" aria-hidden="true"></div>';
       R.$('#bar').innerHTML = SPEEDS.map((n, i) => `<button class="spd" data-i="${i}" aria-label="${n}">${R.icon(IC[i], 20)}</button>`).join('') +
         `<div id="corner"><button id="ver" aria-label="What's new"></button><button id="stamp" aria-label="Unchecked facts">${R.icon('stamp', 30)}</button></div>`;
-      date = R.$('#date'); chest = R.$('#chest'); box = R.$('#purse'); btns = [...document.querySelectorAll('.spd')];
+      date = R.$('#date'); chest = R.$('#chest'); box = R.$('#purse'); streak = R.$('#streak'); crown = R.$('#reign'); best = R.$('#best'); btns = [...document.querySelectorAll('.spd')];
       R.$('#stamp').classList.toggle('on', R.openFacts().length > 0);
       R.$('#ver').textContent = 'b' + R.changes[0].b;
       btns.forEach((b, i) => b.addEventListener('click', () => over ? i === 0 && R.game.restart() : R.game.speed(i)));
-      chest.addEventListener('click', () => { open = !open; box.classList.toggle('on', open); box.setAttribute('aria-hidden', !open); });
-      document.addEventListener('pointerdown', e => { if (open && !e.target.closest('#hud')) { open = false; box.classList.remove('on'); box.setAttribute('aria-hidden', true); } });
+      chest.addEventListener('click', () => panel(box)); date.addEventListener('click', () => panel(crown)); streak.addEventListener('click', () => panel(best));
+      crown.addEventListener('click', e => { // the crown first, then yes or no
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.className === 'fresh') { sure = Date.now(); H.draw(R.game.S); } else if (Date.now() - sure > 700) { // the second half of a double tap must not end a reign
+          panel(crown); if (b.className === 'ok go') R.game.renew(); }
+      });
+      document.addEventListener('pointerdown', e => { shut = !!open && !e.target.closest('#hud'); if (shut) panel(open); });
       R.$('#ver').addEventListener('click', () => R.event.changes());
       R.$('#stamp').addEventListener('click', () => R.event.facts(R.openFacts()));
     },
     draw(S) {
-      put(date, `<b>${R.MONTHS[S.month - 1]}</b> ${S.year}`);
-      const t = totals(S), n = t.net, dir = n > 0 ? 'up' : n < 0 ? 'down' : 'flat';
-      const extra = (v, c) => v ? `<i class="pv ${c}">${R.signed(v)}</i>` : '';
-      put(chest, `${R.icon('chest', 26)}<span class="num">${Math.floor(S.coins)}${pv ? extra(-pv.cost, 'cost') : ''}</span>` +
-        `<span class="net ${dir}">${R.icon(dir, 7)}${Math.abs(n)}${pv ? extra(pv.perMonth, pv.perMonth > 0 ? 'up' : 'down') : ''}</span>`);
-      const lab = `Chest: ${Math.floor(S.coins)} coins, ${n} a month`; if (chest._l !== lab) chest.setAttribute('aria-label', chest._l = lab);
-      if (open) put(box, [['sack', t.inc], ['care', -t.care], ['crown', -t.state], ['coin', n]].map(([i, v]) => `<div>${R.icon(i, 22)}<b class="${v < 0 ? 'down' : 'up'}">${R.signed(v)}</b></div>`).join(''));
+      put(date, `<b>${R.MONTHS[S.month - 1]}</b><span>${S.year}</span>`);
+      const n = Math.round(R.budget.net(S)), coins = Math.trunc(S.coins) || 0, minus = v => (v < 0 ? '\u2212' : '') + Math.abs(v), dir = n > 0 ? 'up' : n < 0 ? 'down' : 'flat';
+      const extra = (v, c) => Math.abs(v) >= 0.05 ? `<i class="pv ${c}">${R.signed1(v)}</i>` : '';
+      put(chest, `${R.icon('chest', 26)}<span class="num${coins < 0 ? ' down' : ''}">${minus(coins)}${pv ? extra(-pv.cost, 'cost') : ''}</span>` +
+        `<span class="net ${dir}"><span>${R.icon(dir, 7)}${Math.abs(n)}</span>${pv ? extra(pv.perMonth, pv.perMonth > 0 ? 'up' : 'down') : ''}</span>`);
+      const lab = `Chest: ${coins} coins, ${n} a month`; if (chest._l !== lab) chest.setAttribute('aria-label', chest._l = lab);
+      streak.classList.toggle('on', S.streak >= 2);
+      if (S.streak >= 2) { put(streak, `<span>${R.icon('crown', 15)}${R.ring(S.streakLeft / (S.streakMax || 1), 19)}</span><b>${S.streak}</b>`); if (streak._l !== S.streak) streak.setAttribute('aria-label', 'Streak ' + (streak._l = S.streak)); }
+      else if (open === best) panel(best);
+      if (open === box) {
+        const t = totals(S), row = (i, v, x) => `<div>${R.icon(i, 22)}${x || ''}<b class="${v < 0 ? 'down' : v ? 'up' : ''}">${R.signed1(v)}</b></div>`;
+        put(box, row('sack', t.inc) + row('care', -t.care) + row('hall', -t.works) + row('crown', -t.state, `<i class="jan">${R.icon('era', 14)}${R.signed1(-t.step)}</i>`) + (t.interest > 0 ? row('bank', -t.interest) : '') + row('coin', t.net));
+      } else if (open === best) put(best, `<div>${R.icon('crown', 18)}<b>${S.best}</b></div><div>${R.icon('cup', 22)}<b>${Math.max(S.best, R.save.best())}</b></div>`);
+      else if (open === crown) put(crown, sure ? `<button class="ok go" aria-label="Yes, new reign">${R.icon('check', 20)}</button><button class="x" aria-label="No">${R.icon('close', 18)}</button>` : `<button class="fresh" aria-label="New reign">${R.icon('crown', 26)}</button>`);
     },
     speed(i) { btns.forEach((b, k) => { b.classList.toggle('in', k === i); b.setAttribute('aria-pressed', k === i); }); },
     // After the last month the first button becomes "new game"; the short wait keeps a thumb on pause from restarting.
@@ -85,6 +121,7 @@ var R = globalThis.R = globalThis.R || {};
       btns.forEach((b, i) => { b.disabled = on; if (on) { b.classList.remove('in'); b.setAttribute('aria-pressed', false); } if (!i) { b.innerHTML = R.icon(on ? 'crown' : 'pause', on ? 24 : 20); b.setAttribute('aria-label', on ? 'New game' : 'Pause'); b.classList.toggle('new', on); } });
       if (on) setTimeout(() => { if (over) btns[0].disabled = false; }, 1200);
     },
+    shut: () => shut, // this touch closed a panel, so it does nothing else
     preview(p) { pv = p || null; },
     shake() { chest.classList.remove('shake'); void chest.offsetWidth; chest.classList.add('shake'); },
   };

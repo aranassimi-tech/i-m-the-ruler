@@ -9,7 +9,7 @@ Every step is a build the Director can play on a phone (390x800). The riskiest q
 | Step | Name | The question it answers |
 |---|---|---|
 | v0 | First levers | Is the basic loop fun? |
-| v0.2 | All of Sweden | Can you read and tap 25 counties on a phone? |
+| v0.2 | The 25 landskap | Can you read and tap 25 landskap on a phone? |
 | v0.4 | The budget bites | Do your choices matter without a win screen? |
 | v0.6 | Sweden talks back | Does the country feel alive? |
 | v0.8 | The Ruler's look | Does it look and open like a real game? |
@@ -30,30 +30,26 @@ Every step is a build the Director can play on a phone (390x800). The riskiest q
 **Director judges:** Do you want to pull another lever? Is it clear what changed, and why? Do the speeds feel right?
 **Roles:** Gus (short spec and first numbers), Theo (build), Mira (rough tiles), Bea (play-test)
 
-## v0.2 · All of Sweden
-**Promise:** The whole country is under your thumb, from Skåne to Norrbotten.
+## v0.2 · The 25 landskap
+Shipped in Build 10, except the emblems: they wait for the official descriptions. The Director chose landskap over counties on 28 Dec 2026. Rules: `v02-spec.md`, step 1.
 
-- All 24 counties of 1950 and the City of Stockholm on a tall map you scroll with your thumb
-- The map follows history: borders and names change on their real dates (Stockholm city and county become one on 1 January 1968)
-- Chunky shapes, clear borders and tap areas big enough for a thumb
-- Gotland has no land border, so it gets fixed ferry links and joins in the ripples
-- A few pop groups in each county, and levers affect each group differently
-- Tap a county for its key icons, then tap an icon for the detail
-
-**Director judges:** Can you find and tap any county, even the small ones? Do the counties feel different from each other?
-**Roles:** Mira (map), Uma (county sheet), Theo (map and pop groups), Gus (borders and county numbers), Dex (1950 county data), Bea (play-test)
+- All of Sweden as its 25 landskap, on a tall map you scroll
+- Every landskap opens its own unique card
+- The real emblem on each card, drawn from the official description
+- Works for 25: less tapping, bigger choices
+- Gotland and Öland join the ripples by sea
+- Stockholm 1968 stays as a real event card
 
 ## v0.4 · The budget bites
-**Promise:** Spend too much and Sweden grumbles, but your reign never ends.
+Shipped in Build 11. Rules: `v02-spec.md`, step 2.
 
-- Debt: you can overspend, but interest eats into later months
-- Every county has a mood, shown on the map with a small face as well as a colour
-- Unhappy counties pay less and grow slower; there is no game over
-- A streak for good chained reforms. It fades only while the clock runs
+- Every landskap has a mood you can see on the map
+- Landskap ask for things: up to 3 wishes at once, a year to answer
+- Debt: overspend now, pay interest later
+- Unhappy landskap pay less and grow slower, but no game over
+- A real choice about once a minute
+- A streak for good chained reforms, just for bragging rights
 - Autosave: close the game and carry on later
-
-**Director judges:** Did you ever hesitate before spending? Could you climb out of debt? Is the streak worth chasing?
-**Roles:** Gus (numbers), Theo (rules and saving), Dex (simulated reigns), Uma (budget and mood icons), Bea (play-test)
 
 ## v0.6 · Sweden talks back
 **Promise:** History rolls by, the paper teases you and the moose writes it all down.
