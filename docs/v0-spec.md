@@ -20,7 +20,10 @@ Not in v0: debt, mood, streak, saving, pop groups, moose, real headlines, menu, 
 - Every cell above is **NEEDS SOURCE**: names (and their 1950 spelling), outlines, people and all 7 links.
 - To settle: did Uppsala and Södermanland share a border across lake Mälaren? Left out until sourced. Links that meet only in water need a source for the county border itself.
 - To look up: every other border or name change among these areas from 1950 to 1976. Unknown is not the same as none.
-- **1 January 1968** (NEEDS SOURCE record; `history-rules.md` names the bills): the City and the County become one area. The Director is being asked about this for v0; build it as below unless told otherwise.
+- **1 January 1968** (NEEDS SOURCE record; `history-rules.md` names the bills): the City and the County become one area. The Director: "Merge them, make it a event". So it is a moment, not a silent change:
+  - The clock pauses. The map moves to Stockholm, the border between the two glows and dissolves, and the two areas become one.
+  - An event card shows the date and the true headline (our own short line). A source icon opens the proof. One button, ✓, closes it and the clock runs on at its earlier speed. There is no choice: real events always happen.
+  - The headline and its details are NEEDS SOURCE. In draft builds the card carries the red stamp.
   - Size = average weighted by `weight`; weights add up; the County's tax, services and cooldowns stay; links to the City disappear.
   - Both project lists join; only two stay: biggest first, then the one with most time left.
   - If a sheet is open on the City, it closes. The area keeps id `stockholm-county`; its new name is NEEDS SOURCE.
@@ -96,7 +99,7 @@ Tap a choice in the sheet (nothing is spent yet):
 | `idle` | nothing said for 8 months | "The Ruler has no plan. Noted." |
 
 - No dates, real people, real events, quotes or numbers in these lines. The newest line shows; a queue of 3, oldest dropped. Lever and chest lines go first. No line repeats within its last 2 uses.
-- A real map change gets a line only when its fact is checked, with its date, and a tap opens the source. No checked fact: the map changes silently.
+- A real map change gets a line only when its fact is checked, with its date, and a tap opens the source. The 1968 merge uses the event card (section 1).
 
 ## 6. Data and modules
 Plain scripts on one global, `R`. No build step, no modules, no libraries. `rules.js`, `budget.js` and `clock.js` never touch the page, so Node can load them.
@@ -138,11 +141,12 @@ S = { pack, era, year, month, coins, net, over, areas:[ { id, name, weight, size
 | `hud.js` | `R.hud.init()`, `.draw(S)`, `.preview(p)`, `.shake()` | C |
 | `sheet.js` | `R.sheet.open(S, id)`, `.close()`, `.refresh(S)` | C |
 | `ticker.js` | `R.ticker.push(events, S)`, `.draw(dt)`; lines in `data/lines.js` | C |
+| `event.js` | `R.event.show(change, done)`, `.isOpen()`: the event card, made for any dated change | C |
 | `main.js` | page start, frame loop, wiring, hidden tab | C |
 
 - `R.preview` returns `{ cost, perMonth, own:{ id, from, to }, neighbours:[ { id, points } ], months }`, where `from` and `to` are targets. It must use the same code as `R.pull`.
 - Events are `{ type, area }`, with `type` from the ticker table, plus `{ type:'change', fact }`.
-- Load order: `data/sweden`, `data/facts`, `data/placeholders`, `data/lines`, `facts`, `clock`, `budget`, `rules`, `map`, `hud`, `sheet`, `ticker`, `main`. The first line of each file: `var R = globalThis.R = globalThis.R || {};`
+- Load order: `data/sweden`, `data/facts`, `data/placeholders`, `data/lines`, `facts`, `clock`, `budget`, `rules`, `map`, `hud`, `sheet`, `ticker`, `event`, `main`. The first line of each file: `var R = globalThis.R = globalThis.R || {};`
 - A, B and C start at once against these shapes. C can fake `S` from `R.newGame`'s shape; B draws from the placeholders.
 
 ## 7. The phone screen (390×800)
@@ -183,7 +187,7 @@ S = { pack, era, year, month, coins, net, over, areas:[ { id, name, weight, size
 6. The same lever gives the same neighbour points in every area, and nothing two borders away changes.
 7. Cooldowns are 6 months; a third project, or a second one under construction, is refused; ✓ stays grey without enough coins.
 8. Low tax and generous services everywhere: the chest reaches 0, never less; services step down, lock for 12 months and money comes back.
-9. January 1968: the City and the County become one, sizes and coins make sense, and an open sheet doesn't break.
+9. January 1968: the City and the County become one, sizes and coins make sense, and an open sheet doesn't break. The event card shows once, pauses the clock, and ✓ brings back the earlier speed.
 10. The clock stops after December 1976 and "new game" works.
 11. No ticker line contains a date, real person, real event or number. No unchecked number is shown as history, and the red stamp shows while facts are open.
 12. No helper text anywhere, and no console errors in a full reign at fast speed.
