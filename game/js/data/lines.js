@@ -142,5 +142,97 @@ R.lines = {
     "Coffee break. It has been a long one.",
     "The ticker waits politely.",
     "Somewhere, a clerk sharpens a pencil."
+  ],
+  'grow-many': [
+    "Moving carts everywhere. A good month.",
+    "Chairs are running short all over.",
+    "Ruler, half the map wants a bigger table.",
+    "Busy doorsteps in many places at once."
+  ],
+  'shrink-many': [
+    "Empty chairs in several places at once.",
+    "Ruler, a lot of bags are being packed.",
+    "The map is getting quieter all over.",
+    "Many goodbyes this month. Too many."
+  ],
+  'ask': [
+    "{area} has a small request, Ruler.",
+    "People in {area} clear their throats.",
+    "A note arrives from {area}. It says please.",
+    "{area} would like a word. Or a thing.",
+    "Ruler, {area} is looking at you hopefully.",
+    "{area} waits by the letterbox."
+  ],
+  'ask-yes': [
+    "{area} got its wish. Cheers all round.",
+    "You said yes. {area} is amazed.",
+    "{area} will mention this for years.",
+    "A kind Ruler, says {area}. Noted.",
+    "Wish granted. {area} bakes something.",
+    "{area} waves a thank-you flag."
+  ],
+  'ask-no': [
+    "{area} stops waiting by the letterbox.",
+    "No answer. {area} noticed, Ruler.",
+    "{area} folds its wish and keeps it.",
+    "The request from {area} has gone stale.",
+    "{area} says it's fine. It is not fine.",
+    "Silence from you. A long sigh from {area}."
+  ],
+  'mood-up': [
+    "{area} is humming again.",
+    "Smiles spotted in {area}.",
+    "{area} has perked right up.",
+    "The sighing in {area} has stopped.",
+    "{area} thinks you may be alright.",
+    "Someone in {area} is whistling."
+  ],
+  'mood-down': [
+    "{area} is not amused, Ruler.",
+    "Grumbling drifts over from {area}.",
+    "{area} crosses its arms.",
+    "Long faces in {area} today.",
+    "{area} has stopped waving back.",
+    "A frosty silence from {area}."
+  ],
+  'debt-start': [
+    "The chest has gone below the bottom.",
+    "Ruler, we are now spending later money.",
+    "The bank says hello. It brought a form.",
+    "Red ink, fresh from the bottle.",
+    "You owe. The bank remembers.",
+    "The coins are borrowed. Don't get attached."
+  ],
+  'debt-out': [
+    "Debt paid! The bank looks a bit lonely.",
+    "Back in the black. Breathe, Ruler.",
+    "The red ink is put away.",
+    "No more owing. The treasurer dances.",
+    "The chest is yours again, all of it.",
+    "Paid off. The bank sends its regards."
+  ],
+  'bank-no': [
+    "The bank shakes its head.",
+    "No, says the bank. Politely.",
+    "The bank has hidden its pen.",
+    "Not on borrowed coins, Ruler.",
+    "Earn first, says the man at the bank.",
+    "The bank pretends to be out to lunch."
+  ],
+  'state-grows': [
+    "The state bought another filing cabinet.",
+    "The state's bill has put on weight.",
+    "Full chest? The state has ideas.",
+    "The state hires a clerk to count clerks.",
+    "Running the country costs a bit more now.",
+    "The state would like a nicer stapler."
+  ],
+  'streak': [
+    "Kindness in a row. Very showy, Ruler.",
+    "The crown grows a little shinier.",
+    "Another good deed. Are you feeling well?",
+    "You're on a roll. A warm, soft roll.",
+    "Neighbours are talking. Nicely, for once.",
+    "Keep it up. The moose might clap."
   ]
 };

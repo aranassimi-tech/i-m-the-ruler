@@ -4,25 +4,48 @@
 const J = '../../game/js/';
 for (const f of ['data/sweden', 'data/facts', 'data/placeholders', 'facts']) require(J + f + '.js');
 const R = globalThis.R, draft = process.argv.includes('--draft'), bad = [], fail = (id, m) => bad.push(id + ': ' + m);
-const KINDS = ['name', 'border', 'number', 'change', 'era'];
+const KINDS = ['name', 'border', 'number', 'change', 'era', 'emblem'];
+const COLOURS = ['gold', 'silver', 'red', 'blue', 'black', 'green']; // sheet.js knows their paint
 const month = (d, end) => { // '1950' covers its whole year
   const m = /^(\d{4})(?:-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?)?$/.exec(String(d));
   return m ? +m[1] * 12 + (m[2] ? m[2] - 1 : end ? 11 : 0) : NaN;
 };
+
+// An emblem says nothing before its record is checked, and has a blazon (or none:true) after. -> what is wrong with it
+function emblemFaults(e, checked) {
+  const out = [], set = ['blazon', 'since', 'colours', 'art'].filter(k => e[k] != null);
+  if (!checked) { if (set.length) out.push(set.join(', ') + ' filled in before the emblem is checked'); return out; }
+  if (e.none) { if (set.length) out.push('says none:true but has ' + set.join(', ')); return out; }
+  if (!e.blazon) out.push('is checked with neither a blazon nor none:true');
+  else if (!e.since) out.push('is checked without a since date');
+  if (e.colours && !(e.colours.length === 2 && e.colours.every(c => COLOURS.includes(c)))) out.push('colours must be two of the six');
+  if (e.art && !e.colours) out.push('has art but no colours');
+  return out;
+}
+{ // the check itself, tried on made-up emblems
+  const nil = { blazon: null, since: null, colours: null, art: null }, full = { blazon: 'x', since: '1900', colours: COLOURS.slice(0, 2), art: 'x' };
+  const tries = [[nil, false, 0], [{ ...nil, none: true }, false, 0], [{ ...nil, blazon: 'x' }, false, 1], [{ ...nil, colours: full.colours }, false, 1], [{ ...nil, art: 'x' }, false, 1], [{ ...nil, since: '1900' }, false, 1],
+    [nil, true, 1], [{ ...nil, none: true }, true, 0], [full, true, 0], [{ ...full, none: true }, true, 1], [{ ...full, colours: ['red', 'pink'] }, true, 1]];
+  tries.forEach(([e, c, n], i) => { if (emblemFaults(e, c).length !== n) fail('this test', 'emblem try ' + i + ' went wrong'); });
+}
 
 // 1. Everything in a pack points to a record, and nothing unproven sits in the pack as if it were true
 for (const p of Object.values(R.packs)) for (const [eid, e] of Object.entries(p.eras)) {
   const at = p.id + '/' + eid, need = (o, k, what) => { if (!o || !o[k]) fail(at + ' ' + what, 'has no ' + k); };
   need(e.start, 'fact', 'start'); need(e.end, 'fact', 'end'); need(e.allChanges, 'fact', 'allChanges');
   if (e.around) need(e.around, 'fact', 'around');
-  for (const a of e.areas) { need(a, 'nameFact', a.id); need(a.people, 'fact', a.id + ' people'); need(a.shape, 'fact', a.id + ' shape'); }
+  for (const a of e.areas) { need(a, 'nameFact', a.id); need(a.people, 'fact', a.id + ' people'); need(a.shape, 'fact', a.id + ' shape');
+    if (!a.emblem) { fail(a.id, 'has no emblem entry'); continue; }
+    need(a.emblem, 'fact', a.id + ' emblem'); for (const m of emblemFaults(a.emblem, R.isChecked(a.emblem.fact))) fail(a.emblem.fact, m);
+  }
+  const pairs = e.links.map(l => [l.a, l.b].sort().join('-')); pairs.forEach((l, i) => { if (pairs.indexOf(l) !== i) fail(at, 'link ' + l + ' is there twice'); });
   for (const l of e.links) {
     need(l, 'fact', 'link ' + l.a + '-' + l.b);
     for (const id of [l.a, l.b]) if (!e.areas.some(a => a.id === id)) fail(at, 'link to unknown area ' + id);
   }
   const lo = e.start.year * 12 + e.start.month - 1, hi = e.end.year * 12 + e.end.month - 1;
   const inside = (d, id) => { if (!(month(d, true) >= lo && month(d) <= hi)) fail(id, 'date ' + d + ' is outside the era or not a date'); };
-  for (const c of e.changes) { need(c, 'fact', 'change ' + c.date); need(c, 'nameFact', 'change ' + c.date); need(c, 'shapeFact', 'change ' + c.date); inside(c.date, c.fact); }
+  for (const c of e.changes) { need(c, 'fact', 'change ' + c.date); if (c.type === 'merge') { need(c, 'nameFact', 'change ' + c.date); need(c, 'shapeFact', 'change ' + c.date); } inside(c.date, c.fact); }
   for (const r of R.factRefs(e)) {
     const f = R.fact(r.id), h = r.holder;
     if (!f) { fail(r.id, 'no record (used at ' + r.at + ')'); continue; }
@@ -55,11 +78,14 @@ for (const f of R.facts) {
 // 3. Stand-ins are flagged and belong to a record
 for (const [id, s] of Object.entries(R.placeholders)) {
   if (s.placeholder !== true) fail(id, 'stand-in without placeholder:true');
+  if ((R.fact(id) || {}).kind === 'emblem') fail(id, 'an emblem never gets a stand-in');
   if (!R.fact(id)) fail(id, 'stand-in for a fact that does not exist');
 }
 
 const used = new Set(Object.values(R.packs).flatMap(p => R.factRefs(p).map(r => r.id)));
 const open = R.facts.filter(f => !R.isChecked(f.id));
+const by = {}; for (const f of open) { const k = f.id.split('-')[0]; by[k] = (by[k] || 0) + 1; }
+console.log('open: ' + Object.entries(by).map(([k, v]) => v + ' ' + k).join(', '));
 console.log(`${R.facts.length} facts, ${used.size} in use, ${open.length} open`);
 for (const f of open) console.log(`  open  ${f.id}  (${R.factWhy(f.id) === 'sources' ? 'needs sources' : 'needs a second check'})`);
 for (const b of bad) console.log('  FAIL  ' + b);

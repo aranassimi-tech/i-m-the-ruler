@@ -1,5 +1,5 @@
 var R = globalThis.R = globalThis.R || {};
-// The area sheet: three levers, a preview, one big check. Nothing is spent before the check.
+// The landskap card: its own band and shield, three levers, a preview, one big check. Nothing is spent before the check.
 (() => {
   const ROWS = [
     ['tax', 'sack', 'Tax', [['low', 'coin', 1], ['normal', 'coin', 2], ['high', 'coin', 3]]],
@@ -7,13 +7,25 @@ var R = globalThis.R = globalThis.R || {};
     ['project', 'hammer', 'Project', [['small', 'craneS', 1], ['big', 'craneB', 1]]],
   ];
   let el, S, id = null, pick = null, drag = null, dragged = false;
+  const SPEED = [['pause', 'Pause'], ['play1', 'Slow'], ['play2', 'Normal'], ['play3', 'Fast']];
+  // ---- colours: a checked emblem's own two, or else the map colour of its part ----
+  const HUES = { gold: '#e3b341', silver: '#f3e8d0', red: '#a63a2b', blue: '#3f7396', black: '#33261f', green: '#4f7f4a' };
+  const PART = { c: ['#b9dcda', '#5b979b'], w: ['#f3cf62', '#bf8a1f'], n: ['#e3d3a8', '#a4844f'] }; // [band, accent]: cool, warm, beige, as on the map
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const lum = h => rgb(h).reduce((s, v, i) => { v /= 255; return s + (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i]; }, 0);
+  const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const mix = (a, b, f) => { const B = rgb(b); return '#' + rgb(a).map((v, i) => Math.round(v * f + B[i] * (1 - f)).toString(16).padStart(2, '0')).join(''); };
+  const inkOn = c => { const all = ['#33261f', '#f3e8d0', '#fffaf0', '#ffffff']; return all.find(i => contrast(i, c) >= 4.5) || all.sort((a, b) => contrast(b, c) - contrast(a, c))[0]; };
+  const areaOf = id => R.eraOf(S || R.game.S).areas.find(a => a.id === id) || {};
+  // { open, live, e }: open = no proof yet (red stamp); live = the proven emblem, once its date has come
+  const emblem = id => { const st = R.emblem.state(id); return { open: st === 'open', live: st === 'art', e: areaOf(id).emblem || {} }; };
   const put = (e, h) => { if (e._h !== h) { e._h = h; e.innerHTML = h; } };
   // A ring that empties: f = the part still to go.
   const ring = (f, r) => { const c = 2 * Math.PI * r, d = 2 * r + 6; return `<svg class="ring" viewBox="0 0 ${d} ${d}" aria-hidden="true"><circle cx="${d / 2}" cy="${d / 2}" r="${r}"/><circle class="on" cx="${d / 2}" cy="${d / 2}" r="${r}" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}"/></svg>`; };
   const blocked = why => why === 'wait' || why === 'building' || why === 'slots' || why === 'over';
 
   function graph(a) {
-    const h = a.history.slice(-24), W = 88, H = 44; if (h.length < 2) h.unshift(h[0] ?? a.size);
+    const h = a.history.slice(-24), W = 96, H = 54; if (h.length < 2) h.unshift(h[0] ?? a.size);
     const lo = Math.min(a.startSize, ...h) - 4, hi = Math.max(a.startSize, ...h) + 4;
     const X = i => (4 + (W - 8) * (24 - h.length + i) / 23).toFixed(1), Y = v => (H - 3 - (H - 6) * (v - lo) / (hi - lo)).toFixed(1);
     return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path class="base" d="M4 ${Y(a.startSize)}H${W - 4}"/><path class="line" d="M${h.map((v, i) => X(i) + ' ' + Y(v)).join('L')}"/><circle cx="${X(h.length - 1)}" cy="${Y(h.at(-1))}" r="3"/></svg>`;
@@ -34,18 +46,18 @@ var R = globalThis.R = globalThis.R || {};
     if (!pick) return;
     if (R.can(S, id, ...pick).why === 'coins') return R.hud.shake();
     const r = R.pull(S, id, ...pick); if (!r.ok) return R.sheet.refresh(S);
-    R.ticker.push(r.events, S);
+    R.game.say(r.events);
     R.sheet.close();
   }
   function build() {
     el = R.$('#sheet');
-    el.innerHTML = `<div class="in"><div class="top"><h1></h1><span class="ppl"></span><span class="chg"></span><button class="x" aria-label="Close">${R.icon('close', 16)}</button></div>` +
-      ROWS.map(([k, ic, lab, ch]) => `<div class="row ${k}" role="group" aria-label="${lab}"><span class="lev">${R.icon(ic, 26)}<span class="r"></span></span>` +
-        ch.map(([c, i, n]) => `<button data-l="${k}" data-c="${c}" aria-label="${lab} ${c}">${R.icon(i, i === 'craneB' ? 30 : i === 'craneS' ? 19 : 17).repeat(n)}</button>`).join('') + (k === 'project' ? '<span class="slots"></span>' : '') + '</div>').join('') +
+    el.innerHTML = `<button class="back"></button><div class="band"><span class="land"></span><span class="stands"></span><h1></h1><div class="nums"><span class="ppl"></span><span class="chg"></span></div><button class="x" aria-label="Close">${R.icon('close', 16)}</button></div><span class="hook"></span><div class="in">` +
+      ROWS.map(([k, ic, lab, ch]) => `<div class="row ${k}" role="group" aria-label="${lab}"><span class="lev">${R.icon(ic, 30)}<span class="r"></span></span>` +
+        ch.map(([c, i, n]) => `<button data-l="${k}" data-c="${c}" aria-label="${lab} ${c}">${R.icon(i, i === 'craneB' ? 36 : i === 'craneS' ? 22 : 19).repeat(n)}</button>`).join('') + (k === 'project' ? '<span class="slots"></span>' : '') + '</div>').join('') +
       `<div class="last"><span class="graph" role="img"></span><span class="sum"></span><button class="ok" aria-label="Confirm">${R.icon('check', 24)}</button></div></div>`;
     el.addEventListener('click', e => {
       if (dragged) return; const b = e.target.closest('button'); if (!b || id === null) return;
-      if (b.classList.contains('x')) R.sheet.close(); else if (b.classList.contains('ok')) confirm(); else tap(b.dataset.l, b.dataset.c);
+      if (b.classList.contains('x')) R.sheet.close(); else if (b.classList.contains('back')) R.game.speed(R.clock.speed); else if (b.classList.contains('crest')) R.sheet.emblem(id); else if (b.classList.contains('ok')) confirm(); else tap(b.dataset.l, b.dataset.c);
     });
     // Swipe down closes, wherever on the sheet it starts.
     el.addEventListener('pointerdown', e => { drag = { y: e.clientY, x: e.clientX, d: 0 }; dragged = false; });
@@ -57,19 +69,46 @@ var R = globalThis.R = globalThis.R || {};
     const up = () => { if (!drag) return; const d = drag.d; drag = null; el.style.transition = el.style.transform = ''; if (dragged) setTimeout(() => { dragged = false; }, 50); if (d > 60) R.sheet.close(); };
     window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
   }
+  // What only changes with the landskap: colours, outline, shield. The shield is a new element each time, so it drops in anew.
+  function dress(first) {
+    const t = R.sheet.theme(id), st = el.style, a = R.area(S, id), land = R.$('.land', el);
+    st.setProperty('--band', t.band); st.setProperty('--accent', t.accent); st.setProperty('--on', t.ink);
+    st.setProperty('--press', mix(t.accent, '#fbf4e4', 0.42)); st.setProperty('--rim', mix(t.accent, '#33261f', 0.75));
+    land.replaceChildren(R.map.silhouette(id, 170, 92, t.ink));
+    const b = document.createElement('button'); b.className = 'crest' + (first ? ' first' : ''); b.setAttribute('aria-label', 'Emblem of ' + a.name);
+    b.appendChild(R.emblem.draw(id, 64, 76));
+    R.$('.hook', el).replaceChildren(b);
+    const sp = SPEED[R.clock.speed], k = R.$('.back', el); put(k, R.icon(sp[0], 18)); k.setAttribute('aria-label', sp[1]);
+  }
   R.sheet = {
+    // -> { band, accent, ink, stamped }
+    theme(id) {
+      const m = emblem(id), hue = c => HUES[c] || c, c = m.live && m.e.colours;
+      const [band, accent] = c && c.length ? [hue(c[0]), hue(c[1] || 'silver')] : PART[String(areaOf(id).tint || 'n')[0]] || PART.n;
+      return { band, accent, ink: inkOn(band), stamped: m.open };
+    },
+    // The big shield with its blazon; without a proven one, the fact paper
+    emblem(id) {
+      const m = emblem(id), f = m.e.fact || 'emblem-' + id; if (!m.live) return R.event.facts([f]);
+      const d = document.createElement('div'); d.className = 'veil big'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Emblem of ' + R.area(S, id).name);
+      d.innerHTML = `<div><span class="art"></span><p>${R.esc(m.e.blazon)}</p><div class="foot">${m.e.since ? `<time>${R.esc(R.event.day(m.e.since))}</time>` : ''}<button class="src" aria-label="Source">${R.icon('source', 26)}</button></div></div>`;
+      R.$('.art', d).appendChild(R.emblem.draw(id, 200, 236));
+      R.game.hold('emblem'); R.$('#over').appendChild(d);
+      d.onclick = e => { if (e.target.closest('.src')) return R.event.facts([f]); d.remove(); R.game.free('emblem'); };
+    },
     open(s, area) {
       if (!el) build();
       S = s; const was = id; id = area; pick = null;
       R.hud.preview(null); R.map.clearPreview(); R.map.select(id);
-      if (was === null) { R.game.hold('sheet'); document.body.classList.add('sheet'); el.setAttribute('aria-hidden', 'false'); R.game.fit(); }
+      if (was === null) { R.game.hold('sheet'); document.body.classList.add('sheet'); el.setAttribute('aria-hidden', 'false'); R.$('#bar').inert = true; R.game.fit(); }
+      if (was !== id) dress(was === null);
       this.refresh(S);
     },
     close() {
       if (id === null) return;
       id = null; pick = null;
       R.hud.preview(null); R.map.clearPreview(); R.map.select(null);
-      document.body.classList.remove('sheet'); el.setAttribute('aria-hidden', 'true'); R.game.fit();
+      document.body.classList.remove('sheet'); el.setAttribute('aria-hidden', 'true'); R.$('#bar').inert = false; R.game.fit();
       R.game.free('sheet');
     },
     area: () => id,
@@ -91,7 +130,9 @@ var R = globalThis.R = globalThis.R || {};
         const f = l === 'project' ? (site ? site.left / T.project[site.kind].build : 0) : a.wait[l] / (a.waitMax ? a.waitMax[l] : T.cooldown);
         const lev = q(`.${l} .lev`); lev.classList.toggle('wait', f > 0); put(R.$('.r', lev), f > 0 ? ring(f, 21) : '');
       }
-      put(q('.slots'), [0, 1].map(i => { const p = a.projects[i]; return `<span class="slot">${p ? R.icon(p.kind === 'big' ? 'craneB' : 'craneS', p.kind === 'big' ? 18 : 13) + (p.left > 0 ? '' : ring(p.life / T.projectLasts, 17)) : ''}</span>`; }).join(''));
+      const mark = (p, h) => R.icon(p.kind === 'big' ? 'hall' : 'tower', h);
+      put(q('.stands'), a.projects.filter(p => p.left <= 0).map(p => mark(p, p.kind === 'big' ? 34 : 28)).join(''));
+      put(q('.slots'), [0, 1].map(i => { const p = a.projects[i]; return `<span class="slot">${p ? (p.left > 0 ? R.icon(p.kind === 'big' ? 'craneB' : 'craneS', p.kind === 'big' ? 18 : 13) : mark(p, 19)) + (p.left > 0 ? '' : ring(p.life / T.projectLasts, 17)) : ''}</span>`; }).join(''));
       put(q('.graph'), graph(a)); q('.graph').setAttribute('aria-label', `Size ${Math.round(a.size)}`);
       const v = pick && R.preview(S, id, ...pick), chip = (i, h, t, c) => `<span class="${c || ''}">${R.icon(i, h)}${t}</span>`;
       put(q('.sum'), v ? chip('chest', 15, R.signed(-v.cost), v.cost > S.coins ? 'bad' : '') + chip('coin', 15, R.signed(v.perMonth), v.perMonth < 0 ? 'down' : v.perMonth > 0 ? 'up' : '') +

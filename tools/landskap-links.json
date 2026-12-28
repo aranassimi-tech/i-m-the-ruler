@@ -1,0 +1,229 @@
+{
+ "note": "Which regions touch in the picture, and for how many picture pixels. A guess to compare with, never a source.",
+ "touch": [
+  {
+   "a": "skane",
+   "b": "blekinge",
+   "pixels": 25
+  },
+  {
+   "a": "skane",
+   "b": "smaland",
+   "pixels": 29
+  },
+  {
+   "a": "skane",
+   "b": "halland",
+   "pixels": 20
+  },
+  {
+   "a": "blekinge",
+   "b": "smaland",
+   "pixels": 47
+  },
+  {
+   "a": "smaland",
+   "b": "halland",
+   "pixels": 36
+  },
+  {
+   "a": "smaland",
+   "b": "vastergotland",
+   "pixels": 52
+  },
+  {
+   "a": "smaland",
+   "b": "ostergotland",
+   "pixels": 89
+  },
+  {
+   "a": "halland",
+   "b": "vastergotland",
+   "pixels": 45
+  },
+  {
+   "a": "bohuslan",
+   "b": "dalsland",
+   "pixels": 33
+  },
+  {
+   "a": "bohuslan",
+   "b": "vastergotland",
+   "pixels": 35
+  },
+  {
+   "a": "dalsland",
+   "b": "vastergotland",
+   "pixels": 6
+  },
+  {
+   "a": "dalsland",
+   "b": "varmland",
+   "pixels": 29
+  },
+  {
+   "a": "vastergotland",
+   "b": "narke",
+   "pixels": 20
+  },
+  {
+   "a": "vastergotland",
+   "b": "varmland",
+   "pixels": 9
+  },
+  {
+   "a": "ostergotland",
+   "b": "narke",
+   "pixels": 23
+  },
+  {
+   "a": "ostergotland",
+   "b": "sodermanland",
+   "pixels": 40
+  },
+  {
+   "a": "narke",
+   "b": "varmland",
+   "pixels": 20
+  },
+  {
+   "a": "narke",
+   "b": "sodermanland",
+   "pixels": 9
+  },
+  {
+   "a": "narke",
+   "b": "vastmanland",
+   "pixels": 28
+  },
+  {
+   "a": "varmland",
+   "b": "vastmanland",
+   "pixels": 33
+  },
+  {
+   "a": "varmland",
+   "b": "dalarna",
+   "pixels": 77
+  },
+  {
+   "a": "sodermanland",
+   "b": "uppland",
+   "pixels": 14
+  },
+  {
+   "a": "sodermanland",
+   "b": "vastmanland",
+   "pixels": 17
+  },
+  {
+   "a": "uppland",
+   "b": "vastmanland",
+   "pixels": 30
+  },
+  {
+   "a": "uppland",
+   "b": "gastrikland",
+   "pixels": 32
+  },
+  {
+   "a": "vastmanland",
+   "b": "dalarna",
+   "pixels": 76
+  },
+  {
+   "a": "vastmanland",
+   "b": "gastrikland",
+   "pixels": 3
+  },
+  {
+   "a": "dalarna",
+   "b": "gastrikland",
+   "pixels": 47
+  },
+  {
+   "a": "dalarna",
+   "b": "halsingland",
+   "pixels": 61
+  },
+  {
+   "a": "dalarna",
+   "b": "harjedalen",
+   "pixels": 86
+  },
+  {
+   "a": "gastrikland",
+   "b": "halsingland",
+   "pixels": 23
+  },
+  {
+   "a": "halsingland",
+   "b": "harjedalen",
+   "pixels": 22
+  },
+  {
+   "a": "halsingland",
+   "b": "medelpad",
+   "pixels": 53
+  },
+  {
+   "a": "harjedalen",
+   "b": "jamtland",
+   "pixels": 80
+  },
+  {
+   "a": "harjedalen",
+   "b": "medelpad",
+   "pixels": 8
+  },
+  {
+   "a": "jamtland",
+   "b": "medelpad",
+   "pixels": 63
+  },
+  {
+   "a": "jamtland",
+   "b": "angermanland",
+   "pixels": 96
+  },
+  {
+   "a": "jamtland",
+   "b": "lappland",
+   "pixels": 43
+  },
+  {
+   "a": "medelpad",
+   "b": "angermanland",
+   "pixels": 33
+  },
+  {
+   "a": "angermanland",
+   "b": "vasterbotten",
+   "pixels": 34
+  },
+  {
+   "a": "angermanland",
+   "b": "lappland",
+   "pixels": 99
+  },
+  {
+   "a": "vasterbotten",
+   "b": "norrbotten",
+   "pixels": 38
+  },
+  {
+   "a": "vasterbotten",
+   "b": "lappland",
+   "pixels": 82
+  },
+  {
+   "a": "norrbotten",
+   "b": "lappland",
+   "pixels": 186
+  }
+ ],
+ "none": [
+  "oland",
+  "gotland"
+ ]
+}

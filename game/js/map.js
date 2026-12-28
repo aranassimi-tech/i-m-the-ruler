@@ -1,18 +1,23 @@
 var R = globalThis.R = globalThis.R || {};
 (() => {
-// The map: chunky pixels on one canvas. Nothing here is a fact; outlines come from R.value(shape.fact).
+// The map: chunky pixels on one canvas, taller than the screen. Nothing here is a fact; outlines come from R.value(shape.fact).
 //   R.map.init(el)          el = the box to fill (or a canvas)     R.map.resize()   call when the box changes size
 //   R.map.draw(S, ms)       every frame, also while paused         R.map.hit(x, y)  CSS px from the box's corner -> id or null
-//   R.map.select(id|null)   crown, and the camera keeps the area and its neighbours in view
+//   R.map.select(id|null)   crown; the camera brings the area and its neighbours into view, and goes back on null
 //   R.map.showPreview(p)    p from R.preview                       R.map.clearPreview()
-//   R.map.merge(change, done)  the border glows and dissolves; done() after MERGE_MS. Works before or after the rules merged S.
-// The land is painted once to an offscreen canvas; a frame is only redrawn when something moves.
-const W = 440, H = 460, OX = 122, OY = 76;      // world size in art pixels, and where the outlines' 0,0 sits in it
-const VIEW = [2, 44, 191, 214];                 // the part that must always fit: x, y, w, h in outline pixels
-const MERGE_MS = 2500, POP_MS = 280, MAXH = 21;
-const C = { sea: '#2f6f9f', sea2: '#3a7dac', shal: '#5b9cc0', foam: '#a9d0de', fog: '#8fb0c0', fog2: '#86a8b9', fogD: '#6f95a9',
+//   R.map.silhouette(id, w, h, colour) -> canvas, w x h css px: the outline filled, middle of the box. Kept: don't draw on it
+//   R.map.scrollTo(id, now) glides there (now = at once)           R.map.merge(change, done)  no show on this map: just done()
+// The map scrolls itself (pointer events, momentum). A drag never reaches the page as a click, a tap does.
+// The land is painted once, in strips, when a strip is first needed. A frame is only redrawn when something moves.
+const W = 505, H = 960, OX = 70, OY = 70;       // world size in art pixels, and where the outlines' 0,0 sits in it
+const STRIP = 80, START = 'uppland', EDGE = 3, SPAN = 292; // strip height; the first view; water kept beside the coast; the widest stretch, Bohuslän's name to Gotland, that must fit sideways
+const TAP = 46, POP_MS = 280, MAXH = 21, FEW = 2800;        // smallest tap area in css px
+const C = { sea: '#2f6f9f', sea2: '#3a7dac', shal: '#5b9cc0', foam: '#a9d0de', fog: '#8aa9b8', fog2: '#81a1b1', fogD: '#6b8fa2',
   line: '#6d4a35', line2: '#b99b74', ink: '#3b2a26', cream: '#f7ecd2', gold: '#f4bd3f', blue: '#8fd6f5', night: '#1d3d59' };
-const LAND = [['#efe0ba', '#e8d6ab'], ['#e6ddb2', '#ded3a4'], ['#f2e6c8', '#ebdcb9'], ['#ecdaae', '#e4cf9f'], ['#e3dcb8', '#dad2aa']];
+// Ground: [plain, speckle] by the pack's tint. c = cool, w = warm, n = beige
+const LAND = { c1: ['#bfe0de', '#b2d6d5'], c2: ['#d3ebe3', '#c7e2da'], c3: ['#dfe9df', '#d3dfd4'], c4: ['#a9d3d6', '#9cc8cc'],
+  w1: ['#f3cf62', '#eac453'], w2: ['#f5da84', '#edd076'], w3: ['#f8e5a6', '#f1db97'], w4: ['#faf0cd', '#f3e6bd'],
+  n1: ['#ede1c2', '#e5d7b4'], n2: ['#e3d3a8', '#dac99b'], n3: ['#d5c187', '#cbb67a'], n0: ['#efe0ba', '#e8d6ab'] };
 
 // ---- sprites: rows of palette letters ----
 const PAL = { r: '#a83a2c', R: '#8a2b22', d: '#4b3a38', D: '#362a2b', w: '#fbf3de', y: '#ffd66b', g: '#4f7f4a', G: '#3a6440', l: '#6c9c58', b: '#6d4a35',
@@ -21,13 +26,17 @@ const ART = {
   house: ['...ddd.s.', '..dddddDs', '.dddddddD', 'ddddddddD', '.wrrrrRw.', '.wyrryRw.', '.wrrrrRw.', '.wyddrRw.', '.wrddrRw.'],
   house2: ['.........', '.ddddddd.', 'dddddddDD', 'ddddddDDD', 'wrrrrrrRw', 'wyrdryrRw', 'wrrdrrrRw'],
   town: ['..d..', '.ddD.', 'ddddD', 'rrrrR', 'ryryR', 'rrdrR'],
-  town2: ['.rrr.', 'rrrrR', 'wwwwn', 'wBwBn', 'wwkwn'],
+  cot: ['.dddd.', 'dddddD', 'rrrrrR', 'ryrdrR'],
   tree: ['...g...', '..ggG..', '..lgG..', '.gggGG.', '.lggGG.', 'ggggGGG', '...b...', '...b...'],
   bush: ['..g..', '.lgG.', '.ggG.', 'lggGG', '..b..'],
   fogtree: ['..f..', '.ffF.', '.ffF.', 'fffFF', '..F..'],
   small: ['...rr...', '..rrrR..', '.rrrrRR.', 'wwwwwwss', 'wBwBwBss', 'wwwwwwss', '.k.ww.k.', '.k.ws.k.', '..kwsk..', '..kwsk..', '.k.ws.k.', '.k.ws.k.', 'k..ws..k'], // water tower
   big: ['.....o........', '....ooO.......', '.....k........', '....ddd.......', '...ddddD......', '...wwwws......', '...wyyws......', '...wwwws......', '.ddwyywsddddd.', 'dddwwwwsdddddD', 'wwwwwwwswwwwws', 'wBwBwkwswBwBws', 'wwwwwkwswwwwws', 'wBwBwkwswBwBws', 'wwwwwkwswwwwws'], // hall with a tower
   crane: ['..o...........', '.oOoooooooooo.', 'oOo.o.o.o.o.oo', 'oooooooooooooo', '..oOo......k..', '..o.o......k..', '..oOo......k..', '..o.o....rrrR.', '..oOo....rrrR.', '..o.o.........', '..oOo..s.s.s..', '..o.o.sssssss.', '..oOo.sSsSsSs.', '..o.o.sssssss.', '.kkkkksSsSsSs.'],
+  chevR: ['c...', 'cc..', 'ccc.', 'cccc', 'ccc.', 'cc..', 'c...'],
+  chevL: ['...c', '..cc', '.ccc', 'cccc', '.ccc', '..cc', '...c'],
+  chevU: ['...c...', '..ccc..', '.ccccc.', 'ccccccc'],
+  chevD: ['ccccccc', '.ccccc.', '..ccc..', '...c...'],
   crown: ['.o..o....', '.oo.oo..o', '.oyooooo.', '..oyoooO.', '..oooOOO.', '..kOOkk..'],
   up: ['...c...', '..ccc..', '.ccccc.', 'ccccccc', '..ccc..', '..ccc..', '..ccc..'],
   down: ['..c..', '..c..', '..c..'],
@@ -89,350 +98,431 @@ function textCan(lines, col) {
   g.fillStyle = col; for (const [x, y] of dots) g.fillRect(x, y, 1, 1);
   return cache[k] = c;
 }
-const splitName = n => { const w = n.split(' '); return w.length < 2 ? w : [w.slice(0, -1).join(' '), w.at(-1)]; };
 
 // 'M x y L x y ... Z' -> rings
-const rings = path => (path || '').split(/M/i).slice(1).map(s => { const n = s.match(/-?\d+(\.\d+)?/g).map(Number), r = []; for (let i = 0; i + 1 < n.length; i += 2) r.push([n[i] + OX, n[i + 1] + OY]); return r; });
-// Even-odd fill of the pixel centres; put(x, y) for each pixel inside
-function fill(path, put) {
-  const R0 = rings(path);
-  for (let y = 0; y < H; y++) {
-    const xs = [], cy = y + 0.5;
-    for (const r of R0) for (let i = 0; i < r.length; i++) {
-      const [x1, y1] = r[i], [x2, y2] = r[(i + 1) % r.length];
-      if ((y1 <= cy) !== (y2 <= cy)) xs.push(x1 + (cy - y1) / (y2 - y1) * (x2 - x1));
-    }
-    xs.sort((a, b) => a - b);
-    for (let i = 0; i + 1 < xs.length; i += 2) for (let x = Math.max(0, Math.ceil(xs[i] - 0.5)); x < Math.min(W, xs[i + 1] - 0.5); x++) put(x, y);
+const rings = (path, k, dx, dy) => (path || '').split(/M/i).slice(1).map(s => { const n = s.match(/-?\d+(\.\d+)?/g).map(Number), r = []; for (let i = 0; i + 1 < n.length; i += 2) r.push([n[i] * k + dx, n[i + 1] * k + dy]); return r; });
+// Even-odd fill of the pixel centres of an array that is w wide and h high; the path is scaled by k and moved by dx, dy
+function fill(path, a, v, w = W, h = H, k = 1, dx = OX, dy = OY) {
+  const rows = Array.from({ length: h }, () => []);
+  for (const r of rings(path, k, dx, dy)) for (let i = 0; i < r.length; i++) {
+    const [x1, y1] = r[i], [x2, y2] = r[(i + 1) % r.length], lo = Math.max(0, Math.ceil(Math.min(y1, y2) - 0.5)), hi = Math.min(h, Math.max(y1, y2) - 0.5);
+    for (let y = lo; y < hi; y++) rows[y].push(x1 + (y + 0.5 - y1) / (y2 - y1) * (x2 - x1));
   }
+  rows.forEach((xs, y) => {
+    xs.sort((p, q) => p - q);
+    for (let i = 0; i + 1 < xs.length; i += 2) for (let x = Math.max(0, Math.ceil(xs[i] - 0.5)); x < Math.min(w, xs[i + 1] - 0.5); x++) a[y * w + x] = v;
+  });
 }
 
 // ---- state ----
 let el, cv, cx, scene, sx, dpr = 1, vw = 0, vh = 0;
-let key = '', geo = null;            // geo: { ids, owner, land, area:{ id:{...} } } of the pack now on the map
-let sel = null, prev = null, mg = null, held = null, dirty = true, t = 0, water = 0;
-let cam = null;                      // { x, y: world pixel at the middle, s: device px per art pixel }
-let show = {};                       // per area: { n, size, peak, pop:[ms...], name, trend }
+let geo = null, packKey = '', cur = null;  // geo: { own, area:{ id:{...} }, list, strips, lo, hi }
+let sel = null, prev = null, dirty = true, t = 0, water = 0, pulseAt = -1, lookAt = -1;
+let cam = null, goal = null, home = null;  // cam: { x, y: world pixel at the middle, s: device px per art pixel }; goal: () => cam
+let drag = null, vel = null, eat = false, easing = false;
+let show = {}, links = [];                 // show, per area: { n, size, peak, pop:[ms...], trend, projects }
 
 // ---- building the land ----
-function build(S) {
-  const E = R.eraOf ? R.eraOf(S) : (R.packs[S.pack] || S.pack).eras[S.era];
-  const own = new Uint8Array(W * H), fog = new Uint8Array(W * H), ids = E.areas.map(a => a.id), area = {};
-  const ar = E.around && R.value(E.around.fact);
-  if (ar) fill(ar.path, (x, y) => { fog[y * W + x] = 1; });
-  // biggest first, so a small area inside another stays on top
-  const V = E.areas.map((a, i) => { const v = R.value(a.shape.fact) || {}; let n = 0; fill(v.path, () => n++); return { a, i, v, n }; }).sort((p, q) => q.n - p.n);
-  for (const { i, v } of V) fill(v.path, (x, y) => { own[y * W + x] = i + 1; });
-  for (const { a, i, v } of V) {
-    const o = area[a.id] = { id: a.id, i, tone: LAND[i % LAND.length] };
-    measure(o, own);
-    o.label = v.labelAt ? [v.labelAt[0] + OX, v.labelAt[1] + OY] : [o.cx, o.cy];
-    o.name = splitName(a.name);
+function build(E) {
+  const own = new Uint8Array(W * H), area = {}, list = [];
+  const ar = E.around && R.value(E.around.fact); if (ar) fill(ar.path, own, 200); // 200 = foggy land next door
+  E.areas.forEach((a, i) => { const v = R.value(a.shape.fact) || {}; fill(v.path, own, i + 1);
+    list.push(area[a.id] = { id: a.id, i, tone: LAND[a.tint] || LAND.n0, name: a.name.split(' '), at: v.labelAt, path: v.path, n: 0, box: [W, H, 0, 0], X: 0, Y: 0, masks: {} }); });
+  const lo = new Int16Array(H).fill(W), hi = new Int16Array(H).fill(0); // how far the country reaches, per row
+  for (let y = 0, p = 0; y < H; y++) for (let x = 0; x < W; x++, p++) {
+    const v = own[p]; if (!v || v === 200) continue;
+    const o = list[v - 1], b = o.box; o.n++; o.X += x; o.Y += y;
+    if (x < b[0]) b[0] = x; if (x >= b[2]) b[2] = x + 1; if (y < b[1]) b[1] = y; if (y >= b[3]) b[3] = y + 1;
+    if (x < lo[y]) lo[y] = x; if (x > hi[y]) hi[y] = x;
   }
-  // Where labels sit, so houses keep clear of them
-  const boxes = Object.values(area).map(o => { const c = textCan(o.name, C.cream), w = c.width * 0.8, h = c.height * 0.8; return [o.label[0] - w / 2 - 2, o.label[1] - h / 2 - 2, w + 4, h + 11]; });
-  for (const o of Object.values(area)) { o.group = place(o, own, boxes); o.groups = [o.group]; }
-  geo = { ids, own, fog, area, split: null, joined: {} };
-  geo.land = geo.split = paint(own);
-  key = ids.join();
-}
-function measure(o, own) {
-  let n = 0, x0 = W, y0 = H, x1 = 0, y1 = 0, X = 0, Y = 0;
-  for (let p = 0; p < own.length; p++) if (own[p] === o.i + 1) { const x = p % W, y = p / W | 0; n++; X += x; Y += y; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  o.n = n; o.box = [x0, y0, x1 + 1, y1 + 1]; o.cx = X / n; o.cy = Y / n;
-}
-// Fixed spots for houses (in the order they are built) and for two projects
-function place(o, own, boxes) {
-  const small = o.n < 1200, hw = small ? 5 : 9, hh = small ? 6 : 9, id = o.i + 1, taken = [];
-  const clear = (x, y, w, h, m, t = 0) => x > 0 && y > 0 && x + w < W && y + h < H && !boxes.some(b => x < b[0] + b[2] - t && x + w > b[0] + t && y < b[1] + b[3] - t * 3 && y + h > b[1] + t)
-    && !taken.some(q => x < q[0] + q[2] + m && x + w + m > q[0] && y < q[1] + q[3] + m && y + h + m > q[1]);
-  const inside = (x, y, w, h) => { for (const [px, py] of [[0, h - 1], [w - 1, h - 1], [w >> 1, h - 1], [0, h >> 1], [w - 1, h >> 1]]) if (own[(y + py) * W + x + px] !== id) return false; return true; };
-  const spots = [], [x0, y0, x1, y1] = o.box, near = (x, y) => Math.hypot(x - o.cx, (y - o.cy) * 0.8);
-  if (small) { // a packed town: rows of narrow houses, projects stand at its two ends
-    for (let y = y0; y < y1; y += 5) for (let x = x0 + ((y - y0) % 2) * 3; x < x1; x += 6) if (inside(x, y, 5, 6)) spots.push([x, y, near(x, y) + hash(x, y) * 9]);
+  for (const o of list) {
+    o.cx = o.X / o.n; o.cy = o.Y / o.n; o.label = o.at ? [o.at[0] + OX, o.at[1] + OY] : [o.cx, o.cy];
+    const c = textCan(o.name, C.cream), w = c.width * 1.05, h = c.height * 1.05, [x, y] = o.label;
+    o.reach = [Math.min(o.box[0], x - w / 2), Math.min(o.box[1], y - h / 2), Math.max(o.box[2], x + w / 2), Math.max(o.box[3], y + h / 2)];
+    o.tag = [x - w * 0.43 - 1, y - h * 0.43, w * 0.86 + 2, h * 0.86 + 8]; // where the name (and its small arrow) sits: houses keep clear
+    for (let j = Math.max(0, y - h / 2 | 0); j < Math.min(H, y + h / 2); j++) { lo[j] = Math.min(lo[j], x - w / 2 + 2); hi[j] = Math.max(hi[j], x + w / 2 - 2); }
   }
+  for (const o of list) o.few = o.n < FEW; // little ones: one house per 20
+  geo = { own, area, list, strips: [], lo, hi, sea: (E.links || []).filter(l => l.sea && area[l.a] && area[l.b]).map(l => ({ a: l.a, b: l.b, dots: null })) };
+}
+// The dots over the water, along the shortest way between two shores
+function crossing(l) {
+  if (l.dots) return l.dots;
+  const rim = o => { const q = [], [x0, y0, x1, y1] = o.box, me = o.i + 1; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const p = y * W + x; if (geo.own[p] === me && (!geo.own[p + 1] || !geo.own[p - 1] || !geo.own[p + W] || !geo.own[p - W])) q.push([x, y]); } return q; };
+  const A = rim(geo.area[l.a]), B = rim(geo.area[l.b]); let best = [1e9];
+  for (const a of A) for (const b of B) { const d = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2; if (d < best[0]) best = [d, a, b]; }
+  const [, a, b] = best, L = Math.sqrt(best[0]), n = Math.max(2, Math.round(L / 5)); l.dots = [];
+  for (let i = 0; i <= n; i++) l.dots.push([Math.round(a[0] + (b[0] - a[0]) * i / n), Math.round(a[1] + (b[1] - a[1]) * i / n)]);
+  return l.dots;
+}
+// Fixed spots for houses (in the order they are built), two projects and some firs. Done when the area first comes near the screen
+function place(o) {
+  if (o.slots) return;
+  const own = geo.own, id = o.i + 1, [x0, y0, x1, y1] = o.box, tags = geo.list.map(a => a.tag), st = Math.max(1, Math.sqrt(o.n / 1100) | 0);
+  const onLand = own[(o.label[1] | 0) * W + (o.label[0] | 0)] === id, mx = onLand ? o.label[0] : o.cx, my = onLand ? o.label[1] : o.cy;
+  const near = (x, y) => Math.hypot(x - mx, (y - my) * 0.8), amp = 10 + Math.sqrt(o.n) * 0.25;
+  const hits = (q, x, y, w, h, m) => x < q[0] + q[2] + m && x + w + m > q[0] && y < q[1] + q[3] + m && y + h + m > q[1];
+  const inside = (x, y, w, h) => own[(y + h - 1) * W + x] === id && own[(y + h - 1) * W + x + w - 1] === id && own[(y + (h >> 1)) * W + x] === id && own[(y + (h >> 1)) * W + x + w - 1] === id && own[(y + h - 1) * W + x + (w >> 1)] === id;
   const proj = [];
   for (let k = 0; k < 2; k++) {
     let best = null;
-    for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
-      if (small ? !(own[(y + 14) * W + x + 7] === id) : !(inside(x, y, 14, 15) && clear(x, y, 14, 15, 1))) continue;
-      const s = (small ? -Math.abs(x + 7 - (k ? x1 - 5 : x0 + 5)) - Math.abs(y + 14 - (k ? y1 - 2 : y0 + 8)) : -near(x + 7, y + 8) - hash(x, y) * 8);
-      if (!best || s > best[2]) best = [x, y, s];
+    for (let y = y0 - 8; y < y1 - 14; y += st) for (let x = x0 - 3; x < x1; x += st) {
+      if (own[(y + 14) * W + x + 3] !== id || own[(y + 14) * W + x + 11] !== id) continue;
+      const s = near(x + 7, y + 10) + (inside(x, y, 14, 15) ? 0 : 30) + (tags.some(q => hits(q, x, y, 14, 15, 0)) ? 60 : 0) + (proj.some(q => hits([...q, 14, 15], x, y, 14, 15, 1)) ? 90 : 0) + hash(x, y) * 8;
+      if (!best || s < best[2]) best = [x, y, s];
     }
-    if (!best) best = [Math.round(o.cx) - 7 + k * 8, Math.round(o.cy) - 10];
-    proj.push([best[0], best[1]]); if (!small) taken.push([best[0], best[1], 14, 15]);
+    proj.push(best ? best.slice(0, 2) : [Math.round(o.cx) - 7, Math.round(o.cy) - 10]);
   }
-  if (!small) for (const [step, gap, tight] of [[0, 2, 0], [1, 1, 0], [2, 0, 0], [3, 0, 3], [4, -2, 3], [5, -4, 3]]) { // roomy first, tighter if the land is short
-    const cand = [];
-    for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) if (inside(x, y, hw, hh)) cand.push([x, y, near(x, y) * 0.5 + hash(x + step, y) * 26 + step * 30]);
+  // Big houses if all fit without crowding, else small ones
+  const most = o.few ? 11 : MAXH;
+  let got = null;
+  for (const small of [false, true]) {
+    const hw = small ? 6 : 9, hh = small ? 6 : 9, spots = [], cand = [];
+    for (let y = y0; y < y1 - hh + 1; y += small ? 1 : st) for (let x = x0; x < x1 - hw + 1; x += small ? 1 : st) if (inside(x, y, hw, hh)) cand.push([x, y, near(x, y) * 0.5 + hash(x, y) * amp]);
     cand.sort((a, b) => a[2] - b[2]);
-    for (const c of cand) if (spots.length < MAXH && clear(c[0], c[1], hw, hh, gap, tight)) { spots.push(c); taken.push([c[0], c[1], hw, hh]); }
+    for (const [step, gap, tight, over] of small ? [[0, 1, 0], [1, 0, 0], [2, 0, 2], [3, -1, 2], [4, -1, 2, 1], [5, -2, 3, 1], [6, -3, 5, 1]] : [[0, 2, 0], [1, 1, 0], [2, 0, 0], [3, -1, 2], ...(o.few ? [] : [[4, -2, 3, 1]])])
+      for (const c of cand) {
+        if (spots.length >= most) break;
+        if (tags.some(q => hits(q, c[0], c[1], hw, hh, -tight)) || !over && proj.some(q => hits([...q, 14, 15], c[0], c[1], hw, hh, 0)) || spots.some(q => hits(q, c[0], c[1], hw, hh, gap))) continue;
+        spots.push([c[0], c[1], hw, hh, c[2] + step * 25]);
+      }
+    got = { small, spots }; if (spots.length >= most) break;
   }
-  spots.sort((a, b) => a[2] - b[2]);
-  const slots = spots.slice(0, MAXH).map(([x, y]) => [x, y, hash(x * 31 + 7, y * 17 + x) < (small ? 0.6 : 0.5) ? 1 : 0]);
-  // a few firs that are always there
-  const firs = [];
-  if (!small) for (let k = 0; k < 400 && firs.length < o.n / 330; k++) {
+  o.small = got.small; got.spots.sort((a, b) => a[4] - b[4]);
+  o.slots = got.spots.map(([x, y]) => [x, y, hash(x * 31 + 7, y * 17 + x) < 0.5 ? 1 : 0]);
+  o.proj = proj; o.firs = [];
+  const full = [...got.spots, ...proj.map(q => [...q, 14, 15]), ...tags], want = o.n / 300 | 0;
+  for (let k = 0; k < want * 4 && o.firs.length < want; k++) {
     const x = x0 + (hash(k, id) * (x1 - x0) | 0), y = y0 + (hash(id, k + 50) * (y1 - y0) | 0);
-    if (inside(x, y, 5, 5) && clear(x, y, 5, 5, 1)) { firs.push([x, y]); taken.push([x, y, 5, 5]); }
+    if (inside(x, y, 5, 5) && !full.some(q => hits(q, x, y, 5, 5, 0))) { o.firs.push([x, y]); full.push([x, y, 5, 5]); }
   }
-  return { slots, proj, firs, small };
 }
-function paint(own) {
-  const c = can(W, H), g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data, fog = geo ? geo.fog : null, area = Object.values(geo ? geo.area : {});
-  const at = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? -1 : own[y * W + x] || (fog && fog[y * W + x] ? 200 : 0);
-  const near = (x, y, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.abs(i) + Math.abs(j) <= r && at(x + i, y + j) > 0) return true; return false; };
-  const col = {}, hex = h => col[h] || (col[h] = rgb(h));
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const o = at(x, y), dot = hash(x >> 1, y) < 0.10; let h;
-    if (o === 0) h = near(x, y, 1) ? C.foam : near(x, y, 3) ? C.shal : hash(x >> 2, y) < 0.035 ? C.sea2 : C.sea;
+function strip(i) {
+  if (geo.strips[i]) return geo.strips[i];
+  const top = i * STRIP, c = can(W, STRIP), g = c.getContext('2d'), im = g.createImageData(W, STRIP), d = new Uint32Array(im.data.buffer), own = geo.own;
+  const at = (x, y) => own[Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x))];
+  const col = {}, hex = h => { if (!col[h]) { const [r, G, b] = rgb(h); col[h] = (255 << 24 | b << 16 | G << 8 | r) >>> 0; } return col[h]; };
+  const shore = (x, y) => { if (at(x + 1, y) || at(x - 1, y) || at(x, y + 1) || at(x, y - 1)) return 1; for (const [a, b] of RING3) if (at(x + a, y + b)) return 3; return 9; };
+  for (let y = top; y < Math.min(H, top + STRIP); y++) for (let x = 0; x < W; x++) {
+    const o = own[y * W + x], dot = hash(x >> 1, y) < 0.10; let h;
+    if (!o) { const s = shore(x, y); h = s === 1 ? C.foam : s === 3 ? C.shal : hash(x >> 2, y) < 0.035 ? C.sea2 : C.sea; }
     else {
-      const n = [at(x + 1, y), at(x, y + 1), at(x - 1, y), at(x, y - 1)], other = v => v > 0 && v !== o;
-      if (o === 200) h = n.some(v => v === 0) ? C.fogD : dot ? C.fog2 : C.fog;
-      else if (n.some(v => v === 0)) h = C.line2;
-      else if (n.some(other)) h = C.line;
-      else h = LAND[(o - 1) % LAND.length][dot ? 1 : 0];
+      const a = at(x + 1, y), b = at(x, y + 1), e = at(x - 1, y), f = at(x, y - 1), wet = !a || !b || !e || !f;
+      if (o === 200) h = wet ? C.fogD : dot ? C.fog2 : C.fog;
+      else if (wet) h = C.line2;
+      else if (a !== o || b !== o || e === 200 || f === 200) h = C.line;
+      else h = geo.list[o - 1].tone[dot ? 1 : 0];
     }
-    const k = (y * W + x) * 4, v = hex(h); d[k] = v[0]; d[k + 1] = v[1]; d[k + 2] = v[2]; d[k + 3] = 255;
+    d[(y - top) * W + x] = hex(h);
   }
   g.putImageData(im, 0, 0);
-  for (let y = 4; y < H - 8; y += 7) for (let x = 3; x < W - 8; x += 9) { // foggy woods next door
+  for (let y = Math.floor(top / 7) * 7 - 14; y < top + STRIP; y += 7) for (let x = 3; x < W - 8; x += 9) { // foggy woods next door
     const px = x + (hash(x, y) * 7 | 0), py = y + (hash(y, x) * 5 | 0);
-    if (hash(x + 7, y) < 0.3 && [[-1, -1], [5, -1], [-1, 6], [5, 6], [2, 5]].every(([i, j]) => at(px + i, py + j) === 200)) g.drawImage(spr('fogtree'), px, py);
+    if (hash(x + 7, y) < 0.3 && at(px - 1, py - 1) === 200 && at(px + 5, py - 1) === 200 && at(px - 1, py + 6) === 200 && at(px + 5, py + 6) === 200) g.drawImage(spr('fogtree'), px, py - top);
   }
-  for (const o of area) for (const [x, y] of o.group.firs) g.drawImage(spr('bush'), x, y);
-  return c;
+  for (const o of geo.list) if (o.box[1] < top + STRIP + 8 && o.box[3] > top - 8) { place(o); for (const [x, y] of o.firs) if (y > top - 6 && y < top + STRIP) g.drawImage(spr('bush'), x, y - top); }
+  return geo.strips[i] = c;
 }
+const RING3 = []; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (Math.abs(i) + Math.abs(j) <= 3 && Math.abs(i) + Math.abs(j) > 1) RING3.push([i, j]);
 // One area's land in one colour, or only its rim
-function mask(id, col, rim) {
-  const o = geo.area[id], k = col + rim; o.masks = o.masks || {};
-  if (o.masks[k]) return o.masks[k];
-  const [x0, y0, x1, y1] = o.box, w = x1 - x0, h = y1 - y0, c = can(w, h), g = c.getContext('2d'), own = geo.own, me = o.i + 1;
-  const mine = (x, y) => x >= 0 && y >= 0 && x < W && y < H && own[y * W + x] === me;
-  g.fillStyle = col;
-  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (mine(x, y)) {
+function mask(o, col, rim) {
+  const k = col + rim; if (o.masks[k]) return o.masks[k];
+  const [x0, y0, x1, y1] = o.box, w = x1 - x0, h = y1 - y0, c = can(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), d = new Uint32Array(im.data.buffer), own = geo.own, me = o.i + 1;
+  const [r, G, b] = rgb(col), v = (255 << 24 | b << 16 | G << 8 | r) >>> 0;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const p = y * W + x; if (own[p] !== me) continue;
     let e = !rim;
-    if (rim) for (let j = -rim; j <= rim && !e; j++) for (let i = -rim; i <= rim; i++) if (Math.abs(i) + Math.abs(j) <= rim && !mine(x + i, y + j)) { e = true; break; }
-    if (e) g.fillRect(x - x0, y - y0, 1, 1);
+    for (let q = 1; q <= rim && !e; q++) e = own[p + q] !== me || own[p - q] !== me || own[p + q * W] !== me || own[p - q * W] !== me;
+    if (e) d[(y - y0) * w + x - x0] = v;
   }
+  g.putImageData(im, 0, 0);
   return o.masks[k] = c;
-}
-const putMask = (id, col, rim, alpha) => { const o = geo.area[id]; sx.globalAlpha = alpha; sx.drawImage(mask(id, col, rim), o.box[0], o.box[1]); sx.globalAlpha = 1; };
-
-// ---- two areas become one ----
-function join(ch) {
-  const a = geo.area[ch.from], b = geo.area[ch.into]; if (!a || !b) return;
-  const own = geo.own.slice(), v = ch.shapeFact && R.value(ch.shapeFact);
-  for (let p = 0; p < own.length; p++) if (own[p] === a.i + 1) own[p] = b.i + 1;
-  if (v && v.path) { for (let p = 0; p < own.length; p++) if (own[p] === b.i + 1) own[p] = 0; fill(v.path, (x, y) => { own[y * W + x] = b.i + 1; }); }
-  geo.own = own; geo.land = paint(own);
-  // both towns stay: each group of houses follows the joined area's size
-  b.groups = [...b.groups, ...a.groups]; b.masks = null; measure(b, own);
-  delete geo.area[a.id]; geo.ids = geo.ids.filter(i => i !== a.id); key = geo.ids.join();
-}
-function startMerge(ch) {
-  const a = geo.area[ch.from], b = geo.area[ch.into];
-  if (!a || !b) return false;
-  const own = geo.own, dots = [], A = a.i + 1, B = b.i + 1;
-  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-    const o = own[y * W + x], q = o === A ? B : o === B ? A : 0;
-    if (q && [1, -1, W, -W].some(k => own[y * W + x + k] === q)) dots.push([x, y, hash(x, y)]);
-  }
-  mg.split = geo.land; mg.dots = dots; mg.old = { at: a.label, name: a.name };
-  mg.box = [Math.min(a.box[0], b.box[0]), Math.min(a.box[1], b.box[1]), Math.max(a.box[2], b.box[2]), Math.max(a.box[3], b.box[3])];
-  mg.near = a.box;
-  const sa = show[a.id]; join(ch);
-  if (sa) delete show[a.id];
-  return true;
 }
 
 // ---- camera ----
-const base = () => Math.max(1, Math.floor(Math.min(vw / VIEW[2], vh / VIEW[3]) + 0.02));
-function goal() {
-  let b = null, top = 0;
-  const id = mg ? null : sel, u = ids => ids.map(i => geo.area[i]).filter(Boolean).map(o => o.box).reduce((p, q) => [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[2], q[2]), Math.max(p[3], q[3])]);
-  if (mg && mg.near) { const n = mg.near; b = [n[0] - 28, n[1] - 34, n[2] + 28, n[3] + 40]; }
-  else if (held) b = held;
-  else if (id && geo.area[id]) { const nb = links.filter(l => l.includes(id)).flat(); b = u([id, ...nb]); top = 4; }
-  const full = [VIEW[0] + OX, VIEW[1] + OY, VIEW[0] + VIEW[2] + OX, VIEW[1] + VIEW[3] + OY], s0 = Math.max(1, Math.floor(vw / VIEW[2] + 0.02));
-  if (!b) { const s = base(); return { x: (full[0] + full[2]) / 2, y: (full[1] + full[3]) / 2, s }; }
-  const fit = Math.floor(Math.min(vw / (b[2] - b[0] + 6), vh / (b[3] - b[1] + 6 + top))), s = Math.max(1, Math.min(mg || held ? Math.ceil(s0 * 1.5) : s0, fit));
-  // stay near the whole map: only slide as far as needed
-  const slide = (lo, hi, fl, fh, span) => { const m = (fl + fh) / 2, h = span / s / 2; return h * 2 >= hi - lo ? Math.min(Math.max(m, hi - h), lo + h) : (lo + hi) / 2; };
-  return { x: mg || held ? (b[0] + b[2]) / 2 : slide(b[0] - 3, b[2] + 3, full[0], full[2], vw), y: mg || held ? (b[1] + b[3]) / 2 : slide(b[1] - 3 - top, b[3] + 3, full[1], full[3], vh), s };
+// Whole device pixels when they nearly fit, else a fraction (a third of a css px off at most, too small to see)
+const baseS = () => { const s = vw / SPAN, n = Math.round(s); return Math.max(1, s < 1.65 * dpr ? (Math.abs(s - n) < 0.04 ? n : s) : Math.max(Math.round(dpr * 1.65), Math.floor(vw / (W - 60)))); };
+const mid = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v));
+const clampY = (y, s) => mid(y, OY - 24 + vh / s / 2, OY + 836 - vh / s / 2);
+// Sideways the view follows the country: never further out than the coast that is on screen
+function clampX(x, y, s) {
+  const half = vh / s * 0.4; let a = W, b = 0; // not the rows just coming in at the top and bottom: north and south don't fit side by side
+  for (let j = Math.max(0, y - half | 0); j < Math.min(H, y + half); j++) { if (geo.lo[j] < a) a = geo.lo[j]; if (geo.hi[j] > b) b = geo.hi[j]; }
+  if (a <= b) x = mid(x, a - EDGE + vw / s / 2, b + EDGE - vw / s / 2);
+  a = W; b = 0; for (const o of geo.list) if (o.reach[1] > y - half && o.reach[3] < y + half) { a = Math.min(a, o.reach[0]); b = Math.max(b, o.reach[2]); } // the whole ones come first
+  return a > b ? x : mid(x, b + 1 - vw / s / 2, a - 1 + vw / s / 2);
 }
-let links = [];
+const spot = (x, y, s) => { y = clampY(y, s); return { x: clampX(x, y, s), y, s }; };
+const viewOf = id => () => { const o = geo.area[id]; return spot(o.cx, o.cy, baseS()); };
+// The area in the middle; the neighbours' names too when a small step back is enough (the rest get an arrow at the edge)
+function cardView(id) {
+  const o = geo.area[id]; if (!o) return viewOf(START);
+  return () => {
+    const wide = q => [q.tag[0], q.tag[1] - 8, q.tag[0] + q.tag[2], q.tag[1] + q.tag[3] + 6], own = wide(o), b = [Math.min(o.box[0], own[0]), Math.min(o.box[1], own[1]), Math.max(o.box[2], own[2]), Math.max(o.box[3], own[3])];
+    const x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2, zoom = l => { let a = 0, c = 0; for (const q of l) { a = Math.max(a, x - q[0], q[2] - x); c = Math.max(c, y - q[1], q[3] - y); } return Math.floor(Math.min(vw / (a * 2 + 4), vh / (c * 2 + 4))); };
+    const nb = links.filter(l => l.includes(id)).map(l => geo.area[l[0] === id ? l[1] : l[0]]).filter(Boolean).map(wide), full = baseS();
+    const s = Math.min(Math.max(Math.round(full * 0.8), Math.min(full, zoom([b, ...nb]))), Math.max(dpr, zoom([b])));
+    return { x: mid(x, vw / s / 2, W - vw / s / 2), y: mid(y, vh / s / 2, H - vh / s / 2), s: Math.max(1, s) };
+  };
+}
+function moveCam(dt) {
+  if (!cam) { cam = (goal || viewOf(START))(); goal = null; return true; }
+  const old = cam.x + ',' + cam.y + ',' + cam.s;
+  if (goal) {
+    const g = goal(), q = 1 - Math.exp(-dt / 120);
+    cam = { x: cam.x + (g.x - cam.x) * q, y: cam.y + (g.y - cam.y) * q, s: cam.s + (g.s - cam.s) * q };
+    if (Math.abs(cam.x - g.x) + Math.abs(cam.y - g.y) < 0.3 && Math.abs(cam.s - g.s) < 0.03) { cam = g; if (!sel) home = null; goal = null; }
+  } else {
+    if (vel) {
+      cam.x += vel.x * dt; cam.y += vel.y * dt;
+      const f = Math.exp(-dt / 325); vel.x *= f; vel.y *= f;
+      if (Math.hypot(vel.x, vel.y) * cam.s / dpr < 0.02) vel = null;
+    }
+    if (!sel || drag || vel) {
+      const y = clampY(cam.y, cam.s), x = clampX(cam.x, y, cam.s);
+      if (y !== cam.y) { if (vel) vel.y *= Math.exp(-dt / 40); if (!drag) cam.y = Math.abs(y - cam.y) < 0.2 ? y : cam.y + (y - cam.y) * (1 - Math.exp(-dt / 90)); }
+       cam.x = Math.abs(x - cam.x) < 0.2 ? x : cam.x + (x - cam.x) * (1 - Math.exp(-dt / 90));
+    }
+  }
+  return old !== cam.x + ',' + cam.y + ',' + cam.s;
+}
+function thumb() {
+  if (el.rulerThumb) return; el.rulerThumb = true; el.style.touchAction = 'none';
+  el.addEventListener('pointerdown', e => {
+    if (drag || !cam || e.button) return;
+    eat = !!vel; vel = null; // a finger on a gliding map only stops it
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: e.timeStamp, vx: 0, vy: 0, on: false };
+  });
+  addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.on) { if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 10) return; drag.on = eat = true; goal = null; home = null; drag.x = e.clientX; drag.y = e.clientY; drag.t = e.timeStamp; return; }
+    const k = dpr / cam.s, dx = (drag.x - e.clientX) * k, dy = (drag.y - e.clientY) * k, dt = Math.max(1, e.timeStamp - drag.t), q = Math.min(1, dt / 40);
+    cam.x += dx; cam.y += clampY(cam.y, cam.s) === cam.y ? dy : dy * 0.35; drag.vx += (dx / dt - drag.vx) * q; drag.vy += (dy / dt - drag.vy) * q;
+    drag.x = e.clientX; drag.y = e.clientY; drag.t = e.timeStamp; dirty = true;
+  });
+  const up = e => { if (!drag || e.pointerId !== drag.id) return; if (drag.on && e.type === 'pointerup' && e.timeStamp - drag.t < 70) vel = { x: drag.vx, y: drag.vy }; drag = null; };
+  addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  el.addEventListener('click', e => { if (eat) { eat = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  el.addEventListener('wheel', e => { if (!cam) return; e.preventDefault(); goal = home = vel = null; cam.y = clampY(cam.y + e.deltaY * dpr / cam.s, cam.s); cam.x += e.deltaX * dpr / cam.s; dirty = true; }, { passive: false });
+}
 
 // ---- one frame ----
-const houses = size => Math.max(5, Math.min(MAXH, Math.round(size / 10)));
+const houses = (id, size) => { const few = geo.area[id] && geo.area[id].few; return few ? Math.max(3, Math.min(11, Math.round(size / 20))) : Math.max(5, Math.min(MAXH, Math.round(size / 10))); };
 function follow(S, dt) {
-  let move = false;
+  let move = false; const look = Math.floor(t / 150) !== lookAt; lookAt = Math.floor(t / 150);
   for (const a of S.areas) {
-    const o = geo.area[a.id]; if (!o) continue;
-    const s = show[a.id] || (show[a.id] = { size: a.size, n: houses(a.size), peak: houses(Math.max(a.startSize || 100, a.size)), pop: {} });
-    const d = a.size - s.size;
-    if (d) { s.size = Math.abs(d) < 0.05 ? a.size : s.size + d * Math.min(1, dt / 500); }
-    const n = houses(s.size);
+    const s = show[a.id] || (show[a.id] = { size: a.size, n: houses(a.id, a.size), peak: houses(a.id, Math.max(a.startSize || 100, a.size)), pop: {} }), d = a.size - s.size;
+    if (d) s.size = Math.abs(d) < 0.05 ? a.size : s.size + d * Math.min(1, dt / 500);
+    const n = houses(a.id, s.size);
     if (n !== s.n) { for (let i = Math.min(n, s.n); i < Math.max(n, s.n); i++) s.pop[i] = POP_MS; s.n = n; s.peak = Math.max(s.peak, n); }
     for (const i in s.pop) { move = true; if ((s.pop[i] -= dt) <= 0) delete s.pop[i]; }
-    const gap = R.target ? R.target(S, a.id) - a.size : 0, trend = Math.abs(gap) > 1 ? Math.sign(gap) : 0;
-    const pr = a.projects.map(p => p.kind + (p.left > 0 ? 1 : 0)).join();
-    if (s.trend !== trend || s.pr !== pr || s.name !== a.name) { s.trend = trend; s.pr = pr; s.name = a.name; o.name = splitName(a.name); move = true; }
+    if (!look) continue;
+    const gap = R.target ? R.target(S, a.id) - a.size : 0, trend = Math.abs(gap) > 1 ? Math.sign(gap) : 0, pr = a.projects.map(p => p.kind + (p.left > 0 ? 1 : 0)).join();
+    if (s.trend !== trend || s.pr !== pr) { s.trend = trend; s.pr = pr; move = true; }
   }
   return move;
 }
 function stamp(img, x, y, alpha, rows) { // rows: how much of it has risen, from the ground up
-  sx.globalAlpha = alpha;
+  if (alpha !== 1) sx.globalAlpha = alpha;
   if (rows == null) sx.drawImage(img, x, y); else if (rows > 0) sx.drawImage(img, 0, 0, img.width, rows, x, y + img.height - rows, img.width, rows);
-  sx.globalAlpha = 1;
+  if (alpha !== 1) sx.globalAlpha = 1;
 }
-function drawArea(S, a, list) {
-  const o = geo.area[a.id], s = show[a.id]; if (!o || !s) return;
-  const own = prev && prev.own.id === a.id, to = own ? houses(prev.own.to) : s.n, pulse = 0.62 + 0.18 * Math.sin(t / 260);
-  o.groups.forEach((g, gi) => g.slots.forEach(([x, y, v], i) => {
-    const img = g.small ? (v ? 'town' : 'town2') : (v ? 'house' : 'house2'), tree = g.small ? 'bush' : 'tree', c = spr(img), ground = y + (g.small ? 6 : 9), px = x, py = ground - c.height, pop = s.pop[i];
-    if (i < s.n) list.push([ground, () => {
-      if (pop > 0) stamp(c, px, py, 1, Math.ceil(c.height * (1 - pop / POP_MS)));
-      else if (i >= to) { stamp(c, px, py, 0.32); } else stamp(c, px, py, 1);
-    }]);
-    else {
-      if (i < to) list.push([ground, () => { stamp(tint(img, C.cream), px - 1, py, 0.9); stamp(tint(img, C.cream), px + 1, py, 0.9); stamp(tint(img, C.cream), px, py - 1, 0.9); stamp(c, px, py, pulse); }]);
-      else if (i < s.peak) { const f = spr(tree); list.push([ground, () => stamp(f, px + 1, ground - f.height, pop > 0 ? 1 - pop / POP_MS : 1)]); }
-      if (pop > 0) list.push([ground, () => stamp(c, px, py, pop / POP_MS)]);
-    }
-  }));
-  a.projects.forEach((p, k) => { const q = o.groups[0].proj[k]; if (!q) return; const c = spr(p.left > 0 ? 'crane' : p.kind); list.push([q[1] + 15, () => stamp(c, q[0] + (14 - c.width >> 1), q[1] + 15 - c.height, 1)]); });
+function drawArea(a, o, list) {
+  const s = show[a.id], own = prev && prev.own.id === a.id, to = own ? houses(a.id, prev.own.to) : s.n, pulse = 0.62 + 0.18 * Math.sin(t / 260), hh = o.small ? 6 : 9;
+  o.slots.forEach(([x, y, v], i) => {
+    if (i >= s.n && i >= to && i >= s.peak && !(s.pop[i] > 0)) return;
+    const img = o.small ? (v ? 'town' : 'cot') : (v ? 'house' : 'house2'), c = spr(img), ground = y + hh, py = ground - c.height, pop = s.pop[i];
+    if (i < s.n) { if (pop > 0) list.push([ground, c, x, py, 1, Math.ceil(c.height * (1 - pop / POP_MS))]); else list.push([ground, c, x, py, i >= to ? 0.32 : 1]); return; }
+    if (i < to) { const w = tint(img, C.cream); list.push([ground, w, x - 1, py, 0.9], [ground, w, x + 1, py, 0.9], [ground, w, x, py - 1, 0.9], [ground, c, x, py, pulse]); }
+    else if (i < s.peak) { const f = spr(o.small ? 'bush' : 'tree'); list.push([ground, f, x + 1, ground - f.height, pop > 0 ? 1 - pop / POP_MS : 1]); }
+    if (pop > 0) list.push([ground, c, x, py, pop / POP_MS]);
+  });
+  a.projects.forEach((p, k) => { const q = o.proj[k]; if (!q) return; const c = spr(p.left > 0 ? 'crane' : p.kind); list.push([q[1] + 15, c, q[0] + (14 - c.width >> 1), q[1] + 15 - c.height, 1]); });
 }
 function text(c, x, y, px, alpha = 1) { // centre in device px
   cx.globalAlpha = alpha; cx.drawImage(c, Math.round(x - c.width * px / 2), Math.round(y - c.height * px / 2), c.width * px, c.height * px); cx.globalAlpha = 1;
 }
+function arrow(up, col, x, y, q) {
+  const im = tint(up ? 'up' : 'down', col), ed = tint(up ? 'up' : 'down', C.ink);
+  for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) cx.drawImage(ed, x + i * q, y + j * q, 7 * q, 7 * q);
+  cx.drawImage(im, x, y, 7 * q, 7 * q);
+}
 function render(S) {
-  // 1. the scene, in art pixels, only the part in view
+  // 1. the scene in art pixels, only the part in view
   const x0 = Math.max(0, Math.floor(cam.x - vw / cam.s / 2) - 1), y0 = Math.max(0, Math.floor(cam.y - vh / cam.s / 2) - 1);
-  const w = Math.min(W - x0, Math.ceil(vw / cam.s) + 3), h = Math.min(H - y0, Math.ceil(vh / cam.s) + 3);
-  sx.save(); sx.beginPath(); sx.rect(x0, y0, w, h); sx.clip();
-  sx.drawImage(geo.land, x0, y0, w, h, x0, y0, w, h);
-  const k = mg && mg.dots ? mg.t / MERGE_MS : 0, gone = Math.max(0, Math.min(1, (k - 0.4) / 0.45));
-  if (mg && mg.split && gone < 1) { sx.globalAlpha = 1 - gone; sx.drawImage(mg.split, x0, y0, w, h, x0, y0, w, h); sx.globalAlpha = 1; }
+  const w = Math.max(1, Math.min(W - x0, Math.ceil(vw / cam.s) + 3)), h = Math.max(1, Math.min(H - y0, Math.ceil(vh / cam.s) + 3));
+  if (scene.width < w || scene.height < h) { scene.width = Math.max(scene.width, w); scene.height = Math.max(scene.height, h); }
+  const seen = (b, m = 0) => b[0] < x0 + w + m && b[2] > x0 - m && b[1] < y0 + h + m && b[3] > y0 - m;
+  sx.setTransform(1, 0, 0, 1, -x0, -y0);
+  for (let i = Math.floor(y0 / STRIP); i * STRIP < y0 + h; i++) sx.drawImage(strip(i), 0, i * STRIP);
   sx.fillStyle = C.shal; // small waves
-  for (let i = 0; i < 26; i++) { const wx = hash(i, water) * W | 0, wy = hash(water, i) * H | 0, p = wy * W + wx; if (!geo.own[p] && !geo.fog[p] && !geo.own[p + 4] && !geo.fog[p + 4]) sx.fillRect(wx, wy, 4, 1); }
-  if (mg && mg.dots) {
-    const glow = 0.55 + 0.45 * Math.sin(mg.t / 95);
-    for (const [x, y, r] of mg.dots) {
-      if (r < gone) { const up = (gone - r) * 26; if (up < 7) { sx.globalAlpha = 1 - up / 7; sx.fillStyle = r < 0.5 ? C.gold : C.cream; sx.fillRect(x, y - up | 0, 1, 1); } continue; }
-      sx.globalAlpha = Math.min(1, k * 6); sx.fillStyle = glow > 0.5 ? C.gold : C.cream; sx.fillRect(x, y, 1, 1);
-      sx.globalAlpha *= 0.16 + 0.2 * glow; sx.fillStyle = '#f0861c'; sx.fillRect(x - 2, y - 2, 5, 5);
-    }
-    sx.globalAlpha = 1;
+  for (let gy = Math.floor(y0 / 48); gy * 48 < y0 + h; gy++) for (let gx = Math.floor(x0 / 60); gx * 60 < x0 + w; gx++) {
+    const wx = gx * 60 + (hash(gx + water, gy) * 55 | 0), wy = gy * 48 + (hash(gy, gx + water) * 48 | 0), p = wy * W + wx;
+    if (hash(gx, gy + water) < 0.5 && wy < H && wx + 5 < W && !geo.own[p] && !geo.own[p + 4]) sx.fillRect(wx, wy, 4, 1);
   }
-  if (prev) for (const n of prev.neighbours) if (n.points && geo.area[n.id]) putMask(n.id, n.points > 0 ? '#fffdf2' : C.blue, 0, 0.45);
-  const list = [];
-  for (const a of S.areas) drawArea(S, a, list);
-  list.sort((p, q) => p[0] - q[0]).forEach(p => p[1]());
+  const on = S.areas.map(a => [a, geo.area[a.id]]).filter(q => q[1]), vis = on.filter(q => seen(q[1].box, 16)), list = [];
+  const pts = {}; if (prev) for (const n of prev.neighbours) if (n.points) pts[n.id] = n.points;
+  if (prev) for (const l of geo.sea) if (pts[l.a === prev.own.id ? l.b : l.b === prev.own.id ? l.a : ''])
+    for (const [x, y] of crossing(l)) { sx.fillStyle = C.night; sx.fillRect(x - 1, y, 3, 3); sx.fillStyle = C.cream; sx.fillRect(x - 1, y - 1, 3, 3); }
+  const over = (o, col, rim, alpha) => { sx.globalAlpha = alpha; sx.drawImage(mask(o, col, rim), o.box[0], o.box[1]); sx.globalAlpha = 1; };
+  if (prev) for (const [a, o] of vis) if (pts[a.id]) over(o, pts[a.id] > 0 ? '#fffdf2' : C.blue, 0, 0.5);
+  for (const [a, o] of vis) { place(o); drawArea(a, o, list); }
+  list.sort((p, q) => p[0] - q[0]); for (const p of list) stamp(p[1], p[2], p[3], p[4], p[5]);
   if (prev) {
-    const nb = prev.neighbours.filter(n => n.points), pulse = 0.65 + 0.35 * Math.sin(t / 260);
-    for (const a of S.areas) if (geo.area[a.id] && a.id !== prev.own.id && !nb.some(n => n.id === a.id)) putMask(a.id, C.night, 0, 0.5);
-    for (const n of nb) if (geo.area[n.id]) { const c = n.points > 0 ? C.cream : C.blue; putMask(n.id, c, 3, 0.4 * pulse); putMask(n.id, n.points > 0 ? '#fffdf2' : C.blue, 1, pulse); }
-  } else if (mg && mg.dots) {
-    for (const a of S.areas) if (geo.area[a.id] && a.id !== mg.ch.into) putMask(a.id, C.night, 0, 0.42);
-    if (k > 0.8) putMask(mg.ch.into, C.gold, 2, Math.max(0, 1 - (k - 0.8) / 0.2));
+    const pulse = 0.65 + 0.35 * Math.sin(t / 260);
+    for (const [a, o] of vis) if (!pts[a.id]) { if (a.id !== prev.own.id) over(o, C.night, 0, 0.5); } else { const c = pts[a.id] > 0 ? C.cream : C.blue; over(o, c, 3, 0.4 * pulse); over(o, pts[a.id] > 0 ? '#fffdf2' : C.blue, 1, pulse); }
   }
-  const crowned = !mg && sel && geo.area[sel] ? sel : null;
-  if (crowned) putMask(crowned, C.gold, 1, 1);
-  sx.restore();
+  if (sel && geo.area[sel]) over(geo.area[sel], C.gold, cam.s < baseS() * 0.7 ? 2 : 1, 1);
   // 2. to the screen, whole device pixels
   cx.imageSmoothingEnabled = false;
-  cx.fillStyle = C.sea; cx.fillRect(0, 0, vw, vh);
   const X = v => Math.round((v - cam.x) * cam.s + vw / 2), Y = v => Math.round((v - cam.y) * cam.s + vh / 2);
-  cx.drawImage(scene, x0, y0, w, h, X(x0), Y(y0), X(x0 + w) - X(x0), Y(y0 + h) - Y(y0));
-  // 3. names, crown and arrows keep one size on screen
-  const px = Math.max(1, Math.round(dpr * 1.5)), dim = id => prev && prev.own.id !== id && !prev.neighbours.some(n => n.id === id && n.points);
-  const seen = S.areas.filter(a => geo.area[a.id]);
-  for (const a of seen) {
-    const o = geo.area[a.id], c = textCan(o.name, C.cream), lx = Math.max(c.width * px / 2 + 2, Math.min(vw - c.width * px / 2 - 2, X(o.label[0]))), ly = Y(o.label[1]);
-    if (Math.abs(lx - X(o.label[0])) > 14 * dpr) continue; // mostly out of view
-    text(c, lx, ly, px, dim(a.id) ? 0.55 : 1);
-    if (crowned === a.id) { const r = spr('crown'), q = Math.round(px * 1.5); const top = o.n < 1200 ? Y(o.box[1]) - q : ly - c.height * px / 2; cx.drawImage(r, Math.round((o.n < 1200 ? X(o.cx) : lx) - 5 * q), Math.round(top - 5 * q), 9 * q, 6 * q); }
-    const n = prev && prev.neighbours.find(v => v.id === a.id && v.points), tr = show[a.id] && show[a.id].trend;
+  if (X(x0) > 0 || Y(y0) > 0 || X(x0 + w) < vw || Y(y0 + h) < vh) { cx.fillStyle = C.sea; cx.fillRect(0, 0, vw, vh); }
+  cx.drawImage(scene, 0, 0, w, h, X(x0), Y(y0), X(x0 + w) - X(x0), Y(y0 + h) - Y(y0));
+  names(on, pts, X, Y);
+}
+// 3. Names, crown and arrows keep one size on screen. A name stands at its own place; when that is out of view it moves to
+// where the landskap still shows; a neighbour that doesn't show at all gets its arrow at the edge.
+let drawn = {};
+function names(on, pts, X, Y) {
+  const px = Math.max(1, Math.round(dpr * 1.4)), was = drawn, taken = [], s = cam.s, m = 2 * dpr, vx = cam.x - vw / s / 2, vy = cam.y - vh / s / 2; drawn = {};
+  const free = b => b[0] >= m && b[1] >= m && b[0] + b[2] <= vw - m && b[1] + b[3] <= vh - m && !taken.some(q => b[0] < q[0] + q[2] && b[0] + b[2] > q[0] && b[1] < q[1] + q[3] && b[1] + b[3] > q[1]);
+  const rank = a => a.id === sel ? 0 : pts[a.id] ? 1 : 2, home = o => { const x = X(o.label[0]), y = Y(o.label[1]); return x > 0 && x < vw && y > 0 && y < vh ? 0 : 1; };
+  const line = on.map(([a, o]) => ({ a, o, k: rank(a) * 2 + home(o) })).sort((p, q) => p.k - q.k);
+  for (const { a, o } of line) {
+    const n = pts[a.id], mine = a.id === sel, [x0, y0, x1, y1] = o.box, shows = x1 > vx && x0 < vx + vw / s && y1 > vy && y0 < vy + vh / s;
+    const natural = home(o) === 0; if (!shows && !n && !natural) continue;
+    if (o.name.join(' ') !== a.name) o.name = a.name.split(' ');
+    const c = textCan(o.name, C.cream), tr = !prev && show[a.id] ? show[a.id].trend : 0, q = Math.round(px * 1.35), cq = Math.round(px * 1.5);
+    const num = n ? textCan([String(Math.abs(Math.round(n)))], n > 0 ? '#fffdf2' : C.blue) : null, tw = c.width * px, th = c.height * px, w = Math.max(tw, num ? (9 + num.width) * q : 0), up = mine ? 5 * cq : 0, down = n ? 9 * q : tr ? 7 * px : 0;
+    const box = (x, y) => [x - w / 2, y - th / 2 - up, w, up + th + down], half = w / 2 + m + 1;
+    let at = null, edge = null;
+    // its own place, or a small push in from the edge
+    const hx = X(o.label[0]), hy = Y(o.label[1]), nx = mid(hx, half, vw - half), ny = mid(hy, th / 2 + up + m + 1, vh - th / 2 - down - m - 1);
+    if (Math.abs(nx - hx) + Math.abs(ny - hy) < 16 * dpr && free(box(nx, ny))) at = [nx, ny];
+    if (!at && shows) { // the nearest spot where the land in view is wide enough
+      const lw = w / s * 0.42, me = o.i + 1, own = (x, y) => geo.own[(y | 0) * W + (x | 0)] === me; let best = 1e9;
+      for (let y = Math.ceil(Math.max(y0, vy) / 4) * 4; y < Math.min(y1, vy + vh / s); y += 4) for (let x = Math.ceil(Math.max(x0, vx) / 4) * 4; x < Math.min(x1, vx + vw / s); x += 4) {
+        const d = Math.hypot(x - o.label[0], y - o.label[1]);
+        if (d < best && own(x, y) && own(x - lw, y) && own(x + lw, y) && free(box(X(x), Y(y)))) { best = d; at = [X(x), Y(y)]; }
+      }
+    }
+    if (!at && n) { // at the edge, on the way to it; slides along until there is room
+      const dx = hx - vw / 2, dy = hy - vh / 2, iw = vw / 2 - half - 6 * px, ih = [vh / 2 - th / 2 - m - 6 * px, vh / 2 - th / 2 - down - m - 6 * px], ky = Math.abs(dy) / Math.max(1, dy < 0 ? ih[0] : ih[1]), kx = Math.abs(dx) / Math.max(1, iw), k = Math.max(kx, ky, 0.01);
+      edge = kx > ky ? (dx < 0 ? 'chevL' : 'chevR') : dy < 0 ? 'chevU' : 'chevD';
+      const ex = vw / 2 + dx / k, ey = vh / 2 + dy / k;
+      // of all free places along that edge (or a row or two further in): the nearest that keeps the names in their true order
+      const side = kx > ky, ax = side ? 1 : 0, true0 = side ? hy : hx; let best = 1e9;
+      for (let row = 0; row < 3; row++) for (let i = -40; i <= 40; i++) {
+        const j = i * 5 * dpr, p = side ? [ex - Math.sign(dx) * row * w, ey + j] : [ex + j, ey - Math.sign(dy) * row * (th + down + m)], b = box(...p);
+        let d = Math.abs(j) + row * 80 * dpr; if (d >= best || !free(b)) continue;
+        for (const q of taken) if ((q.at[ax] - true0) * (q[ax] + q[ax + 2] / 2 - p[ax]) < 0) d += 60 * dpr;
+        if (d < best) { best = d; at = p; }
+      }
+    }
+    if (!at) continue;
+    const tb = box(...at); tb.at = [hx, hy]; taken.push(tb);
+    // glide there instead of jumping
+    const goalX = (at[0] - vw / 2) / s + cam.x, goalY = (at[1] - vh / 2) / s + cam.y, p = !edge && was[a.id] && !was[a.id].edge ? was[a.id] : null, far = p ? Math.hypot(goalX - p.wx, goalY - p.wy) : 0;
+    const wx = p && far > 0.5 ? p.wx + (goalX - p.wx) * 0.3 : goalX, wy = p && far > 0.5 ? p.wy + (goalY - p.wy) * 0.3 : goalY; if (p && far > 0.5) dirty = true;
+    const lx = p ? X(wx) : at[0], ly = p ? Y(wy) : at[1];
+    drawn[a.id] = { wx, wy, edge, box: box(lx, ly).map(v => v / dpr) };
+    text(c, lx, ly, px, prev && !mine && !n ? 0.55 : 1);
+    if (mine) cx.drawImage(spr('crown'), Math.round(lx - 5 * cq), Math.round(ly - th / 2 - 5 * cq), 9 * cq, 6 * cq);
     if (n) {
-      const up = n.points > 0, col = up ? '#fffdf2' : C.blue, q = Math.round(px * 1.35), num = textCan([String(Math.abs(Math.round(n.points)))], col), tot = 7 * q + 2 * q + num.width * q, ay = ly + c.height * px / 2 + 6 * q, ax = Math.round(lx - tot / 2);
-      const im = tint(up ? 'up' : 'down', col), ed = tint(up ? 'up' : 'down', C.ink);
-      for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) cx.drawImage(ed, ax + i * q, Math.round(ay - 3.5 * q) + j * q, 7 * q, 7 * q);
-      cx.drawImage(im, ax, Math.round(ay - 3.5 * q), 7 * q, 7 * q);
-      text(num, ax + 9 * q + num.width * q / 2, ay + q, q);
-    } else if (tr && !prev && !mg) {
-      const im = tint(tr > 0 ? 'up' : 'down', tr > 0 ? C.cream : C.blue), ed = tint(tr > 0 ? 'up' : 'down', C.ink), q = px, ax = Math.round(lx - 3.5 * q), ay = Math.round(ly + c.height * px / 2 + q);
-      for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) cx.drawImage(ed, ax + i * q, ay + j * q, 7 * q, 7 * q);
-      cx.drawImage(im, ax, ay, 7 * q, 7 * q);
+      const ay = Math.round(ly + th / 2 + 5 * q), ax = Math.round(lx - (9 + num.width) * q / 2);
+      arrow(n > 0, n > 0 ? '#fffdf2' : C.blue, ax, Math.round(ay - 3.5 * q), q); text(num, ax + 9 * q + num.width * q / 2, ay + q, q);
+    } else if (tr) arrow(tr > 0, tr > 0 ? C.cream : C.blue, Math.round(lx - 3.5 * px), Math.round(ly + th / 2), px);
+    if (edge) { // a gold pointer: that way
+      const e = tint(edge, C.gold), k = tint(edge, C.ink), ew = e.width * px, eh = e.height * px, cy = ly + down / 2;
+      const [gx, gy] = edge === 'chevL' ? [m, cy - eh / 2] : edge === 'chevR' ? [vw - m - ew, cy - eh / 2] : edge === 'chevU' ? [lx - ew / 2, Math.max(m, ly - th / 2 - eh - px)] : [lx - ew / 2, Math.min(vh - m - eh, ly + th / 2 + down + px)];
+      for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) cx.drawImage(k, Math.round(gx) + i * px, Math.round(gy) + j * px, ew, eh);
+      cx.drawImage(e, Math.round(gx), Math.round(gy), ew, eh);
     }
   }
-  if (mg && mg.old && gone < 1) text(textCan(mg.old.name, C.cream), X(mg.old.at[0]), Y(mg.old.at[1]), px, 1 - gone);
+}
+// The outline in one colour, in blocks of 2 px
+const shapes = {};
+function silhouette(id, w, h, col = C.ink) {
+  const k = [id, w, h, col].join(); if (shapes[k]) return shapes[k];
+  let path = geo && geo.area[id] && geo.area[id].path;
+  if (!path) for (const p of Object.values(R.packs)) for (const e of Object.values(p.eras)) { const a = e.areas.find(a => a.id === id); if (a) path = (R.value(a.shape.fact) || {}).path; }
+  const gw = Math.max(1, w >> 1), gh = Math.max(1, h >> 1), c = can(gw, gh); c.style.cssText = `width:${w}px;height:${h}px;image-rendering:pixelated`;
+  if (!path) return c;
+  const pt = rings(path, 1, 0, 0).flat(), xs = pt.map(p => p[0]), ys = pt.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const z = Math.min((gw - 1) / (x1 - x0), (gh - 1) / (y1 - y0)), a = new Uint8Array(gw * gh), g = c.getContext('2d');
+  fill(path, a, 1, gw, gh, z, gw / 2 - (x0 + x1) / 2 * z, gh / 2 - (y0 + y1) / 2 * z);
+  g.fillStyle = col; for (let i = 0; i < a.length; i++) if (a[i]) g.fillRect(i % gw, i / gw | 0, 1, 1);
+  return shapes[k] = c;
 }
 
 R.map = {
   init(box) {
     el = box; cv = box.tagName === 'CANVAS' ? box : box.querySelector('canvas') || box.appendChild(can(1, 1));
     cv.style.display = 'block'; if (cv !== box) cv.style.width = cv.style.height = '100%';
-    cx = cv.getContext('2d', { alpha: false }); scene = can(W, H); sx = scene.getContext('2d');
-    cam = null; key = ''; geo = null; show = {}; sel = prev = mg = held = null;
-    R.map.resize();
+    cx = cv.getContext('2d', { alpha: false }); scene = can(8, 8); sx = scene.getContext('2d');
+    geo = cam = cur = goal = home = sel = prev = drag = vel = null; packKey = ''; show = {}; vw = vh = 0;
+    R.map.resize(); thumb();
   },
   resize() {
     if (!el) return;
     const d = Math.min(4, window.devicePixelRatio || 1), w = Math.round(el.clientWidth * d), h = Math.round(el.clientHeight * d);
     if (!w || !h || (w === vw && h === vh && d === dpr)) return;
-    if (cam) { cam.x += (w - vw) / 2 / cam.s; cam.y += (h - vh) / 2 / cam.s; } // the top left corner stays put
+    if (cam) { cam.x += (w - vw) / 2 / cam.s; cam.y += (h - vh) / 2 / cam.s; if (d !== dpr) goal = goal || (sel ? cardView(sel) : (y => () => spot(cam.x, y, baseS()))(cam.y)); } // the top left corner stays put
     dpr = d; vw = cv.width = w; vh = cv.height = h; dirty = true;
+    if (sel && !drag && home) goal = cardView(sel);
   },
   draw(S, dt = 16) {
     if (!cx || !S) return;
     R.map.resize(); if (!vw) return;
     dt = Math.min(100, Math.max(0, dt)); t += dt;
-    const now = S.areas.map(a => a.id).join();
-    if (!geo || now !== key && !(mg && mg.dots)) { // a new game, or a merge nobody animated
-      if (!geo || !S.areas.every(a => geo.area[a.id])) { build(S); show = {}; held = null; if (!mg) sel = prev = null; }
-      if (mg && !mg.dots) startMerge(mg.ch);
-      else if (!mg) for (const ch of (R.eraOf ? R.eraOf(S).changes : [])) if (ch.type === 'merge' && !S.areas.some(a => a.id === ch.from)) join(ch);
-      dirty = true;
-    } else if (mg && !mg.dots) startMerge(mg.ch);
+    const k = (S.pack.id || S.pack) + '/' + S.era;
+    if (k !== packKey) { build(R.eraOf ? R.eraOf(S) : (R.packs[S.pack] || S.pack).eras[S.era]); packKey = k; cam = null; dirty = true; }
+    if (S !== cur) { cur = S; show = {}; lookAt = -1; dirty = true; }
     links = S.links;
-    let move = follow(S, dt), done = null;
-    if (mg) { move = true; mg.t += dt; if (mg.t >= MERGE_MS) { done = mg.done; const n = mg.near; held = n ? [n[0] - 28, n[1] - 34, n[2] + 28, n[3] + 40] : null; heldFor = 0; mg = null; } }
-    else if (held) { heldFor += dt; if (sel || heldFor > 600 && !(R.event && R.event.isOpen && R.event.isOpen())) held = null; }
-    const g = goal();
-    if (!cam) { cam = g; dirty = true; }
-    else if (cam.x !== g.x || cam.y !== g.y || cam.s !== g.s) {
-      const q = 1 - Math.exp(-dt / 110); move = true;
-      cam = { x: cam.x + (g.x - cam.x) * q, y: cam.y + (g.y - cam.y) * q, s: cam.s + (g.s - cam.s) * q };
-      if (Math.abs(cam.x - g.x) + Math.abs(cam.y - g.y) < 0.3 && Math.abs(cam.s - g.s) < 0.03) cam = g;
-    }
+    easing = moveCam(dt); if (easing) dirty = true;
+    if (follow(S, dt)) dirty = true;
     const wv = Math.floor(t / 900); if (wv !== water) { water = wv; dirty = true; }
     const pv = prev ? Math.floor(t / 66) : -1; if (pv !== pulseAt) { pulseAt = pv; dirty = true; } // the glow breathes 15 times a second
-    if (move || dirty) { dirty = false; render(S); }
-    if (done) done();
+    if (dirty) { dirty = false; render(S); }
+    else { // a quiet frame: paint one more strip, the nearest first
+      let best = -1; const at = cam.y / STRIP;
+      for (let i = 0; i * STRIP < H; i++) if (!geo.strips[i] && (best < 0 || Math.abs(i + 0.5 - at) < Math.abs(best + 0.5 - at))) best = i;
+      if (best >= 0) strip(best);
+    }
   },
-  // Small areas get at least a thumb's width (48 css px); a near miss of the shore still counts
+  // Small ones get at least a thumb's width; a near miss of the shore still counts
   hit(x, y) {
     if (!geo || !cam) return null;
-    const wx = (x * dpr - vw / 2) / cam.s + cam.x, wy = (y * dpr - vh / 2) / cam.s + cam.y, min = 25 * dpr / cam.s;
-    for (const o of Object.values(geo.area)) {
-      const [x0, y0, x1, y1] = o.box; if (o.n >= 1200) continue;
-      if (Math.abs(wx - (x0 + x1) / 2) <= Math.max(min, (x1 - x0) / 2) && Math.abs(wy - (y0 + y1) / 2) <= Math.max(min, (y1 - y0) / 2)) return o.id;
-    }
-    const who = (a, b) => { a = Math.floor(a); b = Math.floor(b); if (a < 0 || b < 0 || a >= W || b >= H) return null; const i = geo.own[b * W + a]; const o = i && Object.values(geo.area).find(v => v.i === i - 1); return o ? o.id : null; };
-    for (const r of [0, 2, 4]) for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const id = who(wx + i * r, wy + j * r); if (id) return id; }
+    const k = dpr / cam.s, wx = (x * dpr - vw / 2) / cam.s + cam.x, wy = (y * dpr - vh / 2) / cam.s + cam.y, r = TAP / 2 * k;
+    const who = (a, b) => { a = Math.floor(a); b = Math.floor(b); const v = a < 0 || b < 0 || a >= W || b >= H ? 0 : geo.own[b * W + a]; return v && v !== 200 ? geo.list[v - 1].id : null; };
+    const by = geo.list.filter(o => o.n < 2300 && Math.abs(wx - o.cx) <= r && Math.abs(wy - o.cy) <= r);
+    if (by.length === 1) return by[0].id;
+    if (by.length) { const me = who(wx, wy); if (by.some(o => o.id === me)) return me; // two boxes overlap: the nearest shore or border wins
+      for (let q = 1; q < r * 2; q++) for (let i = 0; i < 16; i++) { const id = who(wx + Math.cos(i * Math.PI / 8) * q, wy + Math.sin(i * Math.PI / 8) * q); if (by.some(o => o.id === id)) return id; } }
+    const got = who(wx, wy); if (got) return got;
+    for (const [id, n] of Object.entries(drawn)) if (!n.edge && x > n.box[0] && x < n.box[0] + n.box[2] && y > n.box[1] && y < n.box[1] + n.box[3]) return id; // a name out at sea
+    for (const q of [4, 8, 12, 16, 20]) for (let i = 0; i < 12; i++) { const id = who(wx + Math.cos(i * Math.PI / 6) * q * k, wy + Math.sin(i * Math.PI / 6) * q * k); if (id) return id; }
     return null;
   },
-  select(id) { sel = id || null; if (!sel) prev = null; dirty = true; },
+  select(id) {
+    id = id || null; dirty = true; if (!id) prev = null;
+    if (id === sel) return;
+    if (id && cam) {
+      if (!sel) { const s = goal ? baseS() : cam.s; home = { x: cam.x, top: cam.y - vh / 2 / cam.s, s }; } else if (!home) home = { x: cam.x, top: cam.y - vh / 2 / cam.s, s: baseS() };
+      vel = null; sel = id; goal = cardView(id);
+    } else if (cam && geo) { // back to where the thumb was
+      const h = home || { x: cam.x, top: cam.y - vh / 2 / cam.s }, mx = cam.x, my = cam.y; sel = null; vel = null;
+      goal = home ? () => spot(h.x, h.top + vh / 2 / baseS(), baseS()) : () => spot(mx, my, baseS());
+    } else sel = id;
+  },
+  scrollTo(id, now) { if (!geo || !geo.area[id]) return; vel = home = null; goal = viewOf(id); if (now) { cam = goal(); goal = null; } dirty = true; },
+  silhouette,
   showPreview(p) { prev = p || null; dirty = true; },
   clearPreview() { prev = null; dirty = true; },
-  merge(change, done) {
-    sel = prev = null; mg = { ch: change, done, t: 0 }; dirty = true;
-    // the rules may have joined them already, and the map may have followed: go back to two for the show
-    if (geo && !geo.area[change.from]) { geo = null; key = ''; }
-  },
-  busy: () => !!mg,
-  spots: () => Object.fromEntries(Object.values(geo.area).map(o => [o.id, o.groups[0].slots.length])), // for the test
+  merge(change, done) { if (done) done(); },
+  busy: () => false,
+  // for tests: houses that fit, and where things are on screen (css px)
+  probe: () => ({ cam: { ...cam }, moving: !!(goal || vel || drag || easing), strips: geo.strips.filter(Boolean).length, names: drawn, areas: Object.fromEntries(geo.list.map(o => { place(o); const f = (v, c, s) => ((v - c) * cam.s + s / 2) / dpr;
+    return [o.id, { slots: o.slots.length, small: o.small, few: o.few, n: o.n, x: f(o.cx, cam.x, vw), y: f(o.cy, cam.y, vh), label: [f(o.label[0], cam.x, vw), f(o.label[1], cam.y, vh)], box: [f(o.box[0], cam.x, vw), f(o.box[1], cam.y, vh), f(o.box[2], cam.x, vw), f(o.box[3], cam.y, vh)] }]; })) }),
 };
-let heldFor = 0, pulseAt = -1;
 })();

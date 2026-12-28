@@ -3,11 +3,12 @@ var R = globalThis.R = globalThis.R || {};
 // The rules: areas, levers, neighbours, months and dated map changes. No page code. Every number in R.TUNE is a GAME number.
 R.packs = R.packs || {};
 R.TUNE = {
-  startCoins: 120, cap: 999, low: 30, stateCost: 15, pace: 0.10, cooldown: 6, rescueNet: 6, rescueLock: 12,
-  tax: { low: { inc: 7, own: 10, nb: -3 }, normal: { inc: 10, own: 0, nb: 0 }, high: { inc: 13, own: -12, nb: 3 } },
+  startCoins: 120, cap: 999, low: 30, stateCost: 95, pace: 0.10, cooldown: 12, rescueNet: 6, rescueLock: 12,
+  tax: { low: { inc: 7, own: 10, nb: -2 }, normal: { inc: 10, own: 0, nb: 0 }, high: { inc: 13, own: -12, nb: 2 } },
   services: { lean: { cost: 3, own: -14, nb: -4 }, normal: { cost: 6, own: 0, nb: 0 }, generous: { cost: 8, own: 12, nb: 4 } },
   project: { small: { cost: 60, build: 6, own: 6, nb: 2 }, big: { cost: 150, build: 18, own: 16, nb: 5 } },
-  projectLasts: 60, projectMax: 2, history: 24, growStep: 20, ripple: 5, idle: 8,
+  projectLasts: 120, projectMax: 2, priceFloor: 0.5, // the lowest weight a project's price counts with
+  history: 24, growStep: 20, ripple: 5, idle: 8,
 };
 R.area = (S, id) => S.areas.find(a => a.id === id);
 R.eraOf = S => (R.packs[S.pack] || S.pack).eras[S.era];
@@ -38,7 +39,8 @@ R.newGame = function (pack, era) {
     areas: E.areas.map((a, i) => ({ id: a.id, name: a.name, weight: w[i], size: 100, startSize: 100, tax: 'normal', services: 'normal',
       wait: { tax: 0, services: 0 }, waitMax: { tax: R.TUNE.cooldown, services: R.TUNE.cooldown }, // left / full length, for the ring
       projects: [], history: [100], mark: 100, drift: 0, rippled: false })),
-    links: [], changed: [], quiet: 0, low: false, full: false };
+    links: [], changed: [], said: {}, quiet: 0, // said: the ticker's memory, see R.ticker.filter
+    low: false, full: false };
   S.links = linksNow(S);
   S.net = R.budget.net(S);
   return S;
@@ -109,7 +111,7 @@ function merge(S, ch) {
   S.areas.splice(S.areas.indexOf(c), 1);
   return true;
 }
-// Does every change whose date has come, once each. -> events { type:'change', fact, change }
+// Does every change whose date has come, once each. A 'headline' only makes its event: a card, nothing on the map moves. -> events { type:'change', fact, change }
 R.applyChanges = function (S) {
   const ev = [];
   for (const change of R.eraOf(S).changes || []) {

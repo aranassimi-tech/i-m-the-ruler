@@ -6,7 +6,7 @@ R.budget = {
   income(S) { return S.areas.reduce((s, a) => s + this.taxOf(a), 0); },
   spend(S) { return R.TUNE.stateCost + S.areas.reduce((s, a) => s + this.costOf(a), 0); },
   net(S) { return this.income(S) - this.spend(S); },
-  price(S, id, kind) { return Math.round(R.TUNE.project[kind].cost * R.area(S, id).weight); },
+  price(S, id, kind) { return Math.round(R.TUNE.project[kind].cost * Math.max(R.TUNE.priceFloor, R.area(S, id).weight)); },
   // Month end: money in and out, services step down when the chest would go below 0, chest limit.
   settle(S) {
     const T = R.TUNE, ev = [], was = S.coins;

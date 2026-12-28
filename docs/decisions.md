@@ -16,3 +16,6 @@ Final. They win over the pitch card, the room notes and older plans.
 | 28 Dec 2026 | What happens in v0 when Stockholm city and county merge in 1968? | "Merge them, make it a event" | The clock pauses, the border dissolves on the map, and an event card shows the true headline with its source |
 | 28 Dec 2026 | What comes after v0? | The budget bites next | Moods and debt (v0.4) come before anything else new |
 | 28 Dec 2026 | Order, with a map picture | "Use the landskap of Sweden, like this! And when you click a "landskap" a unique card comes up with corresponding landskap emblem! Do your research!" | **The map is Sweden's 25 landskap, not counties.** This replaces "counties", "6 counties" and "Make it update" for the map. Each landskap has its own card with its real emblem (landskapsvapen) |
+| 28 Dec 2026 | Norrbotten's emblem, said to be from 1995 | An empty shield | True to the years you play |
+| 28 Dec 2026 | Stockholm 1968 on a landskap map | Keep it as a headline card | The card comes on 1 January 1968; the map doesn't change |
+| 28 Dec 2026 | May landskap ask for things? | Yes, up to 3 at once | A bubble on the map, a year to answer; granted wishes are remembered kindly, forgotten ones sulk |

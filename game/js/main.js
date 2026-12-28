@@ -19,6 +19,7 @@ var R = globalThis.R = globalThis.R || {};
       if (S.over || R.event.isOpen()) return;
       R.clock.set(i); R.hud.speed(i); R.sheet.close();
     },
+    say(ev) { R.ticker.push(R.ticker.filter ? R.ticker.filter(ev, S) : ev, S); },
     fit() { R.map.resize(); },
     start() {
       S = R.newGame(R.packs.sweden, 'folkhemmet'); jobs = [];
@@ -28,9 +29,9 @@ var R = globalThis.R = globalThis.R || {};
     },
     restart() { if (S.over) G.start(); },
     step() {
-      const ev = R.tick(S), say = [];
-      for (const e of ev) { const c = e.type === 'change' && (e.change || changeOf(e.fact)); if (c && c.type === 'merge') jobs.push(c); else say.push(e); }
-      R.ticker.push(say, S); R.sheet.refresh(S); next();
+      const ev = R.tick(S);
+      for (const e of ev) if (e.type === 'change') jobs.push(e.change || changeOf(e.fact)); // every real event gets its card
+      G.say(ev); R.sheet.refresh(S); next();
       if (S.over) { R.sheet.close(); R.clock.set(0); R.hud.end(true); }
     },
   };

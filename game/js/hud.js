@@ -25,6 +25,9 @@ var R = globalThis.R = globalThis.R || {};
     border: 'kk.kk.kk.kk|ggggg.lllll|ggggg.lllll|gggg.llllll|gggg.llllll|ggggg.lllll|gggggg.llll|gggggg.llll|ggggg.lllll|kk.kk.kk.kk',
     era: 'kk.kkkkk.kk|krkrrrrrkrk|krrrrrrrrrk|kkkkkkkkkkk|kwwwwwwwwwk|kwkwkwkwkwk|kwwwwwwwwwk|kwkwkwkwkwk|kwwwwwwwwwk|kkkkkkkkkkk',
     sign: 'kkkkkkkkkkk|kwwwwwwwwwk|kwbbbbbbbwk|kwwwwwwwwwk|kwbbbbbwwwk|kkkkkkkkkkk|....ktk....|....ktk....|....ktk....|....ktk....',
+    shield: 'kkkkkkkkkkk|kccccccccck|kccccccccck|kccccccccck|kccccccccck|kccccccccck|kccccccccck|.kccccccck.|.kccccccck.|..kccccck..|...kccck...|....kkk....',
+    tower: '...rr...|..rrrd..|.rrrrdd.|wwwwwwss|wbwbwbss|wwwwwwss|.k.ww.k.|.k.ws.k.|..kwsk..|..kwsk..|.k.ws.k.|.k.ws.k.|k..ws..k',
+    hall: '.....y........|....yyo.......|.....k........|....kkk.......|...kkkkk......|...wwwws......|...wyyws......|...wwwws......|.kkwyywskkkkk.|kkkwwwwskkkkkk|wwwwwwwswwwwws|wbwbwkwswbwbws|wwwwwkwswwwwws|wbwbwkwswbwbws|wwwwwkwswwwwws',
     link: '.kkkk......|k....k.....|k.kk.kkkkk.|k.k.k.k...k|k.kk.k.kk.k|k....k.k..k|.kkkkkkkk.k|.....k....k|......kkkk.',
   };
   G.play2 = G.play1.split('|').map(r => r + r).join('|');

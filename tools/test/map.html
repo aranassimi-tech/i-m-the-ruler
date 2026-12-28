@@ -3,10 +3,13 @@
 <style>body{margin:0;background:#f3e8d0;overflow:hidden}#map{position:absolute;top:92px;left:0;right:0;height:calc(100vh - 168px)}</style></head>
 <body><div id="map"></div>
 <script src="../../game/js/data/sweden.js"></script><script src="../../game/js/data/facts.js"></script><script src="../../game/js/data/placeholders.js"></script>
-<script src="../../game/js/facts.js"></script><script src="../../game/js/budget.js"></script><script src="../../game/js/rules.js"></script><script src="../../game/js/map.js"></script>
+<script src="../../game/js/facts.js"></script><script src="../../game/js/budget.js"></script><script src="../../game/js/rules.js"></script><script src="../../game/js/map.js"></script><script src="../../game/js/emblems.js"></script>
 <script>
+// Sea links, until the pack has them
+(() => { const L = R.packs.sweden.eras.folkhemmet.links; for (const [a, b] of [['oland', 'smaland'], ['gotland', 'oland'], ['gotland', 'smaland']]) if (!L.some(l => l.sea && [l.a, l.b].includes(a) && [l.a, l.b].includes(b))) L.push({ a, b, sea: true, fact: 'test' }); })();
 // Drive by hand: T.step(ms) runs that much map time in small frames. T.S is the game.
 var T = { S: R.newGame('sweden', 'folkhemmet'), step(ms) { for (let i = 0; i < ms; i += 16) R.map.draw(T.S, 16); },
-  sheet(on) { document.querySelector('#map').style.height = on ? '378px' : ''; R.map.resize(); } };
+  live(on) { T.on = on; let l = performance.now(); const f = n => { if (!T.on) return; R.map.draw(T.S, n - l); l = n; requestAnimationFrame(f); }; if (on) requestAnimationFrame(f); },
+  sheet(on) { document.querySelector('#map').style.height = on ? (innerHeight - 492) + 'px' : ''; R.map.resize(); } };
 R.map.init(document.querySelector('#map')); T.step(400);
 </script></body></html>

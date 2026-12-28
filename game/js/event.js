@@ -2,16 +2,19 @@ var R = globalThis.R = globalThis.R || {};
 // Cards over everything: a dated real event, the open facts, a source, what's new. All of them hold the clock.
 (() => {
   let busy = false;
-  const KIND = { name: 'sign', border: 'border', number: 'people', change: 'era', era: 'era' };
+  const KIND = { name: 'sign', border: 'border', number: 'people', change: 'era', era: 'era', emblem: 'shield' };
   const box = () => R.$('#over');
   // '1968-01-01' -> '1 January 1968'. Never more exact than the record.
   const day = d => { const [y, m, n] = String(d || '').split('-'); return [n && +n, m && R.MONTHS[m - 1], y].filter(Boolean).join(' '); };
-  // No written headline yet: say what the map just did, in the pack's own names. The card then carries the red stamp.
-  const standIn = c => { const E = R.eraOf(R.game.S), n = id => (E.areas.find(a => a.id === id) || { name: '' }).name; return c.type === 'merge' ? `${n(c.from)} and ${n(c.into)} become one` : n(c.into || c.area); };
+  // No written line yet: the pack's stand-in, or what the map just did in the pack's own names. The card then carries the red stamp.
+  const standIn = c => {
+    const v = R.value(c.fact); if (v && v.text) return v.text;
+    const E = R.eraOf(R.game.S), n = id => (E.areas.find(a => a.id === id) || { name: '' }).name; return c.type === 'merge' ? `${n(c.from)} and ${n(c.into)} become one` : n(c.into || c.area);
+  };
   // A record without a line of its own yet: name what it is about, in the pack's own names.
   const about = f => {
-    const areas = R.eraOf(R.game.S).areas, hit = areas.filter(a => new RegExp('(^|-)' + a.id + '(-|$)').test(f.id)).map(a => a.name);
-    if (f.id === 'merge-1968') return standIn(R.eraOf(R.game.S).changes.find(c => c.fact === f.id));
+    const E = R.eraOf(R.game.S), ch = (E.changes || []).find(c => c.fact === f.id); if (ch) return standIn(ch);
+    const hit = E.areas.filter(a => new RegExp('(^|-)' + a.id + '(-|$)').test(f.id)).map(a => a.name);
     return hit.length ? hit.join(' – ') : { 'era-start': 'Start of the era', 'era-end': 'End of the era', 'around-1950': 'Land around the map', 'all-changes-1950-1976': 'All map changes, 1950 to 1976' }[f.id] || String(f.id).replace(/-/g, ' ');
   };
   // Swallows the second half of a double tap after a card closes.
@@ -41,8 +44,8 @@ var R = globalThis.R = globalThis.R || {};
       if (busy) return; busy = true;
       R.game.hold('event');
       const card = () => {
-        const v = (R.value && R.value(change.fact)) || {}, f = (R.fact && R.fact(change.fact)) || {}, open = isOpenFact(change.fact);
-        const text = f.text || v.text || standIn(change);
+        const f = (R.fact && R.fact(change.fact)) || {}, open = isOpenFact(change.fact);
+        const text = f.text || standIn(change);
         const d = document.createElement('div'); d.className = 'veil ev';
         d.innerHTML = `<div class="card news" role="dialog" aria-modal="true" aria-label="${R.esc(day(change.date))}"><div class="top"><time>${R.esc(day(change.date))}</time>${open ? `<span class="unchecked" role="img" aria-label="Unchecked">${R.icon('stamp', 40)}</span>` : ''}</div>` +
           `<h1>${R.esc(text)}</h1><div class="foot"><button class="src" aria-label="Source">${R.icon('source', 26)}</button><button class="ok" aria-label="OK">${R.icon('check', 20)}</button></div></div>`;
@@ -54,7 +57,7 @@ var R = globalThis.R = globalThis.R || {};
       };
       if (change.type === 'merge' && R.map.merge) R.map.merge(change, card); else card();
     },
-    isOpen: () => busy,
+    isOpen: () => busy, day,
     facts(list) { paper(R.icon('stamp', 26), `<ul class="facts">${list.map(factRow).join('')}</ul>`, 'Facts'); },
     changes() {
       paper(R.icon('crown', 22), R.changes.map(c => `<h2>b${c.b}<time>${day(c.d)}</time></h2><ul class="news-list">${c.items.map(i => `<li>${R.esc(i)}</li>`).join('')}</ul>`).join(''), "What's new");
