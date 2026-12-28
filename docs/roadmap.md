@@ -64,7 +64,7 @@ Every step is a build the Director can play on a phone (390x800). The riskiest q
 - Gentle jokes about your budget when it is very good or very bad
 - The moose turns up on the map and takes notes
 - Tap the ticker to read past headlines and the moose's notes
-- The era ends in its own year: the moose sums up your reign, and you pick a new game
+- The era ends in 1976: the moose sums up your reign, and you pick a new game
 
 **Director judges:** Did you smile? Are the headlines too many, too few or too repetitive? Is the tone wry and never mean?
 **Roles:** Wren (headlines and fact check), Theo (dated events), Mira and Kai (moose), Bea (play-test)
@@ -116,7 +116,7 @@ Every step is a build the Director can play on a phone (390x800). The riskiest q
 
 ## Assumptions
 - **Counties:** the real map of each year (the Director: "Make it update"). Numbers follow the borders of their year.
-- **Era length:** every era is its own game and ends in its own year. Suggested for Folkhemmet: 1950 to 1976. Waiting for the Director's pick.
+- **Era length:** every era is its own game and ends in its own year. Folkhemmet runs from 1950 to 1976 (the Director's pick).
 - **Saves:** saves from builds before v1.0 may be reset when the rules change.
 
 ## How we build it
