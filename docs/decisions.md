@@ -19,3 +19,4 @@ Final. They win over the pitch card, the room notes and older plans.
 | 28 Dec 2026 | Norrbotten's emblem, said to be from 1995 | An empty shield | True to the years you play |
 | 28 Dec 2026 | Stockholm 1968 on a landskap map | Keep it as a headline card | The card comes on 1 January 1968; the map doesn't change |
 | 28 Dec 2026 | May landskap ask for things? | Yes, up to 3 at once | A bubble on the map, a year to answer; granted wishes are remembered kindly, forgotten ones sulk |
+| 28 Dec 2026 | Order, after playing | "What i want really is more of a political simulator like Victoria 3 but without the wars and industries. Mostly that i manage pops. The game looks too simplified right now..." | **Pops and politics become the heart of the game.** This overrides "a few levers" as the core and takes politics off the "Not in v1" list. No wars, no industry building |

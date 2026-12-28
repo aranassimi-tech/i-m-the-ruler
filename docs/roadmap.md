@@ -51,6 +51,34 @@ Shipped in Build 11. Rules: `v02-spec.md`, step 2.
 - A streak for good chained reforms, just for bragging rights
 - Autosave: close the game and carry on later
 
+## Pops and politics: the new core
+The Director's order of 28 Dec 2026. Design: `pops-design.md`. These four steps come before everything below. The headlines of v0.6 move into Pops 4.
+
+### Pops 1 · Meet the people
+- Eight kinds of people live in every landskap
+- Tap a landskap to see its people, their faces and why they feel that way
+- People move, change work and grow old as the years pass
+- A People screen for the whole country, with its own map view
+- Moods, wishes and size come from the people
+
+### Pops 2 · Lay down the law
+- Nine laws, each with friends and enemies
+- A law takes months on the table, with two hearings: deal, promise or force
+- Five voices with clout that shifts as your people change
+- Trust in the Ruler: lose it and laws crawl
+
+### Pops 3 · They push back
+- Movements that demand a law, and strikes if you ignore them
+- Promises kept or broken are remembered
+- Elections
+- More laws
+
+### Pops 4 · The real Sweden
+- True start figures for every landskap, as far as sources exist
+- Real reforms and headlines on their true dates, each with proof
+- The moose takes notes
+- At the end: your Sweden beside its start
+
 ## v0.6 · Sweden talks back
 **Promise:** History rolls by, the paper teases you and the moose writes it all down.
 
@@ -106,9 +134,7 @@ Shipped in Build 11. Rules: `v02-spec.md`, step 2.
 - More playable countries (they show as foggy silhouettes only)
 - More Swedish eras, such as the Vasa era from 1523
 - Wars, treaties and trade with other countries
-- Elections, parties and a parliament
 - Win screens, scenarios and online leaderboards
-- More than three levers
 
 ## Assumptions
 - **Counties:** the real map of each year (the Director: "Make it update"). Numbers follow the borders of their year.
