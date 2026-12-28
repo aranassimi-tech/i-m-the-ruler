@@ -80,3 +80,5 @@ body.sheet { --low: calc(330px + var(--b)); }
 .card h2 { font-size: 17px; margin: 8px 0; display: flex; justify-content: space-between; } .card h2 time { color: var(--soft); font-size: 14px; } .news-list li { font-weight: 500; padding: 6px 0; line-height: 1.35; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 @media (max-width: 374px) { #bar { gap: 3px; padding-left: 6px; padding-right: 2px; } }
+.veil.clear { background: none; animation: none; }
+.facts .n { margin-left: auto; font-style: normal; font-weight: 700; color: var(--red); }

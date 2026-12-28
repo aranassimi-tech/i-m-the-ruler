@@ -134,20 +134,20 @@ const srv = http.createServer((q, r) => {
     ok(!run && e.y === 1968 && e.m === 1 && e.ids.length === 5 && !e.ids.includes('stockholm-city') && e.cards === 1 && e.time === '1 January 1968' && e.head && Number.isFinite(e.coins), '9 the merge: held clock, one card, one area less, speed ' + sp, e);
     ok(e.stamp === e.open, '9 the red stamp follows the fact'); const l = await layout(); ok(!l.length, '9 the card fits', l); if (sp === 2) await shot('08-event');
     await tap('.ev .src'); await wait(250); ok(await S(() => !!document.querySelector('.paper')), '9 the source opens'); if (sp === 2) await shot('09-source'); await tap('.paper .x'); await wait(100);
-    ok(!(await clock()).run, '9 still held after the source closes'); await tap('.ev .ok'); await wait(150); const c = await clock(); ok(c.run && c.speed === sp, '9 the clock is back at its speed', c);
+    ok(!(await clock()).run, '9 still held after the source closes'); await wait(750); await tap('.ev .ok'); await wait(150); const c = await clock(); ok(c.run && c.speed === sp, '9 the clock is back at its speed', c);
     await pg.evaluate(() => __ruler.jump(14)); ok(!await S(() => __ruler.R.event.isOpen()), '9 it comes only once');
     if (sp === 2) { await wait(200); P = await spots(); ok(!P['stockholm-city'] && P['stockholm-county'], '9 the City is gone from the map'); await tapArea('stockholm-county'); ok(await sheet() === 'stockholm-county', '9 the joined area opens'); await shot('10-after'); }
   }
   for (const id of ['stockholm-city', 'stockholm-county']) {
     await fresh(); await pg.evaluate(() => __ruler.to(1967, 12)); await tapArea(id); await jump(1); await pg.waitForSelector('.ev .ok', { timeout: 8000 });
-    ok(await sheet() === (id === 'stockholm-city' ? null : id), '9 an open sheet on ' + id + ' survives'); await tap('.ev .ok');
+    ok(await sheet() === (id === 'stockholm-city' ? null : id), '9 an open sheet on ' + id + ' survives'); await wait(750); await tap('.ev .ok');
   }
 
   // ---- 12: a full reign, driven by the real loop with short months ----
   await fresh(); const seen = new Set(); let steps = 0;
   await S(() => { __ruler.R.clock.MONTH[3] = 60; }); await tap('.spd[data-i="3"]');
   while (!await S(() => __ruler.S.over) && steps++ < 900) {
-    if (await S(() => __ruler.R.event.isOpen())) { await pg.waitForSelector('.ev .ok', { timeout: 8000 }); await tap('.ev .ok'); }
+    if (await S(() => __ruler.R.event.isOpen())) { await pg.waitForSelector('.ev .ok', { timeout: 8000 }); await wait(750); await tap('.ev .ok'); }
     if (steps % 6 === 0) { const list = await S(() => __ruler.S.areas.map(a => a.id)); await pg.evaluate(id => __ruler.R.sheet.open(__ruler.S, id), list[steps % list.length]); await wait(20);
       const b = pg.locator('.row button:not([disabled]):not(.in)'), k = await b.count(); if (k) { const h = await b.nth(steps % k).boundingBox(); if (h) { await pg.touchscreen.tap(h.x + 20, h.y + 20); await tap('#sheet .ok'); } } await S(() => __ruler.R.sheet.close()); }
     for (const t of await S(() => [...document.querySelectorAll('#ticker span')].map(e => e.textContent))) seen.add(t); await wait(25);

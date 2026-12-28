@@ -24,6 +24,7 @@ var R = globalThis.R = globalThis.R || {};
       S = R.newGame(R.packs.sweden, 'folkhemmet'); jobs = [];
       R.sheet.close(); R.event.clear(); R.clock.reset(); if (document.hidden) R.clock.hold('hidden');
       R.hud.preview(null); R.hud.end(false); R.hud.speed(0); R.ticker.reset(); R.map.clearPreview(); R.map.select(null); R.map.draw(S, 0); R.hud.draw(S);
+      R.ticker.push([{ type: 'start' }], S);
     },
     restart() { if (S.over) G.start(); },
     step() {

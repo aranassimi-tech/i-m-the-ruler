@@ -1,5 +1,8 @@
 var R = globalThis.R = globalThis.R || {};
 R.lines = {
+  'start': [
+    "The Ruler has no plan. Noted."
+  ],
   'tax-low': [
     "{area} finds money in its own pockets.",
     "Lower tax in {area}. Hats are tipped.",
