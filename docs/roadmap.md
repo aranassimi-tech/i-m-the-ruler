@@ -2,12 +2,14 @@
 
 Written 28 Dec 2026. It builds on `pitch.md` and `room-notes.md`; the Director's decisions there are final.
 
+**Rule number one, in every step: the history is correct.** See `history-rules.md`. The Director's later answers are in `decisions.md`.
+
 Every step is a build the Director can play on a phone (390x800). The riskiest question comes first: is it fun to tap a county, pull a lever and watch the country react while the clock runs?
 
 | Step | Name | The question it answers |
 |---|---|---|
 | v0 | First levers | Is the basic loop fun? |
-| v0.2 | All of Sweden | Can you read and tap 21 counties on a phone? |
+| v0.2 | All of Sweden | Can you read and tap 25 counties on a phone? |
 | v0.4 | The budget bites | Do your choices matter without a win screen? |
 | v0.6 | Sweden talks back | Does the country feel alive? |
 | v0.8 | The Ruler's look | Does it look and open like a real game? |
@@ -17,7 +19,8 @@ Every step is a build the Director can play on a phone (390x800). The riskiest q
 ## v0 · First levers
 **Promise:** Tap a county, pull a lever, and watch it and its neighbours change.
 
-- Six rough counties around Lake Mälaren: Stockholm, Uppsala, Södermanland, Östergötland, Örebro and Västmanland
+- Six areas with their real 1950 borders, names and start numbers: the City of Stockholm, Stockholm County, Uppsala, Södermanland, Västmanland and Örebro
+- The fact list and its test, from the first day
 - A clock from January 1950, with pause, slow, normal and fast; tapping a county pauses it
 - Three levers: tax, services and a project
 - One national budget: money comes in each month, and levers change it
@@ -30,7 +33,8 @@ Every step is a build the Director can play on a phone (390x800). The riskiest q
 ## v0.2 · All of Sweden
 **Promise:** The whole country is under your thumb, from Skåne to Norrbotten.
 
-- All 21 counties on a tall map you scroll with your thumb
+- All 24 counties of 1950 and the City of Stockholm on a tall map you scroll with your thumb
+- The map follows history: borders and names change on their real dates (Stockholm city and county become one on 1 January 1968)
 - Chunky shapes, clear borders and tap areas big enough for a thumb
 - Gotland has no land border, so it gets fixed ferry links and joins in the ripples
 - A few pop groups in each county, and levers affect each group differently
@@ -54,11 +58,13 @@ Every step is a build the Director can play on a phone (390x800). The riskiest q
 ## v0.6 · Sweden talks back
 **Promise:** History rolls by, the paper teases you and the moose writes it all down.
 
-- About 30 real, fact-checked headlines that appear on their dates from 1950 on
+- About 30 real headlines that appear on their true dates, each with two sources and a second check
+- Tap a real headline to see its source. Jokes come from the moose, so you always know what is real
 - Each lever gets its own family of wry headlines, spoken to "the Ruler"
 - Gentle jokes about your budget when it is very good or very bad
 - The moose turns up on the map and takes notes
 - Tap the ticker to read past headlines and the moose's notes
+- The era ends in its own year: the moose sums up your reign, and you pick a new game
 
 **Director judges:** Did you smile? Are the headlines too many, too few or too repetitive? Is the tone wry and never mean?
 **Roles:** Wren (headlines and fact check), Theo (dated events), Mira and Kai (moose), Bea (play-test)
@@ -68,6 +74,7 @@ Every step is a build the Director can play on a phone (390x800). The riskiest q
 
 - Start menu: choose a country, then an era, both read from the data pack
 - Sweden and Folkhemmet are open; the rest wait in blue fog as "coming soon"
+- Clothes, buildings and symbols checked against the period
 - Final map art in Falu red, birch cream and Baltic blue
 - Counties wear tiny felt hats, and a crooked crown marks the one you tap
 - Colours brighten with each decade
@@ -91,8 +98,8 @@ Every step is a build the Director can play on a phone (390x800). The riskiest q
 **Promise:** The full game, balanced, tested and ready to share.
 
 - Final balance, so careful, greedy and generous Rulers all have a good time
-- Smooth on older phones, even at fast speed with all 21 counties
-- A last fact check of every headline and county number
+- Smooth on older phones, even at fast speed with the whole map
+- A last check of every single fact against its sources, by someone who didn't write it
 - "What's new" list: tap the version text to see each build's changes
 - Fixes for everything found in earlier play-tests
 
@@ -108,8 +115,8 @@ Every step is a build the Director can play on a phone (390x800). The riskiest q
 - More than three levers
 
 ## Assumptions
-- **Counties:** today's 21, as on the pitch card. In 1950 Sweden had 24 counties plus the City of Stockholm; today's map dates from 1997-98. So 1950 figures for the merged counties must be added together. If the Director picks the 1950 map, v0.2 changes most, and v0 stays nearly the same.
-- **Era length:** the clock keeps running after the last dated headline, with everyday ticker lines, because the game is a sandbox. This is an open question for the Director.
+- **Counties:** the real map of each year (the Director: "Make it update"). Numbers follow the borders of their year.
+- **Era length:** every era is its own game and ends in its own year. Suggested for Folkhemmet: 1950 to 1976. Waiting for the Director's pick.
 - **Saves:** saves from builds before v1.0 may be reset when the rules change.
 
 ## How we build it

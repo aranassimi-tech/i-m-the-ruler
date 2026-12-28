@@ -2,18 +2,19 @@
   {
     "title": "v0 · First levers",
     "items": [
-      "Six rough counties around Lake Mälaren to try the idea",
+      "Six real 1950 counties around Stockholm, with true names and numbers",
       "A clock from 1950: pause, slow, normal, fast. Tapping a county pauses it",
-      "Three levers: tax, services and a project",
-      "One national budget that pays for it all",
+      "Three levers: tax, services and a project, paid from one budget",
       "Neighbours glow before you confirm, so ripples are never a surprise",
-      "Counties grow or shrink, and a simple ticker reports it"
+      "Counties grow or shrink, and a simple ticker reports it",
+      "A fact list from day one: every fact has sources and a second check"
     ]
   },
   {
     "title": "v0.2 · All of Sweden",
     "items": [
-      "All 21 counties on a tall map you scroll with your thumb",
+      "All of Sweden's 1950 counties and the City of Stockholm, to scroll",
+      "The map changes when it did in history, like Stockholm in 1968",
       "Chunky shapes that are easy to read and tap",
       "Gotland joins the ripples by ferry",
       "A few pop groups in each county, who react differently",
@@ -33,11 +34,11 @@
   {
     "title": "v0.6 · Sweden talks back",
     "items": [
-      "About 30 real, fact-checked headlines on their dates",
-      "Wry headlines for each lever, spoken to the Ruler",
-      "Gentle jokes about your budget",
-      "The moose turns up on the map and takes notes",
-      "Tap the ticker to read old headlines and the moose's notes"
+      "About 30 real headlines on their true dates, each with proof",
+      "Tap a real headline to see its source",
+      "Jokes come from the moose, so you always know what is real",
+      "Wry headlines for each lever, and gentle jokes about your budget",
+      "The era ends in its own year, and the moose sums up your reign"
     ]
   },
   {
@@ -45,7 +46,7 @@
     "items": [
       "Start menu: pick a country, then an era",
       "Sweden and Folkhemmet open, the rest \"coming soon\" in blue fog",
-      "Final map art in Falu red, birch cream and Baltic blue",
+      "Final map art, with clothes and buildings true to the 1950s",
       "Tiny felt hats, and a crooked crown on the county you tap",
       "Colours brighten with each decade",
       "Counties move a little when they grow, cheer or grumble"
@@ -65,7 +66,7 @@
     "items": [
       "Final balance for careful, greedy and generous Rulers",
       "Smooth on older phones, even at fast speed",
-      "A last fact check of every headline and county number",
+      "A last check of every single fact against its sources",
       "\"What's new\" list when you tap the version text",
       "Fixes for everything found in play-tests"
     ]

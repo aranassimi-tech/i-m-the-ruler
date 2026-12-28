@@ -1,6 +1,6 @@
 # I'm the Ruler: pitch card
 
-Greenlit by the Director on 28 Dec 2026. Read `room-notes.md` too: the Director's decisions there are final and win over this card where they differ.
+Greenlit by the Director on 28 Dec 2026. Read `room-notes.md` too: the Director's decisions there are final and win over this card where they differ, and `decisions.md` wins over both. **Rule number one is correct history: `history-rules.md`.**
 
 - **Hook:** Rule a country from the phone: pick your nation and era, tap counties, spend a tight budget, and watch a wry ticker and a note-taking moose chronicle your sandbox reign.
 - **Genre:** Mobile-first pixel-art browser sandbox strategy sim, Paradox-lite, no win condition.
