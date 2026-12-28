@@ -9,3 +9,7 @@ Final. They win over the pitch card, the room notes and older plans.
 | 28 Dec 2026 | What happens after the last headline? | "Lets start with that every era is played for it self!" | Each era is its own game with a start and an end year. No playing on into the next era for now |
 | 28 Dec 2026 | Order | "I want the history to be 100% correct" | See `history-rules.md`. Rule number one |
 | 28 Dec 2026 | Which year does Folkhemmet end? | 1976 | The era runs from 1950 to 1976. The exact end date needs a source record like any other fact |
+| 28 Dec 2026 | Language | English | County names stay Swedish. Real headlines are our own short lines, never fake quotes |
+| 28 Dec 2026 | What happens with real events when you rule differently? | They always happen | Real events come on their true dates whatever the player does. The counties go their own way |
+| 28 Dec 2026 | Are real people named? | Only in true headlines | Named in proven facts, never in jokes, never drawn as characters |
+| 28 Dec 2026 | How long is 1950 to 1976 at normal speed? | About an hour | A month every 12 seconds at normal speed |
