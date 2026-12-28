@@ -1,0 +1,55 @@
+var R = globalThis.R = globalThis.R || {};
+// Cards over everything: a dated real event, the open facts, a source, what's new. All of them hold the clock.
+(() => {
+  let busy = false;
+  const KIND = { name: 'sign', border: 'border', number: 'people', change: 'era', era: 'era' };
+  const box = () => R.$('#over');
+  // '1968-01-01' -> '1 January 1968'. Never more exact than the record.
+  const day = d => { const [y, m, n] = String(d || '').split('-'); return [n && +n, m && R.MONTHS[m - 1], y].filter(Boolean).join(' '); };
+  // No written headline yet: say what the map just did, in the pack's own names. The card then carries the red stamp.
+  const standIn = c => { const E = R.eraOf(R.game.S), n = id => (E.areas.find(a => a.id === id) || { name: '' }).name; return c.type === 'merge' ? `${n(c.from)} and ${n(c.into)} become one` : n(c.into || c.area); };
+  const isOpenFact = id => (R.openFacts() || []).some(f => (f.id || f) === id);
+
+  function factRow(f) {
+    if (typeof f === 'string') f = R.fact(f) || { id: f };
+    const open = isOpenFact(f.id);
+    return `<li>${R.icon(KIND[f.kind] || 'source', 22)}<div><b>${R.esc(f.text || String(f.id).replace(/-/g, ' '))}</b>${f.date ? `<time>${R.esc(day(f.date))}</time>` : ''}` +
+      (f.sources || []).map(s => `<p>${/^https:\/\//.test(s.url || '') ? `<a href="${R.esc(s.url)}" target="_blank" rel="noopener">${R.esc(s.title || s.url)}</a>` : R.esc(s.title || '')}${s.quote ? `<q>${R.esc(s.quote)}</q>` : ''}</p>`).join('') +
+      `</div>${open ? R.icon('stamp', 22) : ''}</li>`;
+  }
+  // A scrolling paper with a close button; sits above an open event card.
+  function paper(head, body, name) {
+    const old = R.$('.paper'); if (old) old.remove();
+    const d = document.createElement('div'); d.className = 'paper veil';
+    d.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="${name}"><div class="top">${head}<button class="x" aria-label="Close">${R.icon('close', 16)}</button></div><div class="scroll">${body}</div></div>`;
+    R.game.hold('paper'); box().appendChild(d);
+    const shut = () => { d.remove(); R.game.free('paper'); };
+    R.$('.x', d).onclick = shut; d.onclick = e => { if (e.target === d) shut(); };
+    R.$('.x', d).focus({ preventScroll: true });
+  }
+
+  R.event = {
+    show(change, done) {
+      if (busy) return; busy = true;
+      R.game.hold('event');
+      const card = () => {
+        const v = (R.value && R.value(change.fact)) || {}, f = (R.fact && R.fact(change.fact)) || {}, open = isOpenFact(change.fact);
+        const text = f.text || v.text || standIn(change);
+        const d = document.createElement('div'); d.className = 'veil ev';
+        d.innerHTML = `<div class="card news" role="dialog" aria-modal="true" aria-label="${R.esc(day(change.date))}"><div class="top"><time>${R.esc(day(change.date))}</time>${open ? `<span class="unchecked" role="img" aria-label="Unchecked">${R.icon('stamp', 40)}</span>` : ''}</div>` +
+          `<h1>${R.esc(text)}</h1><div class="foot"><button class="src" aria-label="Source">${R.icon('source', 26)}</button><button class="ok" aria-label="OK">${R.icon('check', 20)}</button></div></div>`;
+        box().appendChild(d);
+        R.$('.src', d).onclick = () => R.event.facts([change.fact]);
+        R.$('.ok', d).onclick = () => { d.remove(); busy = false; R.game.free('event'); if (done) done(); };
+        R.$('.ok', d).focus({ preventScroll: true });
+      };
+      if (change.type === 'merge' && R.map.merge) R.map.merge(change, card); else card();
+    },
+    isOpen: () => busy,
+    facts(list) { paper(R.icon('stamp', 26), `<ul class="facts">${list.map(factRow).join('')}</ul>`, 'Facts'); },
+    changes() {
+      paper(R.icon('crown', 22), R.changes.map(c => `<h2>b${c.b}<time>${day(c.d)}</time></h2><ul class="news-list">${c.items.map(i => `<li>${R.esc(i)}</li>`).join('')}</ul>`).join(''), "What's new");
+    },
+    clear() { box().innerHTML = ''; busy = false; },
+  };
+})();
