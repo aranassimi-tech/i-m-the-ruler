@@ -14,3 +14,5 @@ Final. They win over the pitch card, the room notes and older plans.
 | 28 Dec 2026 | Are real people named? | Only in true headlines | Named in proven facts, never in jokes, never drawn as characters |
 | 28 Dec 2026 | How long is 1950 to 1976 at normal speed? | About an hour | A month every 12 seconds at normal speed |
 | 28 Dec 2026 | What happens in v0 when Stockholm city and county merge in 1968? | "Merge them, make it a event" | The clock pauses, the border dissolves on the map, and an event card shows the true headline with its source |
+| 28 Dec 2026 | What comes after v0? | The budget bites next | Moods and debt (v0.4) come before anything else new |
+| 28 Dec 2026 | Order, with a map picture | "Use the landskap of Sweden, like this! And when you click a "landskap" a unique card comes up with corresponding landskap emblem! Do your research!" | **The map is Sweden's 25 landskap, not counties.** This replaces "counties", "6 counties" and "Make it update" for the map. Each landskap has its own card with its real emblem (landskapsvapen) |
