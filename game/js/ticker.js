@@ -1,7 +1,7 @@
 var R = globalThis.R = globalThis.R || {};
 // The ticker: one line at a time, a queue of 3, lever and chest lines first.
 (() => {
-  const FIRST = /^(tax|nation|project|chest|debt|bank|ask-yes|law|hearing|promise|gov|trust)/, STAY = 3800;
+  const FIRST = /^(tax|nation|project|chest|debt|bank|ask-yes|law|hearing|promise|pledge|campaign|election|gov|trust)/, STAY = 3800;
   let el, q = [], left = 0, now = null, span = null, off = 0, over = 0, wait = 0, used = {};
   function pick(type) {
     const all = (R.lines || {})[type] || []; if (!all.length) return null;
@@ -12,14 +12,14 @@ var R = globalThis.R = globalThis.R || {};
   }
   // Which events may speak. Replies to your own lever and chest lines always; of the rest the best one, one line in 2 months,
   // and no landskap named twice within 6. S.said remembers: { last, areas:{ id: month } }. Passing the result on to push is safe.
-  const REPLY = /^(start$|tax-|nation-|law-|hearing$|promise|gov-|trust-|project-start$|chest-|debt-|bank-|ask-yes$|streak$)/, GAP = 2, SAME = 6, MANY = 3;
+  const REPLY = /^(start$|tax-|nation-|law-|hearing$|promise|pledge$|campaign$|election$|gov-|trust-|project-start$|chest-|debt-|bank-|ask-yes$|streak$)/, GAP = 2, SAME = 6, MANY = 3;
   const RANK = ['change', 'ask', 'ask-no', 'mood-down', 'mood-up', 'state-grows', 'project-done', 'moving', 'pop', 'ripple', 'grow-many', 'shrink-many', 'grow', 'shrink', 'other', 'idle'];
   const rank = e => { const i = RANK.indexOf(e.type.startsWith('pop-') ? 'pop' : e.type); return i < 0 ? RANK.indexOf('other') : i; }, passed = new WeakSet();
   function filter(events, S) {
     if (passed.has(events)) return events;
     const m = S.year * 12 + S.month, said = S.said = S.said || {}, names = said.areas = said.areas || {}; // plain data, it will be saved
     const out = (events || []).filter(e => REPLY.test(e.type));
-    let rest = (events || []).filter(e => !REPLY.test(e.type) && (e.type !== 'change' || R.isChecked(e.fact))); // an unchecked change has no line
+    let rest = (events || []).filter(e => !REPLY.test(e.type) && e.type !== 'open-new' && (e.type !== 'change' || R.isChecked(e.fact))); // an unchecked change has no line
     for (const type of ['grow', 'shrink']) if (rest.filter(e => e.type === type).length >= MANY) rest = rest.filter(e => e.type !== type).concat({ type: type + '-many', area: null });
     for (const e of out) if (e.area) names[e.area] = m;
     if (said.last === undefined || m - said.last >= GAP) {
@@ -39,7 +39,7 @@ var R = globalThis.R = globalThis.R || {};
           continue;
         }
         const title = (l, id) => (l.find(x => x.id === id) || { name: '' }).name, name = id => (S.areas.find(x => x.id === id) || { name: '' }).name, line = pick(e.type);
-        if (line) add.push({ text: line.replace(/\{area\}/g, name(e.area)).replace(/\{to\}/g, name(e.to)).replace(/\{law\}/g, title(R.LAWS, e.law)).replace(/\{group\}/g, title(R.GROUPS, e.group)), type: e.type, first: FIRST.test(e.type) });
+        if (line) add.push({ text: line.replace(/\{area\}/g, name(e.area)).replace(/\{to\}/g, name(e.to)).replace(/\{law\}/g, title(R.LAWS, e.law)).replace(/\{group\}/g, title(R.GROUPS, e.group)).replace(/\{party\}/g, e.party ? R.parties.name(S, e.party) : ''), type: e.type, first: FIRST.test(e.type) });
       }
       if (!add.length) return;
       q.push(...add);

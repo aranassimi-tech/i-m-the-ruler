@@ -101,7 +101,7 @@ var R = globalThis.R = globalThis.R || {};
       R.$('#bar').innerHTML = SPEEDS.map((n, i) => `<button class="spd" data-i="${i}" aria-label="${n}">${R.icon(IC[i], 20)}</button>`).join('') + '<button id="folkbtn" class="go2" aria-label="People"></button><button id="housebtn" class="go2" aria-label="The house"></button>';
       date = R.$('#date'); chest = R.$('#chest'); box = R.$('#purse'); trust = R.$('#trust'); crown = R.$('#reign'); house = R.$('#housebtn'); btns = [...document.querySelectorAll('.spd')];
       R.$('#folkbtn').innerHTML = R.figure('workHead', 28) + R.figure('farmHead', 28); R.$('#folkbtn').onclick = () => R.folk.open(R.game.S);
-      for (const b of [trust, house]) b.addEventListener('click', () => R.house.open());
+      for (const b of [trust, house]) b.addEventListener('click', () => { if (open) panel(open); if (b === trust && R.house.isOpen()) R.house.why(); else R.house.open(b === trust ? 'why' : 'laws'); }); // the crown also says why it moves
       btns.forEach((b, i) => b.addEventListener('click', () => over ? i === 0 && R.game.restart() : R.game.speed(i)));
       chest.addEventListener('click', () => panel(box)); date.addEventListener('click', () => panel(crown));
       box.addEventListener('click', e => { // the nation's tax: pick a level, see who feels it, then the check
@@ -123,8 +123,9 @@ var R = globalThis.R = globalThis.R || {};
       put(chest, `${R.icon('chest', 26)}<span class="num${coins < 0 ? ' down' : ''}">${minus(coins)}${pv ? extra(-pv.cost, 'cost') : ''}</span>` +
         `<span class="net ${dir}"><span>${R.icon(dir, 7)}${Math.abs(n)}</span>${pv ? extra(pv.perMonth, pv.perMonth > 0 ? 'up' : 'down') : ''}</span>`);
       const lab = `Chest: ${coins} coins, ${n} a month`; if (chest._l !== lab) chest.setAttribute('aria-label', chest._l = lab);
-      const tr = Math.round(S.trust); put(trust, `${crownOf(S.trust, 28)}<b class="${S.trust < 35 ? 'down' : ''}">${tr}</b>`); if (trust._l !== tr) trust.setAttribute('aria-label', 'Trust ' + (trust._l = tr));
-      const B = S.bill; put(house, R.icon('hall', 30) + (B ? R.ring((B.step + Math.min(1, B.p)) / 3, 23) : ''));
+      const tr = Math.round(S.trust), wk = [S.year, S.month, S.gov, S.coins < 0].join(); if (wk !== H.wk) { H.wk = wk; H.aim = S.gov.length ? R.gov.worth(S, S.gov).trust : S.trust; }
+      const d = H.aim - S.trust, badge = R.house.fresh() ? '<i class="news0"></i>' : ''; put(trust, `${crownOf(S.trust, 28)}<b class="${S.trust < 35 ? 'down' : ''}">${tr}</b>${Math.abs(d) < 1.5 ? '' : `<span class="${d > 0 ? 'up' : 'down'}">${R.icon(d > 0 ? 'up' : 'down', 7)}</span>`}${badge}`); if (trust._l !== tr) trust.setAttribute('aria-label', 'Trust ' + (trust._l = tr));
+      const B = S.bill; put(house, R.icon('hall', 30) + (B ? R.ring((B.step + Math.min(1, B.p)) / 3, 23) : '') + badge);
       if (open === box) {
         const t = totals(S), row = (i, v, x) => `<div>${i === 'gavel' ? R.lawArt('gavel', 24) : R.icon(i, 22)}${x || ''}<b class="${v < 0 ? 'down' : v ? 'up' : ''}">${R.signed1(v)}</b></div>`;
         put(box, row('sack', t.inc) + row('care', -t.care) + row('crane', -t.works) + row('gavel', -t.laws) + row('crown', -t.state, `<i class="jan">${R.icon('era', 14)}${R.signed1(-t.step)}</i>`) + (t.interest > 0 ? row('bank', -t.interest) : '') + row('coin', t.net) + `<div class="nat" role="group" aria-label="Tax"><span class="lev${S.taxWait ? ' wait' : ''}">${R.icon('sack', 26)}<span class="r">${S.taxWait ? R.ring(S.taxWait / R.TUNE.cooldown, 19) : ''}</span></span>${[-1, 0, 1].map(v => `<button data-t="${v}" class="${S.tax === v ? 'in' : ''}${level === v ? ' pre' : ''}" aria-label="Tax ${['low', 'normal', 'high'][v + 1]}" aria-pressed="${S.tax === v || level === v}" ${S.taxWait || (S.tax !== v && !R.can(S, null, 'tax', v).ok) ? 'disabled' : ''}>${R.icon('coin', 16).repeat(v + 2)}</button>`).join('')}</div>` +

@@ -47,7 +47,7 @@ R.newGame = function (pack, era, seed) {
   if (!R.packs[pack.id]) R.packs[pack.id] = pack;
   const E = pack.eras[era], w = weights(E.areas);
   seed = (seed === undefined ? Math.floor(Math.random() * 4294967296) : seed) >>> 0;
-  const S = { v: 4, seed: Math.imul(seed ^ seed >>> 15 ^ 1779033703, 2246822519) >>> 0, reign: seed, // seed moves on with every draw of luck (stirred first, so that near seeds don't draw alike), reign stays
+  const S = { v: 5, seed: Math.imul(seed ^ seed >>> 15 ^ 1779033703, 2246822519) >>> 0, reign: seed, // seed moves on with every draw of luck (stirred first, so that near seeds don't draw alike), reign stays
     pack: pack.id, era, year: E.start.year, month: E.start.month, coins: R.TUNE.startCoins, net: 0, over: false,
     areas: E.areas.map((a, i) => ({ id: a.id, name: a.name, weight: w[i], size: 100, startSize: 100, step: 0, stepWait: 0, // step: -1, 0 or 1 against the nation's tax; stepWait: months until it may change
       projects: [], history: [100], mark: 100, trend: 0, drift: 0, rippled: false,
@@ -183,9 +183,9 @@ R.applyChanges = function (S) {
 R.closeCard = (S, fact) => { S.cards = S.cards.filter(f => f !== fact); };
 
 // ---- one month ----
-// cooldowns and buildings, people and sizes, money and interest, next month, January's bill, moods, requests, streak, laws and trust, real events. A hearing holds the clock: no month passes until it is answered
+// cooldowns and buildings, people and sizes, money and interest, next month, January's bill, moods, requests, streak, laws and trust, real events. A hearing or an election day holds the clock: no month passes until it is answered or counted
 R.tick = function (S) {
-  if (S.over || (S.hearing && !S.still)) return [];
+  if (S.over || (S.hearing && !S.still) || (R.vote && !S.still && R.vote.due(S) === 'vote')) return [];
   if (S.taxWait) S.taxWait--;
   const T = R.TUNE, ev = [], say = (type, a) => ev.push({ type, area: a ? a.id : null });
   for (const a of S.areas) {
@@ -213,7 +213,12 @@ R.tick = function (S) {
     ev.push(...R.mood.tick(S), ...R.asks.tick(S));
     if (S.streak && --S.streakLeft <= 0) { S.streak--; S.streakLeft = S.streakMax = S.streak ? T.streak.drop : 0; }
     if (!S.still) ev.push(...R.laws.tick(S), ...R.gov.tick(S));
+    const due = !S.still && R.vote && R.vote.due(S); if (due === 'campaign') ev.push(...R.vote.campaign(S).events); else if (due) say('election'); // election day: the clock stands until R.vote.count
     ev.push(...R.applyChanges(S));
+  }
+  if (!S.still) { // steps that opened this month, for a card; what a new government brings is seen when you form it
+    const open = S.over ? [] : R.laws.open(S), key = x => x.law + x.to, was = S.opened, laws = was ? open.filter(x => !was.includes(key(x))) : []; S.opened = open.map(key);
+    if (laws.length) ev.push({ type: 'open-new', area: null, laws: laws.map(x => ({ law: x.law, to: x.to })) });
   }
   S.net = R.budget.net(S);
   S.quiet = ev.length ? 0 : S.quiet + 1;

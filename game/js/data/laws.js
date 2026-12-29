@@ -50,10 +50,12 @@ R.LAWTUNE = {
   mend: 35, force: 8, stuck: 3, wait: 1, promise: 60, reading: 3.2, // coins; trust; waits before a law falls; months between laws; months to keep a promise; a reading takes reading / (0.5 + trust / 100) months
   cost: 1.25, old: 72, faded: 168, fade: 0.4, dearer: 0.1, noise: 0.5, seats: 0.6, clout: 0.4, own: 2, street: 0.15, // odds: seats against clout, a governing seat counts double, a movement helps
   crawl: 0.7, doubt: 0.85, wants: 0.4, // below trust.low: readings go at 0.7 of the pace, odds count 0.85; a group asks for a law it likes at least this much
-  glad: 3.5, forced: 2.5, kept: 4, broken: 8, brokenMood: 3,
+  glad: 3.5, sore: 1.6, forced: 2.5, kept: 4, broken: 8, brokenMood: 3, // memory a point when a law passes, and how much harder losers remember
+  start: 9, stood: 3, partner: 42, // months of its cost, paid when a new law is laid; trust lost when a group stands up; months a partner waits for its law
+  rally: { from: 35, pace: 2.5, read: 6, pass: 8, kept: 2 }, // below this trust a law the whole government wants is always open, costs nothing up front and goes faster; each reading won and its passing give trust, and a kept promise counts double
 };
 R.VOTETUNE = {
-  seats: 100, law: 0.18, pledge: 0.25, inGov: 14, outside: 28, tired: 0.6, habit: 1, tour: 1.1, tours: 6, term: 48, first: 30, campaign: 6,
+  seats: 100, law: 0.18, pledge: 0.25, inGov: 14, outside: 28, tired: 0.75, habit: 1, tour: 1.1, tours: 6, term: 48, first: 30, campaign: 6,
   turnout: 0.7, stirred: 0.25, stirredBy: 20, // 70% vote, up to 95% the further a mood is from 50
 };
 })();

@@ -34,7 +34,8 @@ const share = (S, k) => { let n = 0, t = 0; for (const a of S.areas) { n += a.po
 const size = a => 100 * people(a) / a.start;
 
 // ---- living ----
-const standing = (a, f) => { let s = 0; for (const p of a.projects) if (p.left <= 0) s += f(p.kind); return s; };
+const standing = (a, f) => { let s = 0; for (const p of a.projects) if (p.left <= 0) s += f(p.kind) || 0; return s; };
+const gives = (kind, k) => (P().project[kind] || {})[k] || 0; // a building this version doesn't know gives nothing
 // What tax gives or takes against the start, in points of living
 const taxed = (S, a, k, rate = R.budget.rate(S, a) - 1) => { const t = P().tax; return (rate > 0 ? t.high : t.low)[k] * Math.abs(rate) / t.full; };
 const fit = l => { const s = l.reduce((s, x) => s + x.points, 0), off = clamp(s, 0, 100) - s; if (off) l[0].points += off; return l; }; // past 0 or 100 pay gives way
@@ -42,11 +43,11 @@ const parts = (S, a, k) => { const D = P(); return fit([
   { icon: 'coin', points: D.pay[k] * (1 - D.rise + D.rise * S.prod) + taxed(S, a, k) },
   { icon: 'house', points: -D.crowd[k] * clamp((size(a) - 100) * D.crowdPer, D.crowdMin, D.crowdMax) },
   { icon: 'heart', points: R.laws.living(S, k) },
-  { icon: 'crane', points: standing(a, kind => D.project[kind][k]) }]); };
+  { icon: 'crane', points: standing(a, kind => gives(kind, k)) }]); };
 // The living a kind is heading for: the sum of its parts. Same sums, without the lists, because every month asks 200 times.
 const goalsOf = (S, a) => {
   const D = P(), rise = 1 - D.rise + D.rise * S.prod, crowd = clamp((size(a) - 100) * D.crowdPer, D.crowdMin, D.crowdMax), rate = R.budget.rate(S, a) - 1, done = a.projects.filter(p => p.left <= 0);
-  return k => { let s = D.pay[k] * rise + taxed(S, a, k, rate) - D.crowd[k] * crowd + R.laws.living(S, k); for (const p of done) s += D.project[p.kind][k]; return clamp(s, 0, 100); };
+  return k => { let s = D.pay[k] * rise + taxed(S, a, k, rate) - D.crowd[k] * crowd + R.laws.living(S, k); for (const p of done) s += gives(p.kind, k); return clamp(s, 0, 100); };
 };
 const goal = (S, a, k) => goalsOf(S, a)(k);
 
@@ -81,7 +82,7 @@ function draw(S, a) {
   const D = P(), t = adults(a); let town = 0, life = 0;
   for (const k of D.town) town += a.pops[k].n;
   const rate = R.budget.rate(S, a) - 1, done = a.projects.filter(p => p.left <= 0); // laws are the same everywhere
-  for (const k of KEYS) { let x = taxed(S, a, k, rate); for (const p of done) x += D.project[p.kind][k]; life += a.pops[k].n * x; }
+  for (const k of KEYS) { let x = taxed(S, a, k, rate); for (const p of done) x += gives(p.kind, k); life += a.pops[k].n * x; }
   return D.drawTown * town / t + D.drawLife * life / t + standing(a, x => D.drawProject[x]) + D.drawMood * (a.mood - 50) - D.drawCrowd * size(a);
 }
 const pace = (from, to) => { const D = P(); return clamp((to - from) * D.move, 0, D.moveMax); }; // share of a kind that goes, a month

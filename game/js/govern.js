@@ -1,5 +1,5 @@
 var R = globalThis.R = globalThis.R || {};
-// Groups, programmes, the government and its trust. Every number is in R.LAWTUNE. S.owed (promises) and S.move (the street) may be missing: they come later.
+// Groups, programmes, the government and its trust. Every number is in R.LAWTUNE. S.move (the street) may be missing: it comes later.
 (() => {
 const T = () => R.LAWTUNE, clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x)), sum = (l, f = x => x) => l.reduce((s, x) => s + f(x), 0), KEYS = () => R.pops.KEYS;
 const lawOf = id => R.LAWS.find(l => l.id === id), ids = S => R.parties.ids(S);
@@ -30,15 +30,23 @@ function write(S, anew) {
     if (!best) break; S.programme[p].push(best[1]); since[p][best[1]] = m;
   }
 }
+const united = (S, x, set = S.gov) => set.length > 0 && set.every(p => stance(S, p, x.law, x.to) > 0); // the whole government wants it
 // What a government of these parties may lay on the table: its programmes, what you promised (if no partner is against it), what the street demands.
 // Never nothing: else the step the loudest group wants that no partner opposes. -> [{ law, to, by:[party] }]
 function opens(S, set) {
   const all = moves(S), out = [], add = (law, to, p) => { const x = out.find(x => x.law === law && x.to === to); if (x) { if (p && !x.by.includes(p)) x.by.push(p); } else if (all.some(y => y.law === law && y.to === to)) out.push({ law, to, by: p ? [p] : [] }); }, against = x => set.some(p => stance(S, p, x.law, x.to) < 0);
   for (const p of set) for (const l of S.programme[p] || []) add(l, step(S, p, l), p);
   if (S.move) add(S.move.law, S.move.to); for (const o of S.owed || []) if (o.promise && !against(o)) add(o.law, o.to);
+  if (S.trust < T().rally.from && set.length && !out.some(x => united(S, x, set))) { const c = clout(S), like = x => sum(KEYS(), k => feel(S, x.law, x.to)[k] * c[k]), x = all.filter(x => united(S, x, set)).map(x => [like(x), x]).sort((a, b) => b[0] - a[0])[0]; if (x) add(x[1].law, x[1].to); } // the way back
   if (out.length || !all.length) return out;
   const c = clout(S), g = R.GROUPS.map(g => [ofGroup(g, c, () => 1), g]).sort((a, b) => b[0] - a[0])[0][1], l = all.map(x => [heard(S, g, x, c), x]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
   add((l.find(x => !against(x)) || l[0]).law, (l.find(x => !against(x)) || l[0]).to); return out;
+}
+// Each partner expects one law of its programme within `partner` months; a law it asked for starts the wait anew. A silent one asks for nothing
+function expect(S) {
+  S.owed = (S.owed || []).filter(o => o.promise || S.gov.includes(o.party));
+  for (const p of S.gov) { const l = (S.programme[p] || []).find(l => step(S, p, l) !== null); let o = S.owed.find(o => o.party === p); if (!l) { S.owed = S.owed.filter(x => x !== o); continue; }
+    if (!o) S.owed.push(o = { party: p, group: null, law: l, to: 0, left: T().partner, promise: false }); if (!S.programme[p].includes(o.law) || step(S, p, o.law) === null) o.law = l; o.to = step(S, p, o.law); }
 }
 // How close the partners' stances are, 0..1; main things weigh more. Alone: 1
 function agree(S, set) {
@@ -61,7 +69,7 @@ function worth(S, set) {
 }
 
 R.gov = {
-  feel, moves, worn, clout, heard, stance, step, write, opens, agree, groups, worth,
+  feel, moves, worn, united, expect, clout, heard, stance, step, write, opens, agree, groups, worth,
   // Before the first month, after R.pops.start. laws.js may set S.law itself first
   start(S) { S.trust = T().trust.start; S.law = S.law || Object.fromEntries(R.LAWS.map(l => [l.id, { at: l.start, age: 0, times: 0 }])); S.bill = null; S.hearing = null; S.gov = []; S.govWait = 0; R.parties.start(S); },
   // why: 'none' (nobody), 'same', 'wait' (once a year), or null
@@ -69,13 +77,13 @@ R.gov = {
   // The first government is free. A bill the new one doesn't want is dropped
   form(S, set) {
     const why = this.why(S, set), ev = []; if (why) return { ok: false, why, events: ev };
-    if (S.gov.length) { S.trust = Math.max(T().trust.min, S.trust - T().rebuild); S.govWait = T().rest; } S.gov = [...new Set(set)]; ev.push({ type: 'gov-new', area: null });
-    if (S.bill && !opens(S, S.gov).some(x => x.law === S.bill.law && x.to === S.bill.to)) { ev.push({ type: 'law-dropped', area: null, law: S.bill.law }); S.bill = null; S.hearing = null; }
+    if (S.gov.length) { if (S.trust >= T().trust.lost) S.trust -= T().rebuild; /* below that a new start is free */ S.govWait = T().rest; } S.gov = [...new Set(set)]; expect(S); ev.push({ type: 'gov-new', area: null }); S.opened = null;
+    if (S.bill && !opens(S, S.gov).some(x => x.law === S.bill.law && x.to === S.bill.to)) { ev.push({ type: 'law-dropped', area: null, law: S.bill.law, to: S.bill.to, passed: false, pops: R.laws.preview(S, S.bill.law, S.bill.to).pops }); S.bill = null; S.hearing = null; }
     return { ok: true, why: null, events: ev };
   },
   // A month: trust glides towards what the government is worth; in January what is done gives way. -> events trust-low, trust-lost, trust-back
   tick(S) {
-    const t = T().trust, was = S.trust, ev = []; if (S.govWait) S.govWait--; if (S.month === 1) { R.parties.january(S); write(S, false); }
+    const t = T().trust, was = S.trust, ev = []; expect(S); if (S.govWait) S.govWait--; if (S.month === 1) { R.parties.january(S); write(S, false); }
     S.trust = clamp(was + (worth(S, S.gov).trust - was) * t.glide, t.min, t.max);
     const say = type => ev.push({ type, area: null }); if (was >= t.lost && S.trust < t.lost) say('trust-lost'); else if (was >= t.low && S.trust < t.low) say('trust-low'); else if (was < t.low && S.trust >= t.low) say('trust-back');
     return ev;

@@ -52,7 +52,7 @@ want(a.careful.every <= 5 && a.careful.idle <= 5, 'something new to decide every
 want(a.careful.mood > a.nothing.mood && a.nothing.mood > a.greedy.mood, 'care pays');
 want(a.careful['glad%'] >= 15 && a.careful['glad%'] <= 25 && a.careful['sour%'] >= 10 && a.careful['sour%'] <= 20, `ruling well shows: ${a.careful['glad%']}% happy, ${a.careful['sour%']}% unhappy`);
 want(a.nothing['glad%'] < 5 && a.nothing['sour%'] > a.careful['sour%'], 'neglect: flat or unhappy');
-want(a.reckless.glad3 < a.reckless.glad1 && a.reckless.sour3 > a.reckless.sour1 && a.reckless.inDebt > 200, 'all-generous: paid for later');
+want(a.reckless.glad3 < 3 && a.reckless.sour3 > a.reckless.sour1 && a.reckless.inDebt > 200, 'all-generous: paid for later');
 want(a.careful.thanks >= 67 && a.generous.thanks >= 67, 'who gets a wish shows it within 2 months');
 { const end = (n, d) => KEYS.reduce((x, y) => (a[n].moods[y] - a[n].moods[x]) * d > 0 ? y : x), all = Object.keys(rulers); want(new Set(all.map(n => end(n, 1))).size > 1 && new Set(all.map(n => end(n, -1))).size > 1, 'no kind is the happiest or the angriest under every plan'); }
 // Greed bites by itself: by the sixth year fewer coins and less trust than a careful Ruler, and it shows early

@@ -10,6 +10,8 @@ var R = globalThis.R = globalThis.R || {};
 //   R.map.view(kind|null)   colours every landskap by that pop's share, in five steps (R.map.STEPS, light = fewer than in the country, middle = the same)
 //                           and puts them there as small figures, more where more live. The camera goes to where most of them are. No wishes, faces or houses meanwhile; null = back
 //   R.map.stepOf(S, a, k)   -> 0-4, the step a landskap gets: its share beside the whole country's
+//   R.map.dusk(on)          election night: a blue evening falls and some windows light up; false = morning. Only in memory: a reload is always day
+//   R.map.light(id, party)  that landskap is counted: every window lit, the party's plain sign and its pattern on the land. No night, no such place: nothing
 //   R.map.scrollTo(id, now) glides there (now = at once)           R.map.merge(change, done)  no show on this map: just done()
 // The map scrolls itself (pointer events, momentum). A drag never reaches the page as a click, a tap does.
 // The land is painted once, in strips, when a strip is first needed. A frame is only redrawn when something moves.
@@ -166,6 +168,7 @@ let cam = null, goal = null, home = null;  // cam: { x, y: world pixel at the mi
 let drag = null, vel = null, eat = false, easing = false;
 let bubs = {}, asked = null;                // wishes on screen: id -> { key, age, edge, box }
 let keep = null, view = null, crowd = null, back = null, walk = [], walkIn = 900, walkers = 0; // the kind in view (crowd: also while it fades out), and where the map was before; people on their way
+let night = null;                          // election night: { on, f: how dark 0-1, age, lit: { id: { party, age } }, S }
 let show = {}, links = [];                 // show, per area: { n, size, peak, pop:[ms...], trend, projects }
 
 // ---- building the land ----
@@ -281,7 +284,7 @@ function mask(o, col, rim) {
   const [r, G, b] = rgb(col), v = (255 << 24 | b << 16 | G << 8 | r) >>> 0;
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     const p = y * W + x; if (own[p] !== me) continue;
-    let e = rim === -2 ? own[p + 1] === me && own[p + W] === me && own[p - 1] && own[p - W] && own[p - 1] !== 200 && own[p - W] !== 200 : rim < 0 ? (x + y) % 7 < 2 : !rim; // -1 = stripes, -2 = all but the border line
+    let e = PATTERN[rim] ? PATTERN[rim](x, y) : rim === -2 ? own[p + 1] === me && own[p + W] === me && own[p - 1] && own[p - W] && own[p - 1] !== 200 && own[p - W] !== 200 : rim < 0 ? (x + y) % 7 < 2 : !rim; // -1 = stripes, -2 = all but the border line
     for (let q = 1; q <= rim && !e; q++) e = own[p + q] !== me || own[p - q] !== me || own[p + q * W] !== me || own[p - q * W] !== me;
     if (e) d[(y - y0) * w + x - x0] = v;
   }
@@ -360,6 +363,61 @@ function thumb() {
   addEventListener('pointerup', up); addEventListener('pointercancel', up);
   el.addEventListener('click', e => { if (eat) { eat = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   el.addEventListener('wheel', e => { if (!cam) return; e.preventDefault(); goal = home = vel = null; cam.y = clampY(cam.y + e.deltaY * dpr / cam.s, cam.s); cam.x += e.deltaX * dpr / cam.s; dirty = true; }, { passive: false });
+}
+
+// ---- election night ----
+const DUSK = 1000, WINDOWS = 3600, FLARE = 650, still = () => !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const PATTERN = { // what the land of a party wears, all in one plain colour: spots, slants, a net, bands, diamonds. They mean nothing, like the signs
+  p1: (x, y) => x % 6 < 2 && y % 6 < 2, p2: (x, y) => (x + y) % 7 < 2, p3: (x, y) => x % 7 === 0 || y % 7 === 0, p4: (x, y) => y % 6 < 2, p5: (x, y) => Math.abs(x % 10 - 5) + Math.abs(y % 10 - 5) === 4 };
+const blue = f => [255 + (74 - 255) * f, 255 + (98 - 255) * f, 255 + (158 - 255) * f].map(Math.round); // the light of the evening, laid over everything
+function panes(name, woke) { // the lit windows of a house, their glow and the light on the ground, in one picture; woke = with the house itself, out of the haze
+  const k = 'N' + name + (woke ? 1 : 0); if (cache[k]) return cache[k]; const a = ART[name], w = a[0].length, h = a.length, c = can(w + 2, h + 2), g = c.getContext('2d'), big = Object.hasOwn(KINDS, name), at = []; // one cell wider all round, for the glow
+  a.forEach((r, y) => [...r].forEach((q, x) => { if (q === 'y' || big && q === 'B') at.push([x + 1, y + 1]); }));
+  if (woke) { g.globalAlpha = 0.6; g.drawImage(spr(name), 1, 1); g.globalAlpha = 1; }
+  g.fillStyle = '#ffcf6a6b'; g.fillRect(2, h + 1, w - 2, 1);
+  g.fillStyle = big ? '#ffb84a55' : '#ffb84a99'; for (const [x, y] of at) for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.fillRect(x + i, y + j, 1, 1);
+  g.fillStyle = '#ffeb9c'; for (const [x, y] of at) g.fillRect(x, y, 1, 1); return cache[k] = c;
+}
+// Where the signs land: near the name, on the landskap's own ground, clear of every name and of each other. Found once
+function signs() {
+  if (geo.signs) return geo.signs; const got = geo.signs = {}, full = geo.list.map(o => o.tag), hit = (q, x, y) => x - 10 < q[0] + q[2] && x + 10 > q[0] && y - 10 < q[1] + q[3] && y + 10 > q[1];
+  for (const o of [...geo.list].sort((a, b) => a.n - b.n)) { // the small ones choose first
+    const [lx, ly] = o.label; let best = null;
+    for (let y = o.box[1] - 12; y < o.box[3] + 12; y += 2) for (let x = o.box[0] - 16; x < o.box[2] + 16; x += 2) {
+      let land = 0; for (const [i, j] of [[0, 0], [-7, 0], [7, 0], [0, -7], [0, 7]]) { const v = geo.own[(y + j) * W + x + i]; land += v === o.i + 1 ? 0 : v && v !== 200 ? 14 : 5; }
+      const d = Math.hypot(x - lx, y - ly) + land + (Math.hypot(x - o.cx, y - o.cy) * 0.3); if ((!best || d < best[2]) && !full.some(q => hit(q, x, y))) best = [x, y, d];
+    }
+    got[o.id] = best || [lx, ly - 16]; full.push([got[o.id][0] - 10, got[o.id][1] - 10, 20, 20]);
+  }
+  return got;
+}
+function evening(dt) { // -> something moved
+  if (!night) return false; const n = night, was = n.f, a0 = n.age; n.f = n.calm ? +n.on : Math.max(0, Math.min(1, n.f + (n.on ? dt : -dt * 1.4) / DUSK)); n.age += n.calm ? 1e5 : dt;
+  let move = n.f !== was || a0 < WINDOWS + DUSK && Math.floor(a0 / 80) !== Math.floor(n.age / 80); // the windows come on in small steps, twelve a second
+  for (const id in n.lit) { const l = n.lit[id]; if (l.age < FLARE) { l.age += n.calm ? FLARE : dt; move = true; } }
+  if (!n.on && n.f <= 0) { night = null; move = true; }
+  return move;
+}
+function nightfall(vis, x0, y0, w, h, over) { // over the painted scene
+  const f = night.f; sx.globalCompositeOperation = 'multiply'; sx.fillStyle = `rgb(${blue(f)})`; sx.fillRect(x0, y0, w, h); sx.globalCompositeOperation = 'source-over'; night.windows = 0;
+  const dress = (a, o) => {
+    const l = night.lit[a.id], s = show[a.id], hh = o.small ? 6 : 9, one = (name, x, y, i) => { // a third of the houses are up on their own; the count wakes them all
+      const q = hash(i + 3, o.i * 7 + 1), up = l && l.age > q * 300 || q < 0.34 && night.age > DUSK * 0.6 + q / 0.34 * WINDOWS; if (!up) return;
+      night.windows++; sx.globalAlpha = l ? f : f * 0.9; sx.drawImage(panes(name, !!l), x - 1, y - 1); sx.globalAlpha = 1; };
+    if (l) { over(o, '#ffd58a', 0, 0.26 * f); if (Object.hasOwn(PATTERN, l.party)) over(o, '#fff3d6', l.party, 0.3 * f); if (l.age < FLARE) over(o, '#fff1c0', 0, 0.6 * f * (1 - l.age / FLARE)); }
+    o.slots.forEach(([x, y, v], i) => { if (i >= s.n) return; const name = o.small ? (v ? 'town' : 'cot') : (v ? 'house' : 'house2'); one(name, x, y + hh - ART[name].length, i); });
+    a.projects.forEach((p, k) => { const q = o.proj[k]; if (q && p.left <= 0 && Object.hasOwn(KINDS, p.kind)) one(p.kind, q[0] + (14 - ART[p.kind][0].length >> 1), q[1] + 15 - ART[p.kind].length, 40 + k); });
+  };
+  for (const [a, o] of vis) {
+    const l = night.lit[a.id], bx = o.box[0] - 12, by = o.box[1] - 16; if (!l || l.age < FLARE || f < 1) { dress(a, o); continue; }
+    if (!l.pic) { const out = sx, n = night.windows; l.pic = can(o.box[2] - bx + 12, o.box[3] - by + 16); sx = l.pic.getContext('2d'); sx.imageSmoothingEnabled = false; sx.translate(-bx, -by); dress(a, o); sx = out; l.up = night.windows - n; night.windows = n; } // counted and calm: one picture from now on
+    night.windows += l.up; sx.drawImage(l.pic, bx, by);
+  }
+}
+function plant(X, Y) { // the signs, one size on screen; they drop in with a small bounce
+  const sp = Math.max(1, Math.round(dpr * 1.25)), at = signs();
+  for (const id in night.lit) { const l = night.lit[id], c = cells('L', Object.hasOwn(PATTERN, l.party) ? l.party : 'p0', R.lawArt), a = Math.min(1, l.age / BUB_MS), z = a >= 1 ? 1 : a < 0.6 ? 0.4 + a : 1.2 - (a - 0.6) / 0.4 * 0.2, x = X(at[id][0]), y = Y(at[id][1]) - (1 - a) * (1 - a) * 26 * dpr, w = Math.round(c.width * sp * z); l.box = [x - w / 2, y - w / 2, w, w].map(v => v / dpr); cx.globalAlpha = night.f * Math.min(1, a * 3); cx.drawImage(c, Math.round(x - w / 2), Math.round(y - w / 2), w, w); }
+  cx.globalAlpha = 1;
 }
 
 // ---- one frame ----
@@ -485,6 +543,7 @@ function render(S) {
   for (const [a, o] of vis) { place(o); drawArea(a, o, list); }
   for (const w of walk) if (w.at >= -15 && (!view || w.k === view)) { const n = Math.floor(w.at), x = Math.round(w.x + w.dx * n), y = Math.round(w.y + w.dy * n), c = figure(w.k + (n & 1 ? 'Tiny' : 'Tiny2')); list.push([y, c, x - 3, y - c.height, Math.min(1, (n + 16) / 3, (16 - n) / 3)]); }
   list.sort((p, q) => p[0] - q[0]); for (const p of list) stamp(p[1], p[2], p[3], p[4], p[5]);
+  if (night) nightfall(vis, x0, y0, w, h, over);
   if (prev) {
     const pulse = 0.65 + 0.35 * Math.sin(t / 260);
     for (const [a, o] of vis) if (!pts[a.id]) { if (a.id !== prev.own.id) over(o, C.night, 0, 0.5); } else { const c = pts[a.id] > 0 ? C.cream : C.blue; over(o, c, 3, 0.4 * pulse); over(o, pts[a.id] > 0 ? '#fffdf2' : C.blue, 1, pulse); }
@@ -493,7 +552,7 @@ function render(S) {
   // 2. to the screen, whole device pixels
   cx.imageSmoothingEnabled = false;
   const X = v => Math.round((v - cam.x) * cam.s + vw / 2), Y = v => Math.round((v - cam.y) * cam.s + vh / 2);
-  if (X(x0) > 0 || Y(y0) > 0 || X(x0 + w) < vw || Y(y0 + h) < vh) { cx.fillStyle = C.sea; cx.fillRect(0, 0, vw, vh); }
+  if (X(x0) > 0 || Y(y0) > 0 || X(x0 + w) < vw || Y(y0 + h) < vh) { const n = blue(night ? night.f : 0); cx.fillStyle = `rgb(${rgb(C.sea).map((v, i) => v * n[i] / 255 | 0)})`; cx.fillRect(0, 0, vw, vh); }
   cx.drawImage(scene, 0, 0, w, h, X(x0), Y(y0), X(x0 + w) - X(x0), Y(y0 + h) - Y(y0));
   names(S, on, pts, X, Y);
 }
@@ -513,8 +572,8 @@ function names(S, on, pts, X, Y) {
     const n = pts[a.id], mine = a.id === sel, [x0, y0, x1, y1] = o.box, shows = x1 > vx && x0 < vx + vw / s && y1 > vy && y0 < vy + vh / s;
     const natural = home(o) === 0; if (!shows && !n && !natural) continue;
     if (o.name.join(' ') !== a.name) o.name = a.name.split(' ');
-    const c = textCan(o.name, C.cream), tr = !prev && !view && show[a.id] ? show[a.id].trend : 0, q = Math.round(px * 1.35), cq = Math.round(px * 1.5);
-    const num = n ? textCan(['+' + Math.abs(Math.round(n))], C.cream) : null, fc = view || moodOf(a) === 'calm' ? null : icon(moodOf(a) + '16'), fw = fc ? 14 * px : 0, tw = c.width * px + fw, th = c.height * px, w = Math.max(tw, num ? (8 + num.width) * q : 0), up = mine ? 5 * cq : 0, down = n ? 10 * q : tr ? 10 * px : 0;
+    const c = textCan(o.name, C.cream), tr = !prev && !view && !night && show[a.id] ? show[a.id].trend : 0, q = Math.round(px * 1.35), cq = Math.round(px * 1.5);
+    const num = n ? textCan(['+' + Math.abs(Math.round(n))], C.cream) : null, fc = view || night || moodOf(a) === 'calm' ? null : icon(moodOf(a) + '16'), fw = fc ? 14 * px : 0, tw = c.width * px + fw, th = c.height * px, w = Math.max(tw, num ? (8 + num.width) * q : 0), up = mine ? 5 * cq : 0, down = n ? 10 * q : tr ? 10 * px : 0;
     const box = (x, y) => [x - w / 2, y - th / 2 - up, w, up + th + down], half = w / 2 + m + 1;
     let at = null, edge = null;
     // its own place, or a small push in from the edge
@@ -550,7 +609,7 @@ function names(S, on, pts, X, Y) {
     const wx = p && far > 0.5 ? p.wx + (goalX - p.wx) * 0.3 : goalX, wy = p && far > 0.5 ? p.wy + (goalY - p.wy) * 0.3 : goalY; if (p && far > 0.5) dirty = true;
     const lx = p ? X(wx) : at[0], ly = p ? Y(wy) : at[1];
     drawn[a.id] = { wx, wy, edge, box: box(lx, ly).map(v => v / dpr) };
-    const pale = prev && !mine && !n ? 0.55 : 1; text(c, lx + fw / 2, ly, px, pale);
+    const pale = prev && !mine && !n ? 0.55 : night && !night.lit[a.id] ? 1 - 0.3 * night.f : 1; text(c, lx + fw / 2, ly, px, pale);
     if (fc) text(fc, lx - tw / 2 + 6 * px, ly + px / 2, px, pale);
     if (mine) cx.drawImage(spr('crown'), Math.round(lx - 5 * cq), Math.round(ly - th / 2 - 5 * cq), 9 * cq, 6 * cq);
     if (n) folk(n, Math.abs(Math.round(n)), lx, ly + th / 2, q); else if (tr) folk(tr, '', lx, ly + th / 2, px);
@@ -561,12 +620,13 @@ function names(S, on, pts, X, Y) {
       cx.drawImage(e, Math.round(gx), Math.round(gy), ew, eh);
     }
   }
-  wish(px, was);
+  wish(px, was); if (night) plant(X, Y);
 }
 // Wishes. Those whose landskap is off the screen take their place at the edge first; the names make room for them.
 // The others are drawn after the names, in the free spot nearest their own name. Each has 44 x 44 css px to itself.
 function wishes(S, X, Y, free, taken) {
-  if (view) { bubs = {}; asked = null; return () => {}; } // a view shows one thing only; the wishes come back with the moods, without a new pop
+  if (night) { const at = signs(), z = 24 * dpr; for (const id in night.lit) { const b = [X(at[id][0]) - z / 2, Y(at[id][1]) - z / 2, z, z]; b.at = [b[0], b[1]]; taken.push(b); } }
+  if (view || night) { bubs = {}; asked = null; return () => {}; } // a view shows one thing only; the wishes come back with the moods, without a new pop
   const later = asked === S, list = (S.asks || []).filter(q => geo.area[q.area]), open = R.TUNE.ask ? R.TUNE.ask.open : 12, z = 44 * dpr, old = bubs, s = cam.s, near = []; bubs = {};
   const box = (x, y) => [x - z / 2, y - z / 2, z, z], add = (q, x, y, more) => { const b = box(x, y); b.at = [x, y]; taken.push(b); bubs[q.area] = { key: q.lever + q.choice + q.pop, q, age: old[q.area] && old[q.area].key === q.lever + q.choice + q.pop ? old[q.area].age : later ? 0 : 1e9, x, y, ...more }; };
   for (const q of list) {
@@ -624,7 +684,7 @@ R.map = {
     el = box; cv = box.tagName === 'CANVAS' ? box : box.querySelector('canvas') || box.appendChild(can(1, 1));
     cv.style.display = 'block'; if (cv !== box) cv.style.width = cv.style.height = '100%';
     cx = cv.getContext('2d', { alpha: false }); scene = can(8, 8); sx = scene.getContext('2d');
-    geo = cam = cur = goal = home = sel = prev = drag = vel = null; packKey = ''; show = {}; vw = vh = 0;
+    night = null; geo = cam = cur = goal = home = sel = prev = drag = vel = null; packKey = ''; show = {}; vw = vh = 0;
     R.map.resize(); thumb();
   },
   resize() {
@@ -643,11 +703,13 @@ R.map = {
     const k = (S.pack.id || S.pack) + '/' + S.era;
     if (k !== packKey) { build(R.eraOf ? R.eraOf(S) : (R.packs[S.pack] || S.pack).eras[S.era]); packKey = k; cam = null; dirty = true; }
     for (const b of Object.values(bubs)) if (b.age < BUB_MS) { b.age += dt; dirty = true; }
+    if (night && night.S !== S) { if (night.S) night = null; else night.S = S; } // another reign never starts in the dark
     if (S !== cur) { cur = S; show = {}; walk = []; bubs = {}; asked = null; askSig = ''; lookAt = -1; dirty = true; }
     links = S.links;
     easing = moveCam(dt); if (easing) dirty = true;
     if (follow(S, dt)) dirty = true;
     if (people(S, dt)) dirty = true;
+    if (evening(dt)) dirty = true;
     const sig = (S.asks || []).map(q => q.area + q.lever + q.choice + q.pop + q.left).join(); if (sig !== askSig) { askSig = sig; dirty = true; }
     const wv = Math.floor(t / 900); if (wv !== water) { water = wv; dirty = true; }
     const pv = prev ? Math.floor(t / 66) : -1; if (pv !== pulseAt) { pulseAt = pv; dirty = true; } // the glow breathes 15 times a second
@@ -686,6 +748,8 @@ R.map = {
     } else sel = id;
   },
   scrollTo(id, now) { if (!geo || !geo.area[id]) return; vel = home = null; goal = viewOf(id); if (now) { cam = goal(); goal = null; } dirty = true; },
+  dusk(on) { if (on) { if (night && night.on) return; night = { on: true, f: night ? night.f : 0, age: 0, lit: {}, S: null, calm: still() }; } else if (night) night.on = false; dirty = true; },
+  light(id, party) { if (!night || !night.on || night.lit[id] || geo && !geo.area[id]) return; night.lit[id] = { party, age: 0 }; dirty = true; },
   silhouette, STEPS, stepOf,
   view(k) {
     k = k || null; if (k === view) return; const was = view; view = k; dirty = true; if (k) crowd = k; if (!cam || !geo || sel) return;
@@ -697,7 +761,7 @@ R.map = {
   merge(change, done) { if (done) done(); },
   busy: () => false,
   // for tests: houses that fit, and where things are on screen (css px)
-  probe: () => ({ cam: { ...cam }, moving: !!(goal || vel || drag || easing), strips: geo.strips.filter(Boolean).length, names: drawn, trend: Object.fromEntries(Object.entries(show).map(([id, v]) => [id, v.trend])), view, walk: walk.map(w => ({ ...w })), walkers, wishes: Object.fromEntries(Object.entries(bubs).map(([id, b]) => [id, { box: b.box, edge: b.edge || null, age: b.age }])), areas: Object.fromEntries(geo.list.map(o => { place(o); const f = (v, c, s) => ((v - c) * cam.s + s / 2) / dpr;
+  probe: () => ({ cam: { ...cam }, moving: !!(goal || vel || drag || easing), strips: geo.strips.filter(Boolean).length, names: drawn, night: night && { on: night.on, f: night.f, windows: night.windows || 0, lit: Object.fromEntries(Object.entries(night.lit).map(([id, l]) => [id, { ...l, pic: undefined }])) }, trend: Object.fromEntries(Object.entries(show).map(([id, v]) => [id, v.trend])), view, walk: walk.map(w => ({ ...w })), walkers, wishes: Object.fromEntries(Object.entries(bubs).map(([id, b]) => [id, { box: b.box, edge: b.edge || null, age: b.age }])), areas: Object.fromEntries(geo.list.map(o => { place(o); const f = (v, c, s) => ((v - c) * cam.s + s / 2) / dpr;
     return [o.id, { sites: o.proj.map(q => [f(q[0], cam.x, vw), f(q[1], cam.y, vh)]), slots: o.slots.length, small: o.small, few: o.few, n: o.n, x: f(o.cx, cam.x, vw), y: f(o.cy, cam.y, vh), label: [f(o.label[0], cam.x, vw), f(o.label[1], cam.y, vh)], box: [f(o.box[0], cam.x, vw), f(o.box[1], cam.y, vh), f(o.box[2], cam.x, vw), f(o.box[3], cam.y, vh)] }]; })) }),
 };
 })();

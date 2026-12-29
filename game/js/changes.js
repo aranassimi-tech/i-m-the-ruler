@@ -1,6 +1,23 @@
 var R = globalThis.R = globalThis.R || {};
 // What's new, newest first. b = build, d = date.
 R.changes = [
+  { b: 15, d: '2026-12-29', items: [
+    'Added: elections. Everybody votes, with the years behind them, and the seats change.',
+    'Added: election night, landskap by landskap from the north. A tap makes it faster, another shows the result.',
+    'Added: after the count, tap a landskap to see its votes, now and last time.',
+    'Added: half a year before, one pledge. See who it wins and who it loses, then keep it.',
+    'Added: after an election you may form a new government at once.',
+    'Added: a partner waits for its law. An hourglass on its sign tells when it is about to walk out.',
+    'Changed: a new law costs coins once, when you lay it. Below 35 trust some are free.',
+    'Changed: a hearing costs a little trust.',
+    'Added: when a law passes or falls you see who cheers, who sulks and what changes.',
+    'Added: a gold dot on the crown when new laws open, and the laws shine.',
+    'Changed: one trust number everywhere. A small arrow and a pale needle show where it is heading. Tap the crown for the reasons, by name.',
+    'Changed: a shut law says who would open it, or what is in the way.',
+    'Changed: how people like a law and what it does to their living are now two different pictures.',
+    'Fixed: the chest stayed open behind the house.',
+    'Added: a stamp on every count. All votes are your Sweden, not the real one.',
+  ] },
   { b: 14, d: '2026-12-29', items: [
     'Added: form a government. Pick partners among five parties and watch the seats and the trust move.',
     'Added: nine laws, each in three steps. Your partners decide which are open.',

@@ -466,5 +466,60 @@ R.lines = {
     "People are listening to you again.",
     "Trust creeps back. Don't startle it.",
     "Your word is worth something again."
+  ],
+  'gov-walk': [
+    "{party} walked out, Ruler.",
+    "{party} took their coats and left.",
+    "You made {party} wait too long."
+  ],
+  'campaign': [
+    "An election is coming. Pick a pledge.",
+    "Vote time soon. What will you promise?",
+    "Comb your crown. The campaign is on."
+  ],
+  'pledge': [
+    "Pledged: {law}. No backing out.",
+    "You promised on {law}. It's on posters.",
+    "{law}: your word, Ruler. In big letters."
+  ],
+  'election': [
+    "The votes are counted. Sit down, Ruler.",
+    "The count is in. Look at your table.",
+    "Every slip is counted. The moose yawns."
+  ],
+  'move-start': [
+    "{group} rallied behind {law}.",
+    "{law}: {group} brought signs.",
+    "Ruler, {group} want to talk {law}."
+  ],
+  'move-grow': [
+    "{group}: more boots outside, Ruler.",
+    "{law}: the crowd grew. So did the noise.",
+    "{group} on {law}: the clock ticks."
+  ],
+  'move-turn': [
+    "{group} painted new signs on {law}.",
+    "{law}: the ask has changed, Ruler.",
+    "{group} now want something else."
+  ],
+  'move-won': [
+    "{law}: {group} got their wish.",
+    "{group} won. You may act generous.",
+    "Signs down! {law} went their way."
+  ],
+  'move-home': [
+    "{group} went home. Exhale, Ruler.",
+    "{law}: the signs are put away.",
+    "{group} folded the banners for now."
+  ],
+  'strike': [
+    "{group} downed tools over {law}.",
+    "Strike! You did see them coming, Ruler.",
+    "{law}: {group} stopped work."
+  ],
+  'strike-over': [
+    "{group} are back at work.",
+    "The strike is over. Kettles back on.",
+    "{group} clocked in again. Be nice."
   ]
 };

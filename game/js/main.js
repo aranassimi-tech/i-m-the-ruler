@@ -1,7 +1,7 @@
 var R = globalThis.R = globalThis.R || {};
 // Page start, frame loop and wiring.
 (() => {
-  let S, last = 0;
+  let S, last = 0, quick = false;
   const changeOf = f => (R.eraOf(S).changes || []).find(c => c.fact === f);
 
   // Checked people only; the stand-ins never reach the screen.
@@ -25,26 +25,31 @@ var R = globalThis.R = globalThis.R || {};
     // A saved reign goes on in the same month, paused; without one a new reign starts.
     start(saved) {
       S = saved || R.newGame(R.packs.sweden, 'folkhemmet');
-      R.sheet.close(); R.folk.close0(); R.house.close(true); R.event.clear(); R.clock.reset(); if (document.hidden) R.clock.hold('hidden');
+      R.sheet.close(); R.folk.close0(); R.house.close(true); R.night.clear(); R.event.clear(); R.clock.reset(); if (document.hidden) R.clock.hold('hidden');
       R.hud.preview(null); R.hud.end(S.over); R.hud.speed(0); R.ticker.reset(); R.map.clearPreview(); R.map.select(null); R.map.draw(S, 0); R.hud.draw(S);
       if (!saved) R.ticker.push([{ type: 'start' }], S);
-      if (!S.gov.length && !S.over) R.house.open('gov'); // a reign begins with a government
-      next();
+      next(); // a reign begins with a government
     },
     renew() { R.save.clear(); G.start(); },
     restart() { if (S.over) G.renew(); },
     step() {
-      const ev = R.tick(S);
+      const was = quick ? null : R.house.before(S), ev = R.tick(S); R.house.after(S, was, ev); if (!quick && ev.some(e => e.type === 'campaign')) S.night = { campaign: true }; // its card waits, also over a reload
       G.say(ev); G.save(); R.sheet.refresh(S); R.folk.refresh(S); R.house.refresh(S); next();
       if (S.over) { R.sheet.close(); R.folk.close0(); R.house.close(); R.clock.set(0); R.hud.end(true); }
     },
   };
-  // A hearing first: no month passes until it is answered. Then real events, one card at a time. They wait in S.cards until they are closed, also over a reload.
+  // A hearing first: no month passes until it is answered. A law that passed or fell. Then real events, one card at a time, what a closed page left open, and elections. They wait in S.cards until they are closed, also over a reload.
   function next() {
-    if (R.event.isOpen()) return; if (S.hearing) return R.event.hearing(S, next);
+    if (R.event.isOpen()) return; if (S.hearing) return R.event.hearing(S, next); if (S.news) return R.house.moment(S, next);
     while (S.cards.length && !changeOf(S.cards[0])) R.closeCard(S, S.cards[0]);
-    const f = S.cards[0]; if (f) R.event.show(changeOf(f), () => { R.closeCard(S, f); G.save(); next(); });
+    const f = S.cards[0]; if (f) R.event.show(changeOf(f), () => { R.closeCard(S, f); G.save(); next(); }); else if (!R.night.resume(S, after)) election();
   }
+  // Election day: the count, the night, then the house, where you may form anew. When the last partner has walked out you need new ones at once
+  function election() {
+    if (R.vote.due(S) !== 'vote') { if (!S.gov.length && !S.over) { if (quick) R.gov.form(S, R.parties.ids(S).slice(0, 3)); else R.house.open('gov'); } return; }
+    const r = R.vote.count(S); if (!quick) R.night.play(r, after);
+  }
+  function after(r) { if (r && r.seats && !S.over) R.house.open('gov'); G.save(); next(); }
 
   function frame(t) {
     const dt = Math.min(1000, t - last); last = t;
@@ -66,9 +71,9 @@ var R = globalThis.R = globalThis.R || {};
   addEventListener('resize', () => R.map.resize());
   requestAnimationFrame(t => { last = t; frame(t); });
 
-  // For tests and play-checks: jump n months ahead; stops at an event card or at the end.
+  // For tests and play-checks: jump n months ahead; stops at an event card or at the end. Elections are counted without their screens; step() is a month as it is played.
   window.__ruler = {
     hit(x, y) { const b = R.$('#map').getBoundingClientRect(); return R.map.hit(x - b.left, y - b.top); },
-    get S() { return S; }, R, jump(n) { while (n-- > 0 && !S.over && !R.event.isOpen()) G.step(); return S.year + '-' + S.month; },
+    get S() { return S; }, R, step: () => G.step(), jump(n) { quick = true; while (n-- > 0 && !S.over && !R.event.isOpen()) G.step(); quick = false; return S.year + '-' + S.month; },
     to(y, m) { return this.jump((y - S.year) * 12 + m - S.month); } };
 })();
