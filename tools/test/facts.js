@@ -2,7 +2,7 @@
 // --draft lists open facts and passes (private play-test builds with the red stamp). Everything else still fails.
 'use strict';
 const J = '../../game/js/';
-for (const f of ['data/sweden', 'data/facts', 'data/placeholders', 'facts']) require(J + f + '.js');
+for (const f of ['data/sweden', 'data/pops', 'data/facts', 'data/placeholders', 'facts']) require(J + f + '.js');
 const R = globalThis.R, draft = process.argv.includes('--draft'), bad = [], fail = (id, m) => bad.push(id + ': ' + m);
 const KINDS = ['name', 'border', 'number', 'change', 'era', 'emblem'];
 const COLOURS = ['gold', 'silver', 'red', 'blue', 'black', 'green']; // sheet.js knows their paint
@@ -34,7 +34,7 @@ for (const p of Object.values(R.packs)) for (const [eid, e] of Object.entries(p.
   const at = p.id + '/' + eid, need = (o, k, what) => { if (!o || !o[k]) fail(at + ' ' + what, 'has no ' + k); };
   need(e.start, 'fact', 'start'); need(e.end, 'fact', 'end'); need(e.allChanges, 'fact', 'allChanges');
   if (e.around) need(e.around, 'fact', 'around');
-  for (const a of e.areas) { need(a, 'nameFact', a.id); need(a.people, 'fact', a.id + ' people'); need(a.shape, 'fact', a.id + ' shape');
+  for (const a of e.areas) { need(a, 'nameFact', a.id); need(a.people, 'fact', a.id + ' people'); need(a.shape, 'fact', a.id + ' shape'); need(a.mix, 'fact', a.id + ' mix');
     if (!a.emblem) { fail(a.id, 'has no emblem entry'); continue; }
     need(a.emblem, 'fact', a.id + ' emblem'); for (const m of emblemFaults(a.emblem, R.isChecked(a.emblem.fact))) fail(a.emblem.fact, m);
   }

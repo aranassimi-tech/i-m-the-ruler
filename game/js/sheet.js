@@ -1,12 +1,12 @@
 var R = globalThis.R = globalThis.R || {};
-// The landskap card: its own band and shield, three levers, a preview, one big check. Nothing is spent before the check.
+// The landskap card: its own band and shield, its people on one side and three levers on the other, a preview, one big check. Nothing is spent before the check.
 (() => {
   const ROWS = [
     ['tax', 'sack', 'Tax', [['low', 'coin', 1], ['normal', 'coin', 2], ['high', 'coin', 3]]],
     ['services', 'care', 'Services', [['lean', 'heart', 1], ['normal', 'heart', 2], ['generous', 'heart', 3]]],
     ['project', 'hammer', 'Project', [['small', 'craneS', 1], ['big', 'craneB', 1]]],
   ];
-  let el, S, id = null, pick = null, drag = null, dragged = false;
+  let el, S, id = null, pick = null, seen = null, side = 'men', pop = null; // seen: the preview of the pick; side: men or levers; pop: the kind up close
   const SPEED = [['pause', 'Pause'], ['play1', 'Slow'], ['play2', 'Normal'], ['play3', 'Fast']];
   // ---- colours: a checked emblem's own two, or else the map colour of its part ----
   const HUES = { gold: '#e3b341', silver: '#f3e8d0', red: '#a63a2b', blue: '#3f7396', black: '#33261f', green: '#4f7f4a' };
@@ -20,6 +20,7 @@ var R = globalThis.R = globalThis.R || {};
   // { open, live, e }: open = no proof yet (red stamp); live = the proven emblem, once its date has come
   const emblem = id => { const st = R.emblem.state(id); return { open: st === 'open', live: st === 'art', e: areaOf(id).emblem || {} }; };
   const put = (e, h) => { if (e._h !== h) { e._h = h; e.innerHTML = h; } };
+  const names = (v, d) => R.pops.KEYS.filter(k => v.pops[k] && Math.sign(v.pops[k].to - v.pops[k].from) === d).map(R.folk.nameOf).join(', ');
   const blocked = why => why === 'wait' || why === 'building' || why === 'slots' || why === 'over';
 
   function graph(a) {
@@ -30,7 +31,7 @@ var R = globalThis.R = globalThis.R || {};
   }
   function setPick(p) {
     pick = p;
-    const v = p && R.preview(S, id, p[0], p[1]);
+    const v = seen = p && R.preview(S, id, p[0], p[1]);
     if (v) R.map.showPreview(v); else { pick = null; R.map.clearPreview(); }
     R.hud.preview(v);
     R.sheet.refresh(S);
@@ -54,25 +55,20 @@ var R = globalThis.R = globalThis.R || {};
     const a = R.area(S, id), l = R.mood.why(S, a).filter(x => Math.round(x.points));
     put(w, l.map(x => `<span>${R.icon(x.icon, 20)}<b class="${x.points < 0 ? 'down' : 'up'}">${R.signed(x.points)}</b></span>`).join('') || `<span>${R.icon(a.face, 20)}<b>\u00b10</b></span>`);
   }
+  // The people or the levers, and one kind up close
+  function turn(to, k = null) { side = to; pop = k; why(false); R.sheet.refresh(S); }
   function build() {
     el = R.$('#sheet');
-    el.innerHTML = `<button class="back"></button><div class="band"><span class="land"></span><span class="stands"></span><h1></h1><div class="nums"><span class="ppl"></span><span class="chg"></span><button class="face"></button></div><button class="x" aria-label="Close">${R.icon('close', 16)}</button></div><div class="why" aria-hidden="true"></div><span class="hook"></span><div class="in">` +
+    el.innerHTML = `<button class="back"></button><div class="band"><span class="land"></span><span class="stands"></span><h1></h1><div class="nums"><span class="ppl"></span><span class="chg"></span><button class="face"></button></div><button class="x" aria-label="Close">${R.icon('close', 16)}</button></div><button class="flip"></button><div class="why" aria-hidden="true"></div><span class="hook"></span><div class="in"><div class="side men"><div class="tiles"></div><div class="near"></div></div><div class="side levers">` +
       ROWS.map(([k, ic, lab, ch]) => `<div class="row ${k}" role="group" aria-label="${lab}"><span class="lev">${R.icon(ic, 30)}<span class="r"></span></span>` +
         ch.map(([c, i, n]) => `<button data-l="${k}" data-c="${c}" data-wish="" data-name="${lab} ${c}" aria-label="${lab} ${c}">${R.icon(i, i === 'craneB' ? 36 : i === 'craneS' ? 22 : 19).repeat(n)}</button>`).join('') + (k === 'project' ? '<span class="slots"></span>' : '') + '</div>').join('') +
-      `<div class="last"><span class="graph" role="img"></span><span class="sum"></span><button class="ok" aria-label="Confirm">${R.icon('check', 24)}</button></div></div>`;
+      `<div class="felt" role="img"></div><div class="last"><span class="graph" role="img"></span><span class="sum"></span><button class="ok" aria-label="Confirm">${R.icon('check', 24)}</button></div></div></div>`;
     el.addEventListener('click', e => {
-      if (dragged) return; const b = e.target.closest('button'), face = !!b && b.classList.contains('face'); why(face && !el.classList.contains('asked')); if (!b || id === null || face) return;
-      if (b.classList.contains('x')) R.sheet.close(); else if (b.classList.contains('back')) R.game.speed(R.clock.speed); else if (b.classList.contains('crest')) R.sheet.emblem(id); else if (b.classList.contains('ok')) confirm(); else tap(b.dataset.l, b.dataset.c);
+      if (el._slid) return; const b = e.target.closest('button'), face = !!b && b.classList.contains('face'); why(face && !el.classList.contains('asked')); if (!b || id === null || face) return;
+      if (b.classList.contains('x')) R.sheet.close(); else if (b.classList.contains('back')) R.game.speed(R.clock.speed); else if (b.classList.contains('crest')) R.sheet.emblem(id); else if (b.classList.contains('ok')) confirm(); else if (b.classList.contains('flip')) turn(side === 'men' ? 'levers' : 'men'); else if (b.classList.contains('ret')) turn('men'); else if (b.dataset.area) R.sheet.open(S, b.dataset.area, pop); else if (b.dataset.pop) turn('men', b.dataset.pop); else tap(b.dataset.l, b.dataset.c);
     });
-    // Swipe down closes, wherever on the sheet it starts.
-    el.addEventListener('pointerdown', e => { drag = { y: e.clientY, x: e.clientX, d: 0 }; dragged = false; });
-    window.addEventListener('pointermove', e => {
-      if (!drag || id === null) return;
-      drag.d = Math.max(0, e.clientY - drag.y); if (drag.d > 10) dragged = true;
-      if (dragged) { el.style.transition = 'none'; el.style.transform = `translateY(${drag.d}px)`; }
-    });
-    const up = () => { if (!drag) return; const d = drag.d; drag = null; el.style.transition = el.style.transform = ''; if (dragged) setTimeout(() => { dragged = false; }, 50); if (d > 60) R.sheet.close(); };
-    window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    // Down closes, left shows the levers, right goes back to the people.
+    R.slide(el, () => id !== null, d => { if (d === 'down') R.sheet.close(); else if (d === 'left') { if (side === 'men') turn('levers'); } else turn('men'); });
   }
   // What only changes with the landskap: colours, outline, shield. The shield is a new element each time, so it drops in anew.
   function dress(first) {
@@ -101,9 +97,10 @@ var R = globalThis.R = globalThis.R || {};
       R.game.hold('emblem'); R.$('#over').appendChild(d);
       d.onclick = e => { if (e.target.closest('.src')) return R.event.facts([f]); d.remove(); R.game.free('emblem'); };
     },
-    open(s, area) {
+    // k: open with this kind of people up close
+    open(s, area, k) {
       if (!el) build();
-      S = s; const was = id; id = area; pick = null;
+      S = s; const was = id; id = area; pick = seen = null; if (was === null) { side = 'men'; pop = null; } if (k) { side = 'men'; pop = k; }
       R.hud.preview(null); R.map.clearPreview(); R.map.select(id);
       if (was === null) { R.game.hold('sheet'); document.body.classList.add('sheet'); el.setAttribute('aria-hidden', 'false'); R.$('#bar').inert = true; R.game.fit(); }
       why(false); if (was !== id) dress(was === null);
@@ -111,7 +108,7 @@ var R = globalThis.R = globalThis.R || {};
     },
     close() {
       if (id === null) return;
-      id = null; pick = null;
+      id = null; pick = seen = null;
       R.hud.preview(null); R.map.clearPreview(); R.map.select(null);
       document.body.classList.remove('sheet'); el.setAttribute('aria-hidden', 'true'); R.$('#bar').inert = false; R.game.fit();
       R.game.free('sheet');
@@ -125,15 +122,19 @@ var R = globalThis.R = globalThis.R || {};
       put(q('.ppl'), R.icon('people', 18) + (ppl === null ? '\u2013' : ppl.toLocaleString('en-GB')));
       const pct = Math.round((a.size / a.startSize - 1) * 100);
       put(q('.chg'), R.icon('house', 17) + `<b class="${pct < 0 ? 'down' : pct ? 'up' : ''}">${pct > 0 ? '+' : pct < 0 ? '\u2212' : ''}${Math.abs(pct)}%</b>`);
-      const v = pick && R.preview(S, id, ...pick), dear = !!pick && R.can(S, id, ...pick).why === 'coins', wish = R.asks.at(S, id), next = v && v.mood.face !== a.face ? v.mood.face : null;
+      const v = pick && seen, dear = !!pick && R.can(S, id, ...pick).why === 'coins', wish = R.asks.at(S, id), next = v && v.mood.face !== a.face ? v.mood.face : null;
       put(q('.face'), R.icon(a.face, 28) + (next ? `<i>\u203a</i>${R.icon(next, 28)}` : '')); q('.face').setAttribute('aria-label', 'Mood: ' + a.face + (next ? ', then ' + next : ''));
+      el.dataset.side = side; el.classList.toggle('single', !!pop); q('.men').inert = side !== 'men'; q('.levers').inert = side === 'men'; q('.tiles').inert = !!pop;
+      put(q('.flip'), side === 'men' ? R.icon('hammer', 26) + (wish ? `<span class="wish">${R.icon('ask', 18)}</span>` : '') : R.folk.head('work', 26) + R.folk.head('farm', 26)); q('.flip').setAttribute('aria-label', side === 'men' ? 'Levers' + (wish ? ', a wish waits' : '') : 'People');
+      put(q('.tiles'), R.folk.tiles(S, a, v && v.pops, wish)); put(q('.near'), pop ? R.folk.close(S, a, pop) : '');
+      put(q('.felt'), R.pops.KEYS.map(k => { const x = v && R.folk.pull(v.pops[k]); return `<span class="${v && !x ? 'off' : ''}" data-pop="${k}">${R.folk.head(k, 28)}${x || (v ? '' : R.icon(R.pops.face(a, k), 16))}</span>`; }).join('')); q('.felt').setAttribute('aria-label', v ? 'Gain: ' + names(v, 1) + '. Lose: ' + names(v, -1) : 'People');
       for (const b of el.querySelectorAll('.row button')) {
         const [l, c] = [b.dataset.l, b.dataset.c], can = R.can(S, id, l, c), on = l !== 'project' && a[l] === c, pre = !!pick && pick[0] === l && pick[1] === c;
         b.classList.toggle('in', on); b.classList.toggle('pre', pre); b.classList.toggle('poor', can.why === 'coins');
         if (can.why === 'coins' && !R.$('.nobank', b)) b.insertAdjacentHTML('beforeend', `<span class="nobank">${R.icon('bank', 18)}</span>`); // the bank says no: not the grey of a cooldown
         // the wish sits on the button that was asked for; a tick when the picked choice grants it
         const asked = !!wish && wish.lever === l && wish.choice === c, yes = pre && v && v.granted, k = asked || yes ? yes ? 'yes' : 'ask' : '';
-        if (b.dataset.wish !== k) { b.dataset.wish = k; const o = R.$('.wish', b); if (o) o.remove(); if (k) b.insertAdjacentHTML('beforeend', `<span class="wish">${R.icon(k, 24)}</span>`); b.setAttribute('aria-label', b.dataset.name + (asked ? ', wished for' : '')); }
+        if (b.dataset.wish !== k || b.dataset.by !== (k && wish ? wish.pop : '')) { b.dataset.wish = k; b.dataset.by = k && wish ? wish.pop : ''; const o = R.$('.wish', b); if (o) o.remove(); if (k) b.insertAdjacentHTML('beforeend', `<span class="wish${k === 'ask' && wish.pop ? ' say' : ''}">${k === 'ask' && wish.pop ? R.folk.head(wish.pop, 20) : R.icon(k, 24)}</span>`); b.setAttribute('aria-label', b.dataset.name + (asked ? ', wished for' : '')); }
         b.disabled = blocked(can.why) || a.wait[l] > 0; b.setAttribute('aria-pressed', on || pre);
       }
       for (const [l] of ROWS) {

@@ -30,6 +30,7 @@ R.facts = (() => {
     open('era-end', '1976', 'era'),
     ...areas.map(id => open('name-' + id, '1950', 'name')),
     ...areas.map(id => open('people-1950-' + id, '1950', 'number')),
+    ...areas.map(id => open('mix-1950-' + id, '1950', 'number')), // how many of each kind of work, children and old: until then all start alike
     ...areas.map(id => open('border-' + id, '1950', 'border')),
     ...areas.map(id => open('emblem-' + id, '1950', 'emblem')), // what was valid in 1950; the pack's since says from when
     ...links.map(id => open('link-' + id, '1950', 'border')),

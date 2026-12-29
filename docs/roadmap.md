@@ -52,7 +52,7 @@ Shipped in Build 11. Rules: `v02-spec.md`, step 2.
 - Autosave: close the game and carry on later
 
 ## Pops and politics: the new core
-The Director's order of 28 Dec 2026. Design: `pops-design.md`. These four steps come before everything below. The headlines of v0.6 move into Pops 4.
+The Director's order of 28 Dec 2026. Design: `pops-design.md`. These five steps come before everything below. The headlines of v0.6 move into Pops 5.
 
 ### Pops 1 · Meet the people
 - Eight kinds of people live in every landskap
@@ -61,19 +61,26 @@ The Director's order of 28 Dec 2026. Design: `pops-design.md`. These four steps 
 - A People screen for the whole country, with its own map view
 - Moods, wishes and size come from the people
 
-### Pops 2 · Lay down the law
-- Nine laws, each with friends and enemies
-- A law takes months on the table, with two hearings: deal, promise or force
-- Five voices with clout that shifts as your people change
-- Trust in the Ruler: lose it and laws crawl
+### Pops 2 · Form a government
+- Five parties and five interest groups with clout
+- Form a government in three taps, and see how much people trust it
+- Nine laws: your partners decide which ones are open
+- Laws go through three readings, with hearings: deal, promise, force or wait
+- National tax, tax marks per landskap, plus homes, schools and clinics
 
-### Pops 3 · They push back
+### Pops 3 · Election night
+- Every group in every landskap votes on what you did
+- A campaign with one pledge you must keep
+- An election night you watch on the map, landskap by landskap
+- Lose, and you must find new partners
+- Old laws fade and need renewing
+
+### Pops 4 · They push back
 - Movements that demand a law, and strikes if you ignore them
-- Promises kept or broken are remembered
-- Elections
+- Crowds on the map
 - More laws
 
-### Pops 4 · The real Sweden
+### Pops 5 · The real Sweden
 - True start figures for every landskap, as far as sources exist
 - Real reforms and headlines on their true dates, each with proof
 - The moose takes notes

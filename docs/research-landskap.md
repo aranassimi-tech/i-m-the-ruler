@@ -10,3 +10,9 @@ Leads only. Nothing here counts as proven (`history-rules.md`): it comes from se
 
 Needed from official sources, for each of the 25: name, blazon and its date, borders, people in 1950.
 Where to look: Riksarkivet (state heraldry), Statistics Sweden (people by landskap), Clara Nevéus, *Ny svensk vapenbok* (1992).
+
+## People by landskap (leads, 29 Dec 2026, from one search; nothing opened or checked yet)
+- Statistics Sweden's 1950 census (31 December 1950) is said to have volumes by commune and parish: III age and sex, IV and VI occupation. Parishes can be added up to landskap, if we also find an official list of which parish lies in which landskap. How we add them up must be written down.
+  https://www.scb.se/hitta-statistik/aldre-statistik/innehall/sveriges-officiella-statistik-sos/folk-och-bostadsrakningarna/folkrakningen-19101960/folkrakningen1950_sos/
+- The statistical yearbooks of 1953 and 1957 are said to hold a table by landskap (1 January 1953). To open first: it may give people per landskap directly.
+  https://share.scb.se/ov9993/data/historisk%20statistik/SOS%201911-/Statistisk%20%C3%A5rsbok%20(SOS)%201914-2014/Statistisk-arsbok-for-Sverige-1953.pdf

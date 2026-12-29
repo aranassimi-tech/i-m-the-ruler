@@ -234,5 +234,157 @@ R.lines = {
     "You're on a roll. A warm, soft roll.",
     "Neighbours are talking. Nicely, for once.",
     "Keep it up. The moose might clap."
+  ],
+  'pop-up-farm': [
+    "The farmers are whistling at the plough.",
+    "Farmers tip their caps to you, Ruler.",
+    "Good cheer out among the fields."
+  ],
+  'pop-down-farm': [
+    "The farmers frown at your letter.",
+    "Farmers lean on the gate and glare.",
+    "Stern looks from the fields, Ruler."
+  ],
+  'pop-more-farm': [
+    "More farmers about. The cows approve.",
+    "Farmers make up more of the country now."
+  ],
+  'pop-less-farm': [
+    "Fewer farmers now. The cows ask why.",
+    "Farmers are a smaller share these days."
+  ],
+  'pop-up-hand': [
+    "Farm and forest hands are humming.",
+    "The hands in the woods send a cheer.",
+    "A good word from barn and forest."
+  ],
+  'pop-down-hand': [
+    "The hands set down their tools and sigh.",
+    "Grim coffee breaks in the forest, Ruler.",
+    "Farm and forest hands want a word."
+  ],
+  'pop-more-hand': [
+    "More hands in field and forest now.",
+    "Farm and forest hands are a bigger share."
+  ],
+  'pop-less-hand': [
+    "Fewer hands in field and forest now.",
+    "The barn has spare boots by the door."
+  ],
+  'pop-up-work': [
+    "Workers are singing on the way home.",
+    "The lunch tins sound cheerful today.",
+    "Workers give the Ruler a nod."
+  ],
+  'pop-down-work': [
+    "Workers are not clapping, Ruler.",
+    "The lunch break has turned to muttering.",
+    "Workers give your portrait a long look."
+  ],
+  'pop-more-work': [
+    "More workers. The morning bus is full.",
+    "Workers make up more of the country now."
+  ],
+  'pop-less-work': [
+    "Fewer workers on the morning bus.",
+    "Workers are a smaller share these days."
+  ],
+  'pop-up-desk': [
+    "Office people smile over their papers.",
+    "Cheerful stamping heard in the offices.",
+    "The offices send a tidy thank-you."
+  ],
+  'pop-down-desk': [
+    "Office people sigh in triplicate.",
+    "A sharply worded memo reaches you.",
+    "The offices are sharpening pencils at you."
+  ],
+  'pop-more-desk': [
+    "More desks in the country. More mugs.",
+    "Office people are a bigger share now."
+  ],
+  'pop-less-desk': [
+    "A few desks stand empty, Ruler.",
+    "Office people are a smaller share now."
+  ],
+  'pop-up-staff': [
+    "Care and school staff are beaming.",
+    "The staff room has cake. You're thanked.",
+    "Nurses and teachers give you a wave."
+  ],
+  'pop-down-staff': [
+    "The staff room has gone very quiet.",
+    "Care and school staff look tired of you.",
+    "A stern note comes from the staff room."
+  ],
+  'pop-more-staff': [
+    "More care and school staff about.",
+    "Care and school staff are a bigger share."
+  ],
+  'pop-less-staff': [
+    "Fewer care and school staff about.",
+    "Care and school staff are a smaller share."
+  ],
+  'pop-up-shop': [
+    "Shop bells ring merrily, Ruler.",
+    "Shop owners put a flag in the window.",
+    "The shopkeepers slip you a sweet."
+  ],
+  'pop-down-shop': [
+    "Shop owners count the till and frown.",
+    "The shop sign says Closed to Rulers.",
+    "No free sweets for you this week."
+  ],
+  'pop-more-shop': [
+    "More little shops. More little bells.",
+    "Shop owners are a bigger share now."
+  ],
+  'pop-less-shop': [
+    "Fewer shop bells ringing these days.",
+    "Shop owners are a smaller share now."
+  ],
+  'pop-up-home': [
+    "Those at home are pleased with you.",
+    "Good smells and kind words from kitchens.",
+    "At home, the kettle whistles your praise."
+  ],
+  'pop-down-home': [
+    "Those at home are cross with you, Ruler.",
+    "The kitchen table has some complaints.",
+    "At home, the kettle boils. So do they."
+  ],
+  'pop-more-home': [
+    "More people at home by day now.",
+    "Those at home are a bigger share now."
+  ],
+  'pop-less-home': [
+    "Fewer people at home by day now.",
+    "Those at home are a smaller share now."
+  ],
+  'pop-up-old': [
+    "The old folk call you a nice young Ruler.",
+    "Happy rocking chairs all round.",
+    "The old folk knit you a scarf."
+  ],
+  'pop-down-old': [
+    "The old folk shake their sticks at you.",
+    "No scarf for you this winter, Ruler.",
+    "The old folk remember better Rulers."
+  ],
+  'pop-more-old': [
+    "More grey heads and good stories.",
+    "The old are a bigger share of us now."
+  ],
+  'pop-less-old': [
+    "Fewer grey heads at the window now.",
+    "The old are a smaller share of us now."
+  ],
+  'moving': [
+    "{area} packs. {to} opens the door.",
+    "Carts roll from {area} to {to}.",
+    "Bye {area}, hello {to}.",
+    "{to} borrows people from {area}.",
+    "Off to {to}, says {area}.",
+    "{area} waves. {to} makes room."
   ]
 };

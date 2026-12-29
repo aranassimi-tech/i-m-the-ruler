@@ -1,6 +1,15 @@
 var R = globalThis.R = globalThis.R || {};
 // What's new, newest first. b = build, d = date.
 R.changes = [
+  { b: 13, d: '2026-12-29', items: [
+    'Added: eight kinds of people live in every landskap, each with its own face.',
+    'Added: tap one to see how they live, what they are used to, why they feel as they do and where they go.',
+    'Added: the People screen, with the whole country and a map of where each kind lives.',
+    'Changed: people move, change work and grow old. A landskap is as big as its people.',
+    'Changed: tax, services and projects are felt differently by each kind.',
+    'Changed: wishes come from the people who ask.',
+    'Changed: older saved reigns start anew.',
+  ] },
   { b: 11, d: '2026-12-28', items: [
     'Added: every landskap has a mood, shown as a face. A bad mood pays less tax.',
     'Added: landskap make wishes, up to three at a time.',

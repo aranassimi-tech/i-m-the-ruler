@@ -17,7 +17,7 @@ var R = globalThis.R = globalThis.R || {};
     hold: why => R.clock.hold(why), free: why => R.clock.release(why),
     speed(i) {
       if (S.over || R.event.isOpen()) return;
-      R.clock.set(i); R.hud.speed(i); R.sheet.close();
+      R.clock.set(i); R.hud.speed(i); R.sheet.close(); R.folk.close0();
     },
     save() { R.save.write(S); },
     say(ev) { R.ticker.push(R.ticker.filter ? R.ticker.filter(ev, S) : ev, S); },
@@ -25,7 +25,7 @@ var R = globalThis.R = globalThis.R || {};
     // A saved reign goes on in the same month, paused; without one a new reign starts.
     start(saved) {
       S = saved || R.newGame(R.packs.sweden, 'folkhemmet');
-      R.sheet.close(); R.event.clear(); R.clock.reset(); if (document.hidden) R.clock.hold('hidden');
+      R.sheet.close(); R.folk.close0(); R.event.clear(); R.clock.reset(); if (document.hidden) R.clock.hold('hidden');
       R.hud.preview(null); R.hud.end(S.over); R.hud.speed(0); R.ticker.reset(); R.map.clearPreview(); R.map.select(null); R.map.draw(S, 0); R.hud.draw(S);
       if (saved) next(); else R.ticker.push([{ type: 'start' }], S);
     },
@@ -33,8 +33,8 @@ var R = globalThis.R = globalThis.R || {};
     restart() { if (S.over) G.renew(); },
     step() {
       const ev = R.tick(S);
-      G.say(ev); G.save(); R.sheet.refresh(S); next();
-      if (S.over) { R.sheet.close(); R.clock.set(0); R.hud.end(true); }
+      G.say(ev); G.save(); R.sheet.refresh(S); R.folk.refresh(S); next();
+      if (S.over) { R.sheet.close(); R.folk.close0(); R.clock.set(0); R.hud.end(true); }
     },
   };
   // Real events, one card at a time. They wait in S.cards until they are closed, also over a reload.
@@ -51,12 +51,13 @@ var R = globalThis.R = globalThis.R || {};
     requestAnimationFrame(frame);
   }
 
-  R.hud.init(); R.map.init(R.$('#map')); G.start(R.save.read());
+  R.hud.init(); R.folk.init(); R.map.init(R.$('#map')); G.start(R.save.read());
   R.$('#map').addEventListener('click', e => {
     if (R.event.isOpen() || R.hud.shut()) return;
     const b = R.$('#map').getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, far = R.map.hitEdge && R.map.hitEdge(x, y); if (far) return R.map.scrollTo(far); // a wish off the screen
     const id = R.map.hit(x, y);
-    if (id && !S.over) R.sheet.open(S, id); else R.sheet.close();
+    const k = R.folk.one(); R.folk.close0(); // from the coloured map straight to that kind in that landskap
+    if (id && !S.over) R.sheet.open(S, id, k); else R.sheet.close();
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { R.clock.hold('hidden'); G.save(); } else R.clock.release('hidden'); });
   addEventListener('pagehide', () => G.save());

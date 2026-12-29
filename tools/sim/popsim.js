@@ -1,123 +1,101 @@
-// A quick model of the pop core in docs/pops-design.md. Run: node tools/sim/popsim.js   (a few seconds)
-// EVERY NUMBER IS A GAME NUMBER. The start mixes are dealt by a seed: they are not any real landskap's figures.
+// Balance check for step P1 of docs/pops-design.md. Run: node tools/sim/popsim.js
+// Every number is a GAME number, not history. Plays the game's own rules on the game's own pack; the first table sets all weights to 1.
 'use strict';
-const R = require('../load.js')(), E = R.packs.sweden.eras.folkhemmet, MONTHS = 324, REIGNS = 20;
-const IDS = E.areas.map(a => a.id), NB = IDS.map(id => E.links.filter(l => l.a === id || l.b === id).map(l => IDS.indexOf(l.a === id ? l.b : l.a)));
-const P = ['farm', 'hand', 'work', 'office', 'staff', 'owner', 'home', 'old'], [FARM, HAND, WORK, OFFICE, STAFF, OWNER, HOME, OLD] = P.keys();
-const PAY = [44, 36, 54, 66, 58, 84, 44, 34];              // income index at the start
-const POWER = [1.3, 0.7, 1, 1.3, 1.1, 2.5, 0.6, 0.7];      // clout per person
-const VOICE = { countryside: [1, .5, 0, 0, 0, 0, 0, 0], works: [0, .5, 1, 0, 0, 0, 0, 0], offices: [0, 0, 0, 1, 1, 0, 0, 0], shops: [0, 0, 0, 0, 0, 1, 0, 0], homes: [0, 0, 0, 0, 0, 0, 1, 1] };
-// Each law: options in a row, where it starts, and per option: like[8] (for or against), sol[8] (living standard), cost a month, growth a year, income share
-const o = (like, sol, cost = 0, grow = 0, inc = 0) => ({ like, sol, cost, grow, inc }), Z = [0, 0, 0, 0, 0, 0, 0, 0];
-const LAWS = {
-  week: { at: 0, opt: [o(Z, Z), o([-1, 1, 2, 1, 1, -2, 0, 0], [-1, 2, 3, 2, 2, -3, 1, 0], 0, -.001, -.01), o([-2, 1, 3, 1, 1, -4, 0, 0], [-2, 3, 5, 3, 3, -6, 1, 0], 0, -.003, -.03)] },
-  pension: { at: 0, opt: [o(Z, Z), o([1, 1, 1, 0, 0, -1, 1, 3], [0, 0, 1, 0, 0, 0, 1, 8], 9), o([-1, 0, 2, 2, 1, -3, 1, 4], [0, 1, 2, 3, 2, -1, 1, 12], 20)] },
-  school: { at: 0, opt: [o(Z, Z), o([-1, 0, 1, 1, 2, 0, 1, 0], [0, 1, 1, 1, 2, 1, 2, 0], 8, .002), o([-2, 1, 2, 0, 3, -1, 1, -1], [0, 2, 2, 1, 3, 1, 3, 0], 18, .004)] },
-  care: { at: 0, opt: [o(Z, Z), o([1, 1, 1, 0, 1, -1, 1, 2], [2, 3, 2, 1, 2, 0, 3, 4], 9), o([0, 2, 2, -1, 2, -2, 2, 3], [3, 5, 4, 1, 3, -1, 5, 7], 20)] },
-  homes: { at: 0, opt: [o(Z, Z), o([0, 1, 1, 0, 0, -1, 1, 0], [1, 2, 3, 1, 1, -1, 2, 1], 7), o([-1, 1, 2, 1, 1, -3, 1, 0], [0, 3, 6, 3, 3, -3, 4, 1], 16)] },
-  land: { at: 1, opt: [o([3, 1, -1, -1, 0, -1, 0, 1], [9, 3, -1, -1, 0, 0, 1, 2], 6, -.001), o(Z, Z), o([-3, -1, 1, 1, 0, 2, 0, -1], [-4, -2, 1, 1, 0, 2, 0, 0], -4, .002)] },
-  child: { at: 1, opt: [o([2, 1, 0, -1, -1, 0, 2, 1], [2, 2, 1, 0, 0, 0, 6, 0], 9), o(Z, Z), o([-1, 0, 1, 2, 2, 1, 0, -1], [0, 1, 2, 3, 4, 1, 3, 0], 11, .003)] },
-  share: { at: 1, opt: [o([1, -1, -1, 1, 0, 3, 0, -1], [2, -2, -2, 2, 0, 5, 0, -1], 0, .001, -.08), o(Z, Z), o([-1, 2, 2, -1, 1, -4, 1, 1], [-1, 2, 2, -2, 0, -8, 1, 1], 0, -.002, .07)] },
-  trade: { at: 1, opt: [o([2, 1, 1, -1, 1, -3, 0, 1], [4, 2, 2, -1, 1, -4, 1, 1], 2, -.002), o(Z, Z), o([-1, -1, -1, 1, -1, 3, 1, 0], [-1, -2, -2, 2, -1, 5, 1, 0], 0, .002)] },
-};
-const NAMES = Object.keys(LAWS), TAX = { low: { inc: .85, sol: 2.5 }, normal: { inc: 1, sol: 0 }, high: { inc: 1.16, sol: -3.5 } };
-const T = { hope: .7, hopeAll: 1.1, lawCost: 1.5, start: 120, state: .010, grow: .012, credit: -200, interest: .015, steps: [33, 66] };
-const rng = s => () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296, sum = (a, f = x => x) => a.reduce((s, x, i) => s + f(x, i), 0);
+const R = require('../load.js')(), T = R.TUNE, MONTHS = 324;
+const PACK = R.packs.sweden, ERA = 'folkhemmet', IDS = PACK.eras[ERA].areas.map(a => a.id);
 
-function newGame(seed) {
-  const r = rng(seed * 7919 + 1); for (let i = 0; i < 5; i++) r();
-  const S = { r, m: 0, coins: T.start, tax: 'normal', law: Object.fromEntries(NAMES.map(n => [n, LAWS[n].at])), prod: 1, trust: 50, bill: null, move: null, strike: 0, wishes: [], nextWish: 3, taxWait: 0, moveWait: 30, passed: 0, base: 0,
-    areas: IDS.map(id => { const rural = .1 + .8 * r(), n = [6 + 22 * rural, 4 + 10 * rural, 30 - 18 * rural, 10 - 6 * rural, 6 - 2 * rural, 5, 18, 14], t = sum(n); // dealt, not history
-      return { id, n: n.map(x => x * 100 / t), young: 45, sol: PAY.map(x => x), used: PAY.map(x => x), hope: 50, mem: P.map(() => 0), built: 0 }; }) };
-  S.base = income(S) - 3; S.k = 1; for (const a of S.areas) a.start = sum(a.n) + a.young; return S;
-}
-const optOf = (S, n) => LAWS[n].opt[S.law[n]], all = (S, f) => sum(NAMES, n => f(optOf(S, n)));
-const people = S => P.map((_, p) => sum(S.areas, a => a.n[p]));
-const income = S => sum(S.areas, a => sum(a.n, (n, p) => n * PAY[p])) * .0021 * S.prod * TAX[S.tax].inc * (1 + all(S, x => x.inc)) * (S.strike ? .92 : 1) * (.85 + .3 * Math.min(.5, S.trust / 100));
-const spend = S => S.base * (1 + S.m / 12 * T.state) + T.lawCost * all(S, x => x.cost) * sum(S.areas, a => sum(a.n)) / 2500 + sum(S.areas, a => a.built) * .5 + Math.min(10, Math.max(0, -S.coins) * T.interest);
-const mood = (a, p) => Math.max(0, Math.min(100, 50 + 2.5 * (a.sol[p] - a.used[p]) + (a.sol[p] - a.hope) * .15 + a.mem[p])); // hope: what people count on, and it rises every year
-const clout = S => { const n = people(S), c = n.map((x, p) => x * POWER[p]), t = sum(c); return c.map(x => x / t); };
-const national = S => { const n = people(S); return P.map((_, p) => sum(S.areas, a => a.n[p] * mood(a, p)) / n[p]); };
-const opinion = (n, from, to) => LAWS[n].opt[to].like.map((x, p) => x - LAWS[n].opt[from].like[p]);
-const support = (S, n, to) => { const c = clout(S), v = opinion(n, S.law[n], to); return sum(v, (x, p) => c[p] * Math.max(0, x)) / sum(v, (x, p) => c[p] * Math.abs(x)); };
-const remember = (S, v, k) => S.areas.forEach(a => v.forEach((x, p) => { a.mem[p] = Math.max(-35, Math.min(35, a.mem[p] + x * k)); }));
-
-function month(S, ruler) {
-  const ev = []; S.m++; const r = S.r, net = () => income(S) - spend(S);
-  // ---- living standard, getting used to it, memory
-  const lawSol = P.map((_, p) => all(S, x => x.sol[p]));
-  for (const a of S.areas) a.hope += T.hopeAll / 12;
-  for (const a of S.areas) for (const p of P.keys()) {
-    a.sol[p] += (PAY[p] * (.6 + .4 * S.prod) + TAX[S.tax].sol + lawSol[p] + a.built * 2 - a.sol[p]) * .06; a.used[p] += (a.sol[p] - a.used[p]) * .012 + T.hope / 12; a.mem[p] *= .97;
-  }
-  // ---- people: work, school, age, moving
-  const L = S.law, staffWant = .05 + .012 * (L.school + L.care) + (L.child === 2 ? .03 : 0);
-  for (const a of S.areas) { const n = a.n, tot = sum(n), go = (p, y, to) => { const x = n[p] * y / 12; n[p] -= x; to.forEach(([q, w]) => { n[q] += x * w; }); };
-    go(FARM, [.006, .032, .065][L.land], [[WORK, .5], [HAND, .1], [OFFICE, .2], [STAFF, .1], [OLD, .1]]); go(HAND, [.03, .045, .06][L.land], [[WORK, .7], [STAFF, .1], [OFFICE, .2]]);
-    go(HOME, [.004, .015, .06][L.child], [[STAFF, .35], [OFFICE, .35], [WORK, .3]]); go(WORK, .006 + .01 * L.school, [[OFFICE, 1]]);
-    go(OWNER, [.03, .02, .005][L.trade], [[OFFICE, .6], [WORK, .4]]); if (L.trade === 2) go(OFFICE, .012, [[OWNER, 1]]);
-    const gap = staffWant * tot - n[STAFF]; const x = gap * .03; n[STAFF] += x; n[HOME] -= x * .4; n[WORK] -= x * .4; n[OFFICE] -= x * .2;
-    const grown = a.young / 18 / 12, born = tot * .034 / 12; a.young += born - grown; const w = [[.17, .10, .06][L.land], .06, .34 - .05 * L.school, .18 + .06 * L.school, .08, .05, .19 - .03 * L.school - (L.child === 2 ? .08 : 0), 0], ws = sum(w); w.forEach((v, p) => { n[p] += grown * v / ws; });
-    for (let p = 0; p < 7; p++) { const g = n[p] / 44 / 12; n[p] -= g; n[OLD] += g; } n[OLD] -= n[OLD] / 15 / 12;
-  }
-  const pull = S.areas.map(a => { const t = sum(a.n); return 100 * (a.n[WORK] + a.n[OFFICE] + a.n[STAFF]) / t + 9 * a.built - .12 * t; });
-  S.areas.forEach((a, i) => NB[i].forEach(j => { const d = pull[j] - pull[i]; if (d > 4) for (const p of [HAND, WORK, OFFICE, STAFF, HOME]) { const x = a.n[p] * Math.min(.0012, d * .00003); a.n[p] -= x; S.areas[j].n[p] += x; if (p === WORK) { const y = a.young * x / a.n[p] * .6; a.young -= y; S.areas[j].young += y; } } }));
-  S.prod *= 1 + (T.grow + .6 * all(S, x => x.grow)) / 12;
-  // ---- money and trust
-  if (S.m % 12 === 0) S.base += Math.max(0, S.coins - 200) / 60; // hoarding feeds the state, as today
-  S.coins = Math.min(999, S.coins + net()); if (S.strike) S.strike--; if (S.taxWait) S.taxWait--;
-  const c = clout(S), nat = national(S), sup = sum(nat, (x, p) => x * c[p]);
-  S.trust += (Math.max(10, Math.min(95, sup * 1.1 - Math.min(12, Math.max(0, -S.coins) / 40))) - S.trust) * .05;
-  // ---- the bill on the table
-  if (S.bill) { const b = S.bill, f = support(S, b.n, b.to); b.p += Math.max(.5, 4 + 14 * (f - .35)) * (.6 + .8 * S.trust / 100);
-    if (b.step < 2 && b.p >= T.steps[b.step]) { b.step++; ev.push('hearing'); S.log.f += f; const does = ruler.hearing(S, f); S.log[does]++;
-      if (does === 'deal') { S.coins -= 40; b.p += 12; } else if (does === 'force') { b.p += 25; S.trust -= 7; remember(S, opinion(b.n, S.law[b.n], b.to).map(x => Math.min(0, x)), 2); } }
-    if (b.p >= 100) { remember(S, opinion(b.n, S.law[b.n], b.to), 4); S.law[b.n] = b.to; S.bill = null; S.passed++; S.wait = 2; }
-  } else if (--S.wait > 0 || S.trust < 20 && !S.move) { /* a pause, or nobody listens */ } else {
-    const can = NAMES.flatMap(n => [-1, 1].map(d => ({ n, to: S.law[n] + d }))).filter(x => LAWS[x.n].opt[x.to]); const b = ruler.bill(S, can); if (b) { S.bill = { ...b, p: 0, step: 0 }; ev.push('law'); } }
-  // ---- a movement: the angriest voice wants one law
-  if (S.move) { if (--S.move.left <= 0) { S.strike = 6; S.trust -= 5; S.log.strikes++; S.move = null; S.moveWait = 12; } else if (S.law[S.move.n] === S.move.to) { S.move = null; S.moveWait = 12; } }
-  else if (--S.moveWait <= 0) { const v = Object.entries(VOICE).map(([k, w]) => [sum(w, (x, p) => x * nat[p] * c[p]) / sum(w, (x, p) => x * c[p]), k, w]).sort((x, y) => x[0] - y[0])[0];
-    if (v[0] < 46) { const best = NAMES.flatMap(n => [-1, 1].map(d => ({ n, to: S.law[n] + d }))).filter(x => LAWS[x.n].opt[x.to]).map(x => [sum(opinion(x.n, S.law[x.n], x.to), (o, p) => o * v[2][p] * c[p]), x]).sort((x, y) => y[0] - x[0])[0][1]; S.move = { ...best, voice: v[1], left: 30 }; S.log.moves++; ev.push('movement'); } else S.moveWait = 3; }
-  // ---- wishes: the worst mood asks for a building
-  for (const w of S.wishes) if (--w.left <= 0) w.a.mem = w.a.mem.map(x => x - 6);
-  S.wishes = S.wishes.filter(w => w.left > 0);
-  if (--S.nextWish <= 0 && S.wishes.length < 3) { S.nextWish = 6 + Math.floor(r() * 4); const w = S.areas.filter(a => a.built < 4 && !S.wishes.some(w => w.a === a)).map(a => [sum(a.n, (n, p) => n * mood(a, p)) / sum(a.n) + r() * 12, a]).sort((x, y) => x[0] - y[0])[0]; if (w) { S.wishes.push({ a: w[1], left: 12 }); ev.push('wish'); } }
-  const site = ruler.build(S); const price = site ? 60 + 30 * site.built : 0; if (site && S.coins > price + 10) { S.coins -= price; site.built++; const w = S.wishes.find(w => w.a === site); if (w) { site.mem = site.mem.map(x => x + 6); S.wishes.splice(S.wishes.indexOf(w), 1); } }
-  if (!S.taxWait) { const t = ruler.tax(S, net()); if (t && t !== S.tax) { S.tax = t; S.taxWait = 12; ev.push('tax'); } }
-  return ev;
-}
-// Three rulers with different ideas, one who listens, one who sleeps. None of them is the right one.
-const plan = (goal, tax, where, hearing) => ({
-  bill(S, can) { const net = income(S) - spend(S), ok = can.filter(x => Math.abs(x.to - goal[x.n]) < Math.abs(S.law[x.n] - goal[x.n]) || S.move && S.move.n === x.n && S.move.to === x.to && S.trust < 35)
-    .filter(x => LAWS[x.n].opt[x.to].cost * T.lawCost - LAWS[x.n].opt[S.law[x.n]].cost * T.lawCost < net + Math.max(0, S.coins) / 40); return ok.map(x => [support(S, x.n, x.to), x]).sort((a, b) => b[0] - a[0]).map(x => x[1])[0]; },
-  hearing, build: S => S.coins < 110 ? null : S.areas.filter(a => a.built < 4).sort(where)[0], tax: (S, net) => S.coins < 0 && net < 2 ? (S.tax === 'low' ? 'normal' : 'high') : S.coins > 150 && net > 2 ? tax : null });
-const size = a => sum(a.n), care = (S, f) => f < .45 && S.trust > 45 ? 'force' : S.coins > 80 ? 'deal' : 'wait';
-const RULERS = {
-  'Shared (much in common)': plan({ week: 2, pension: 2, school: 2, care: 2, homes: 2, land: 1, child: 2, share: 2, trade: 1 }, 'high', (a, b) => size(b) - size(a), care),
-  'Light (low tax, free trade)': plan({ week: 1, pension: 1, school: 1, care: 1, homes: 0, land: 2, child: 1, share: 0, trade: 2 }, 'low', (a, b) => a.built - b.built || size(b) - size(a), care),
-  'Rooted (farms and homes)': plan({ week: 0, pension: 1, school: 0, care: 1, homes: 1, land: 0, child: 0, share: 1, trade: 0 }, 'normal', (a, b) => b.n[FARM] / size(b) - a.n[FARM] / size(a), care),
-  'Listener (follows support)': { bill: (S, can) => can.map(x => [support(S, x.n, x.to), x]).filter(([f, x]) => f > .55 && LAWS[x.n].opt[x.to].cost * T.lawCost - LAWS[x.n].opt[S.law[x.n]].cost * T.lawCost < income(S) - spend(S) + Math.max(0, S.coins) / 40).sort((a, b) => b[0] - a[0]).map(x => x[1])[0], hearing: (S) => S.coins > 80 ? 'deal' : 'wait', build: S => S.coins > 90 && S.wishes.length ? S.wishes[0].a : null, tax: (S, net) => S.coins < 0 && net < 2 ? 'high' : S.coins > 300 ? 'normal' : null },
-  'Forcer (same plan as Shared)': null,
-  'Asleep': { bill: () => null, hearing: () => 'wait', build: () => null, tax: () => null },
+// ---- the rulers: one pull every second month at most, about what a thumb does ----
+function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); }
+const pull = (S, a, l, c) => R.pull(S, a.id, l, c).ok;
+const after = (S, q) => { const p = R.quote(S, q.area, q.lever, q.choice); return { coins: S.coins - p.cost, net: S.net + p.perMonth }; };
+const rulers = {
+  nothing() {},
+  careful(S) {
+    const happy = [...S.areas].sort((x, y) => y.mood - x.mood);
+    for (const q of [...S.asks].sort((x, y) => R.area(S, x.area).mood - R.area(S, y.area).mood)) {
+      const z = after(S, q); if (z.coins >= 30 && z.net >= 1 && pull(S, R.area(S, q.area), q.lever, q.choice)) return;
+    }
+    if (S.net < 3 || S.coins < 0) for (const a of happy) if ((a.services === 'generous' && pull(S, a, 'services', 'normal')) || (a.tax !== 'high' && pull(S, a, 'tax', a.tax === 'low' ? 'normal' : 'high')) || (S.coins < -200 && a.services === 'normal' && pull(S, a, 'services', 'lean'))) return;
+    if (S.coins > 260) pull(S, happy[24], 'project', 'big');
+  },
+  greedy(S) { for (const a of S.areas) if (pull(S, a, 'tax', 'high') || pull(S, a, 'services', 'lean')) return; },
+  // high tax everywhere, all of it spent on big projects: the strongest plain plan we found
+  builder(S) {
+    const a = [...S.areas].sort((x, y) => x.mood - y.mood || x.size - y.size);
+    if (S.coins >= 170) for (const x of a) if (pull(S, x, 'project', 'big')) return;
+    for (const x of a) if (x.tax !== 'high' && pull(S, x, 'tax', 'high')) return;
+  },
+  generous(S, r) {
+    for (const q of S.asks) if (pull(S, R.area(S, q.area), q.lever, q.choice)) return;
+    const a = S.areas[Math.floor(r() * S.areas.length)];
+    if (S.net < (S.coins < 0 ? 4 : -6)) pull(S, a, 'tax', a.tax === 'low' ? 'normal' : 'high'); else if (S.net > 4) pull(S, a, 'services', 'generous') || pull(S, a, 'project', 'small');
+  },
+  reckless(S) { for (const a of S.areas) if (pull(S, a, 'services', 'generous') || pull(S, a, 'tax', 'low')) return; },
+  // two ideas, to see two countries: much in common, or low tax and little of it
+  shared(S) { for (const a of S.areas) if ((S.net < 4 && pull(S, a, 'tax', 'high')) || (S.net > 0 && pull(S, a, 'services', 'generous'))) return; if (S.coins > 220) pull(S, [...S.areas].sort((x, y) => y.size - x.size)[S.month % 6], 'project', 'big'); },
+  light(S) { for (const a of S.areas) if ((S.net > 0 && pull(S, a, 'tax', 'low')) || (S.net < 4 && pull(S, a, 'services', 'lean'))) return; if (S.coins > 220) pull(S, [...S.areas].sort((x, y) => x.mood - y.mood)[0], 'project', 'big'); },
+  // four reckless years, then careful: can you climb out?
+  repents(S, r) { (S.year < 1954 ? rulers.reckless : rulers.careful)(S, r); },
 };
-RULERS['Forcer (same plan as Shared)'] = { ...RULERS['Shared (much in common)'], hearing: () => 'force' };
-const out = {}, voices = {}; let fail = 0;
-for (const [name, ruler] of Object.entries(RULERS)) {
-  const G = []; for (let s = 1; s <= REIGNS; s++) { const S = newGame(s); S.log = { deal: 0, force: 0, wait: 0, moves: 0, strikes: 0, f: 0 }; const kinds = { law: 0, hearing: 0, movement: 0, wish: 0, tax: 0 }; let last = 0, gap = 0, n = 0, low = 99, debt = 0;
-    for (let i = 1; i <= MONTHS; i++) { const ev = month(S, ruler); ev.forEach(e => kinds[e]++); if (ev.length) { n++; gap = Math.max(gap, i - last); last = i; } low = Math.min(low, S.trust); if (S.coins < 0) debt++; }
-    const p = people(S), t = sum(p), nat = national(S), c = clout(S), sol = P.map((_, k) => sum(S.areas, a => a.n[k] * a.sol[k]) / p[k]), g = S.areas.map(a => sum(a.n) + a.young).map((x, i) => x / S.areas[i].start * 100).sort((a, b) => a - b);
-    G.push({ farm: 100 * p[FARM] / t, work: 100 * p[WORK] / t, office: 100 * p[OFFICE] / t, staff: 100 * p[STAFF] / t, owner: 100 * p[OWNER] / t, home: 100 * p[HOME] / t, 'living': sum(sol, (x, k) => x * p[k]) / t, 'rich-poor': Math.max(...sol) - Math.min(...sol), smallest: g[0], biggest: g.at(-1), laws: S.passed, trust: S.trust, low, coins: S.coins, debt, moves: S.log.moves, strikes: S.log.strikes, forced: S.log.force, every: MONTHS / n, gap, ...kinds, forAtHearing: S.log.f / (kinds.hearing || 1) * 100,
-      ...Object.fromEntries(Object.entries(VOICE).map(([k, w]) => ['_' + k, sum(w, (x, q) => x * nat[q] * c[q]) / sum(w, (x, q) => x * c[q])])) }); }
-  const avg = k => +(sum(G, x => x[k]) / G.length).toFixed(1), row = Object.fromEntries(Object.keys(G[0]).map(k => [k, avg(k)]));
-  out[name] = Object.fromEntries(Object.entries(row).filter(([k]) => k[0] !== '_')); voices[name] = Object.fromEntries(Object.entries(row).filter(([k]) => k[0] === '_').map(([k, v]) => [k.slice(1), v]));
-  if (Object.values(row).some(x => !Number.isFinite(x)) || G.some(x => x.smallest < 20)) { fail++; console.log('FAIL', name); }
+// The country: shares in %, and the living of the best-off kind minus the worst-off
+const folk = S => { const n = Object.fromEntries(R.pops.KEYS.map(k => [k, R.pops.nation(S, k)])), l = R.pops.KEYS.map(k => n[k].living); return { ...Object.fromEntries(R.pops.KEYS.map(k => ['_' + k, n[k].share * 100])), _gap: Math.max(...l) - Math.min(...l), _living: R.pops.KEYS.reduce((s, k) => s + n[k].share * n[k].living, 0) }; };
+const RANK = T.mood.faces.map(f => f.id);
+function reign(name, seed, uneven) {
+  const r = rng(seed * 7919 + 1), w = IDS.map(() => uneven ? 0.1 + 3.4 * r() ** 2 : 1), tot = w.reduce((x, y) => x + y);
+  const real = R.value; R.value = id => { const i = IDS.indexOf(String(id).replace('people-1950-', '')); return i < 0 ? real(id) : { placeholder: true, weight: w[i] * IDS.length / tot }; };
+  const S = R.newGame(PACK, ERA, seed); R.value = real;
+  const early = MONTHS * 0.3, late = MONTHS * 0.7, tally = { happy: 0, sour: 0, n: 0 }, first = { happy: 0, sour: 0, n: 0 }, last3 = { happy: 0, sour: 0, n: 0 }, wait = []; // faces of all kinds in all landskap; granted wishes and opened buildings
+  const face = (id, k) => R.pops.face(R.area(S, id), k), o = { ...Object.fromEntries(R.pops.KEYS.map(k => ['m_' + k, 0])), thanks: 0, thanked: 0, min: 1e9, max: 0, pulls: 0, full: 0, mood: 0, debt: 0, worst: 0, bad: 0, asks: 0, yes: 0, hard: 0, quiet: 0, gap: 0, black: 0, broke: 0, lines: 0, cards: 0, peak: 0, y4: 0 }; let last = 0, out = 0;
+  for (let i = 0; i < MONTHS; i++) {
+    const asked = S.asks.map(q => [q.area, q.pop, face(q.area, q.pop)]);
+    if (i % 2) { const was = JSON.stringify(S.areas.map(a => [a.tax, a.services, a.projects.length])), open = S.asks.length;
+      rulers[name](S, r); if (JSON.stringify(S.areas.map(a => [a.tax, a.services, a.projects.length])) !== was) o.pulls++; o.yes += open - S.asks.length;
+      for (const [id, k, f] of asked) if (!R.asks.at(S, id) && f !== 'happy') wait.push([id, k, f, 2]); }
+    const shown = Object.fromEntries(S.areas.map(a => [a.id, Object.fromEntries(R.pops.KEYS.map(k => [k, a.pops[k].face]))]));
+    const wasNet = S.net, ev = R.tick(S); o.lines += R.ticker.filter(ev, S).length; o.cards += ev.filter(e => e.type === 'change').length;
+    for (const e of ev) if (e.type === 'project-done' && e.pop && shown[e.area][e.pop] !== 'happy') wait.push([e.area, e.pop, shown[e.area][e.pop], 2]);
+    // thanks: within 2 months the kind that asked shows a better face, those already happy can't, so they don't count
+    for (let j = wait.length; j--;) { const w = wait[j], f = face(w[0], w[1]), good = RANK.indexOf(f) > RANK.indexOf(w[2]); if (good || !--w[3]) { o.thanked++; if (good) o.thanks++; wait.splice(j, 1); } }
+    let choice = false;
+    if (!S.asks.length) o.quiet++;
+    for (const e of ev) if (e.type === 'ask') { o.asks++;
+      // a real choice: saying yes to what is on the map now would leave under 60 coins, or under +2 a month
+      const all = S.asks.reduce((s, q) => { const p = after(S, q); return { c: s.c - (S.coins - p.coins), n: s.n + p.net - S.net }; }, { c: S.coins, n: S.net });
+      if ((all.c < 60 || all.n < 2) && S.asks.some(q => R.can(S, q.area, q.lever, q.choice).ok)) choice = true; }
+    if (wasNet >= 0 && S.net < 0) choice = true;
+    o.mood += S.areas.reduce((s, a) => s + a.mood, 0) / 25 / MONTHS; for (const a of S.areas) for (const k of R.pops.KEYS) { const f = a.pops[k].face; o['m_' + k] += R.pops.mood(a, k) / 25 / MONTHS; for (const t of [tally, i < early ? first : i >= late ? last3 : null]) if (t) { t.n++; if (f === 'happy') t.happy++; else if (f !== 'calm') t.sour++; } } o.bad += S.areas.filter(a => ['grumpy', 'sulk'].includes(a.face)).length / 25; if (S.coins < 0) o.debt++; o.worst = Math.min(o.worst, S.coins);
+    if (name === 'repents' && S.year >= 1954 && !out && S.coins >= 0) out = i - 48;
+    if (choice) { o.hard++; o.gap = Math.max(o.gap, i - last); last = i; }
+    if (!Number.isFinite(S.coins) || !Number.isFinite(S.state)) o.broke = 1;
+    for (const a of S.areas) { o.min = Math.min(o.min, a.size); o.max = Math.max(o.max, a.size); }
+    if (S.coins >= T.cap) o.full++; if (i === 44) o.y4 = S.coins; o.peak = Math.max(o.peak, S.coins);
+  }
+  const pc = (t, k) => 100 * t[k] / t.n;
+  return Object.assign(o, { glad: pc(tally, 'happy'), sour: pc(tally, 'sour'), glad1: pc(first, 'happy'), glad3: pc(last3, 'happy'), sour1: pc(first, 'sour'), sour3: pc(last3, 'sour'), ...folk(S), coins: S.coins, net: S.net, best: S.best, out: out || (name === 'repents' ? 999 : 0), over: S.over });
 }
-const show = (cols, t = out) => console.table(Object.fromEntries(Object.entries(t).map(([k, v]) => [k, cols ? Object.fromEntries(cols.map(c => [c, v[c] ?? ''])) : v])));
-{ const n = Array.from({ length: REIGNS }, (_, i) => people(newGame(i + 1))), t = sum(n, x => sum(x)); out.Start = Object.fromEntries(P.map((k, p) => [k, +(100 * sum(n, x => x[p]) / t).toFixed(1)])); }
-console.log(`25 landskap, ${P.length} pops, ${MONTHS} months, ${REIGNS} reigns each, dealt starts\n\nThe country at the end (% of grown-ups; size of the landskap, start = 100)`); show(['farm', 'work', 'office', 'staff', 'owner', 'home', 'living', 'rich-poor', 'smallest', 'biggest']); delete out.Start;
-console.log('How it was to rule'); show(['laws', 'trust', 'low', 'coins', 'debt', 'moves', 'strikes', 'forced', 'every', 'gap']); console.log('The choices, by kind (hearings: % of clout in favour)'); show(['law', 'hearing', 'movement', 'wish', 'tax', 'forAtHearing']); console.log('Mood of the five voices at the end'); show(null, voices);
-const [A, B, C] = Object.values(out), want = (c, t) => { if (!c) { fail++; console.log('FAIL: ' + t); } }, far = (k, d) => [[A, B], [B, C], [A, C]].filter(([x, y]) => Math.abs(x[k] - y[k]) >= d).length;
-want(far('farm', 3) >= 2 && far('staff', 2) >= 2 && far('home', 3) >= 2, 'three rulers, three countries'); want([A, B, C].every(x => x.every <= 5), 'a choice at least every 5 months');
-want(Math.max(A.trust, B.trust, C.trust) - Math.min(A.trust, B.trust, C.trust) < 12, 'no plan is the right one');
+let fail = 0;
+function table(uneven) {
+  const N = uneven ? 6 : 16; // the stress table needs less to be sure
+  console.log(`\n${uneven ? 'uneven landskap (stress, weights 0.05-3)' : '25 equal landskap'}, ${N} reigns each`); const res = {}, who = {}, moods = {};
+  for (const n of Object.keys(rulers)) {
+    const G = Array.from({ length: N }, (_, i) => reign(n, i + 1, uneven)), avg = k => +(G.reduce((s, o) => s + o[k], 0) / N).toFixed(1), hi = k => Math.round(Math.max(...G.map(o => o[k]))), lo = k => Math.round(Math.min(...G.map(o => o[k])));
+    if (G.some(o => o.broke || !o.over || o.min < 10 || o.cards !== PACK.eras[ERA].changes.length)) { fail++; console.log('FAIL', n); }
+    who[n] = Object.fromEntries(Object.keys(G[0]).filter(k => k[0] === '_').map(k => [k.slice(1), avg(k)]));
+    moods[n] = Object.fromEntries(R.pops.KEYS.map(k => [k, avg('m_' + k)]));
+    res[n] = { moods: moods[n], mood: avg('mood'), 'glad%': avg('glad'), 'sour%': avg('sour'), glad1: avg('glad1'), glad3: avg('glad3'), sour1: avg('sour1'), sour3: avg('sour3'), thanks: +(100 * avg('thanks') / avg('thanked')).toFixed(0), min: lo('min'), max: hi('max'), pulls: avg('pulls'), coins45: avg('y4'), peak: avg('peak'), coinsEnd: avg('coins'), netEnd: avg('net'), full: avg('full'),
+      inDebt: avg('debt'), worst: lo('worst'), 'bad%': +(avg('bad') / 3.24).toFixed(0), asks: avg('asks'), yes: avg('yes'), choices: avg('hard'), every: +(324 / avg('hard')).toFixed(1), longGap: avg('gap'), quiet: avg('quiet'), best: avg('best'), lines: avg('lines'), out: avg('out') };
+  }
+  if (!uneven) { const S = R.newGame(PACK, ERA, 1), f = folk(S); console.log('Who lives there at the end, % of grown-ups'); console.table({ ...who, '(a start)': Object.fromEntries(Object.entries(f).map(([k, v]) => [k.slice(1), +v.toFixed(1)])) }); }
+  for (const n in res) res[n].who = who[n]; if (!uneven) { console.log('Mood of each kind over the reign'); console.table(moods); } console.table(res, Object.keys(res.careful).filter(k => k !== 'who' && k !== 'moods')); return res;
+}
+const a = table(false); table(true);
+const want = (c, t) => { if (!c) { fail++; console.log('FAIL: ' + t); } };
+want(a.careful.every <= 5, 'careful meets a real choice at least every 5 months'); want(a.careful.full === 0 && a.nothing.coins45 < 200, 'the chest does not fill by itself');
+want(a.careful.mood > a.nothing.mood && a.nothing.mood > a.greedy.mood, 'care pays');
+want(a.careful['glad%'] >= 15 && a.careful['glad%'] <= 25 && a.careful['sour%'] >= 10 && a.careful['sour%'] <= 20, `ruling well shows: ${a.careful['glad%']}% happy, ${a.careful['sour%']}% unhappy`);
+want(a.nothing['glad%'] < 5 && a.nothing['sour%'] > a.careful['sour%'], 'neglect: flat or unhappy');
+want(a.reckless.glad1 >= 15 && a.reckless.glad3 < a.reckless.glad1 / 3 && a.reckless.sour3 > a.reckless.sour1 && a.reckless.inDebt > 200, 'all-generous: happy first, paid for later');
+want(a.careful.thanks >= 67 && a.generous.thanks >= 67, 'who gets a wish shows it within 2 months');
+{ const end = (n, d) => R.pops.KEYS.reduce((x, y) => (a[n].moods[y] - a[n].moods[x]) * d > 0 ? y : x), all = Object.keys(rulers); want(new Set(all.map(n => end(n, 1))).size > 1 && new Set(all.map(n => end(n, -1))).size > 1, 'no kind is the happiest or the angriest under every plan'); }
+want(a.shared.who.staff > a.light.who.staff * 1.5 && a.light.who.farm > a.shared.who.farm + 0.5 && a.light.who.shop > a.shared.who.shop * 1.3, 'two ideas, two countries'); want(a.repents.out < 120, 'debt can be climbed out of within ten years');
 console.log(fail ? 'FAILED ' + fail : 'OK'); process.exit(fail ? 1 : 0);

@@ -70,6 +70,19 @@ var R = globalThis.R = globalThis.R || {};
   R.ring = (f, r) => { const c = 2 * Math.PI * r, d = 2 * r + 6; return `<svg class="ring" viewBox="0 0 ${d} ${d}" aria-hidden="true"><circle cx="${d / 2}" cy="${d / 2}" r="${r}"/><circle class="on" cx="${d / 2}" cy="${d / 2}" r="${r}" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}"/></svg>`; };
   const put = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } }; // only touch the page when something changed
 
+  // Swipes on a panel, wherever they start: 'down' drags it along, 'left' and 'right' are told on release. el._slid keeps the click out.
+  R.slide = (el, isOpen, done) => {
+    let g = null;
+    el.addEventListener('pointerdown', e => { g = { x: e.clientX, y: e.clientY, d: 0, s: 0, way: '' }; el._slid = false; });
+    addEventListener('pointermove', e => {
+      if (!g || !isOpen()) return; const dx = e.clientX - g.x, dy = e.clientY - g.y;
+      if (!g.way) { if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.3) g.way = 'side'; else if (dy > 10) g.way = 'down'; if (g.way) el._slid = true; }
+      if (g.way === 'side') g.s = dx; else if (g.way === 'down') { g.d = Math.max(0, dy); el.style.transition = 'none'; el.style.transform = `translateY(${g.d}px)`; }
+    });
+    const up = e => { if (!g) return; const q = g; g = null; el.style.transition = el.style.transform = ''; if (q.way) setTimeout(() => { el._slid = false; }, 50); if (e.type !== 'pointerup') return; if (q.d > 60) done('down'); else if (Math.abs(q.s) > 45) done(q.s < 0 ? 'left' : 'right'); };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  };
+
   const SPEEDS = ['Pause', 'Slow', 'Normal', 'Fast'], IC = ['pause', 'play1', 'play2', 'play3'];
   let date, chest, streak, box, crown, best, btns, pv = null, open = null, over = false, sure = 0, shut = false;
 

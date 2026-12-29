@@ -13,8 +13,8 @@ var R = globalThis.R = globalThis.R || {};
   // Which events may speak. Replies to your own lever and chest lines always; of the rest the best one, one line in 2 months,
   // and no landskap named twice within 6. S.said remembers: { last, areas:{ id: month } }. Passing the result on to push is safe.
   const REPLY = /^(start$|tax-|services-|project-start$|chest-|debt-|bank-|ask-yes$|streak$)/, GAP = 2, SAME = 6, MANY = 3;
-  const RANK = ['change', 'ask', 'ask-no', 'mood-down', 'mood-up', 'state-grows', 'project-done', 'project-worn', 'ripple', 'grow-many', 'shrink-many', 'grow', 'shrink', 'other', 'idle'];
-  const rank = e => { const i = RANK.indexOf(e.type); return i < 0 ? RANK.indexOf('other') : i; }, passed = new WeakSet();
+  const RANK = ['change', 'ask', 'ask-no', 'mood-down', 'mood-up', 'state-grows', 'project-done', 'moving', 'pop', 'project-worn', 'ripple', 'grow-many', 'shrink-many', 'grow', 'shrink', 'other', 'idle'];
+  const rank = e => { const i = RANK.indexOf(e.type.startsWith('pop-') ? 'pop' : e.type); return i < 0 ? RANK.indexOf('other') : i; }, passed = new WeakSet();
   function filter(events, S) {
     if (passed.has(events)) return events;
     const m = S.year * 12 + S.month, said = S.said = S.said || {}, names = said.areas = said.areas || {}; // plain data, it will be saved
@@ -23,8 +23,8 @@ var R = globalThis.R = globalThis.R || {};
     for (const type of ['grow', 'shrink']) if (rest.filter(e => e.type === type).length >= MANY) rest = rest.filter(e => e.type !== type).concat({ type: type + '-many', area: null });
     for (const e of out) if (e.area) names[e.area] = m;
     if (said.last === undefined || m - said.last >= GAP) {
-      const e = rest.filter(e => !e.area || names[e.area] === undefined || m - names[e.area] >= SAME).sort((x, y) => rank(x) - rank(y))[0];
-      if (e) { out.push(e); said.last = m; if (e.area) names[e.area] = m; }
+      const fresh = a => !a || names[a] === undefined || m - names[a] >= SAME, e = rest.filter(e => fresh(e.area) && fresh(e.to)).sort((x, y) => rank(x) - rank(y))[0];
+      if (e) { out.push(e); said.last = m; for (const a of [e.area, e.to]) if (a) names[a] = m; }
     }
     passed.add(out); return out;
   }
@@ -38,8 +38,8 @@ var R = globalThis.R = globalThis.R || {};
           const f = R.fact(e.fact); if (f && f.checked && f.text) add.push({ text: f.date + ': ' + f.text, first: true, fact: e.fact });
           continue;
         }
-        const a = S.areas.find(x => x.id === e.area), line = pick(e.type);
-        if (line) add.push({ text: line.replace(/\{area\}/g, a ? a.name : ''), type: e.type, first: FIRST.test(e.type) });
+        const name = id => (S.areas.find(x => x.id === id) || { name: '' }).name, line = pick(e.type);
+        if (line) add.push({ text: line.replace(/\{area\}/g, name(e.area)).replace(/\{to\}/g, name(e.to)), type: e.type, first: FIRST.test(e.type) });
       }
       if (!add.length) return;
       q.push(...add);
