@@ -1,5 +1,5 @@
 var R = globalThis.R = globalThis.R || {};
-// Groups, programmes, the government and its trust. Every number is in R.LAWTUNE. S.move (the street) may be missing: it comes later.
+// Groups, programmes, the government and its trust. Every number is in R.LAWTUNE. S.move (the street, movement.js) may be missing.
 (() => {
 const T = () => R.LAWTUNE, clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x)), sum = (l, f = x => x) => l.reduce((s, x) => s + f(x), 0), KEYS = () => R.pops.KEYS;
 const lawOf = id => R.LAWS.find(l => l.id === id), ids = S => R.parties.ids(S);
@@ -31,13 +31,19 @@ function write(S, anew) {
   }
 }
 const united = (S, x, set = S.gov) => set.length > 0 && set.every(p => stance(S, p, x.law, x.to) > 0); // the whole government wants it
+// Every step there is, the one the people want most first
+const wanted = S => { const c = clout(S); return moves(S).map(x => { const o = feel(S, x.law, x.to); return [sum(KEYS(), k => o[k] * c[k]), x]; }).sort((a, b) => b[0] - a[0]).map(x => x[1]); };
+// The way back from low trust: the step people want most of those the whole government wants; else that no partner is against; else of all. So there always is one
+const back = (S, set = S.gov) => { const l = wanted(S); return l.find(x => united(S, x, set)) || l.find(x => !set.some(p => stance(S, p, x.law, x.to) < 0)) || l[0] || null; };
 // What a government of these parties may lay on the table: its programmes, what you promised (if no partner is against it), what the street demands.
-// Never nothing: else the step the loudest group wants that no partner opposes. -> [{ law, to, by:[party] }]
+// Without a government: the three steps the people want most. Never nothing: else the step the loudest group wants that no partner opposes. -> [{ law, to, by:[party] }]
 function opens(S, set) {
   const all = moves(S), out = [], add = (law, to, p) => { const x = out.find(x => x.law === law && x.to === to); if (x) { if (p && !x.by.includes(p)) x.by.push(p); } else if (all.some(y => y.law === law && y.to === to)) out.push({ law, to, by: p ? [p] : [] }); }, against = x => set.some(p => stance(S, p, x.law, x.to) < 0);
   for (const p of set) for (const l of S.programme[p] || []) add(l, step(S, p, l), p);
   if (S.move) add(S.move.law, S.move.to); for (const o of S.owed || []) if (o.promise && !against(o)) add(o.law, o.to);
-  if (S.trust < T().rally.from && set.length && !out.some(x => united(S, x, set))) { const c = clout(S), like = x => sum(KEYS(), k => feel(S, x.law, x.to)[k] * c[k]), x = all.filter(x => united(S, x, set)).map(x => [like(x), x]).sort((a, b) => b[0] - a[0])[0]; if (x) add(x[1].law, x[1].to); } // the way back
+  if (S.bill && S.bill.back) add(S.bill.law, S.bill.to); // it was the way back when it was laid: it stays, also when trust has risen or a partner has gone
+  if (!set.length) for (const x of wanted(S).slice(0, 3)) add(x.law, x.to);
+  if (S.trust < T().rally.from) { const x = back(S, set); if (x) add(x.law, x.to); }
   if (out.length || !all.length) return out;
   const c = clout(S), g = R.GROUPS.map(g => [ofGroup(g, c, () => 1), g]).sort((a, b) => b[0] - a[0])[0][1], l = all.map(x => [heard(S, g, x, c), x]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
   add((l.find(x => !against(x)) || l[0]).law, (l.find(x => !against(x)) || l[0]).to); return out;
@@ -69,7 +75,9 @@ function worth(S, set) {
 }
 
 R.gov = {
-  feel, moves, worn, united, expect, clout, heard, stance, step, write, opens, agree, groups, worth,
+  feel, moves, worn, united, wanted, back, expect,
+  waits: S => (S.owed || []).filter(o => !o.promise).map(o => ({ party: o.party, law: o.law, to: o.to, left: o.left, warned: o.left <= T().warn })).sort((a, b) => a.left - b.left), // what each partner waits for, the most impatient first
+  clout, heard, stance, step, write, opens, agree, groups, worth,
   // Before the first month, after R.pops.start. laws.js may set S.law itself first
   start(S) { S.trust = T().trust.start; S.law = S.law || Object.fromEntries(R.LAWS.map(l => [l.id, { at: l.start, age: 0, times: 0 }])); S.bill = null; S.hearing = null; S.gov = []; S.govWait = 0; R.parties.start(S); },
   // why: 'none' (nobody), 'same', 'wait' (once a year), or null

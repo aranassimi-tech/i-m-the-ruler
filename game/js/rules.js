@@ -214,6 +214,7 @@ R.tick = function (S) {
     if (S.streak && --S.streakLeft <= 0) { S.streak--; S.streakLeft = S.streakMax = S.streak ? T.streak.drop : 0; }
     if (!S.still) ev.push(...R.laws.tick(S), ...R.gov.tick(S));
     const due = !S.still && R.vote && R.vote.due(S); if (due === 'campaign') ev.push(...R.vote.campaign(S).events); else if (due) say('election'); // election day: the clock stands until R.vote.count
+    if (!S.still && R.move) ev.push(...R.move.tick(S, ev.some(e => /^(hearing|campaign|election)$/.test(e.type)))); // one big thing a month
     ev.push(...R.applyChanges(S));
   }
   if (!S.still) { // steps that opened this month, for a card; what a new government brings is seen when you form it

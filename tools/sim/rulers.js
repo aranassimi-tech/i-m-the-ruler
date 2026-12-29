@@ -17,10 +17,12 @@ module.exports = R => {
   const marks = (S, order, want) => { for (const a of order) if (a.step && want(a) !== a.step && pull(S, a.id, 'step', 0)) return true; for (const a of order) { const w = want(a); if (w && w !== a.step && pull(S, a.id, 'step', w)) return true; } return false; };
   // ---- in a hearing
   const hear = S => S.coins > 80 ? 'mend' : S.hearing.promise && !S.owed.some(o => o.promise) ? 'promise' : S.trust > 65 ? 'force' : 'wait';
+  // A crowd: the law it wants if that can be laid and has a chance, late a promise, at last coins. The careless ones sit it out
+  const crowd = (S, mine = () => true) => !R.move.why(S, 'law') && mine(S.move) && R.laws.odds(S, S.move.law, S.move.to) > 0.45 ? 'law' : S.move.left < 8 && mine(S.move) && !R.move.why(S, 'promise') ? 'promise' : S.move.left < 12 && !(S.bill && S.bill.law === S.move.law) ? 'talk' : null;
   // ---- a plan for the whole country: a goal for every law
   function plan(goal, land, hearing = hear) {
     const far = (S, x) => Math.abs(x.to - goal[x.law]) - Math.abs(S.law[x.law].at - goal[x.law]);
-    return { land, hearing, bill: (S, can) => top(can.filter(x => pays(S, x)).map(x => [(far(S, x) < 0 ? 1 : again(S, x) && x.to === goal[x.law] ? 0.8 : due(S, x) ? 0.5 : -9) + (far(S, x) > 0 ? 0 : soon(S, x)) + odds(S, x), x]).filter(x => x[0] > 0.5)),
+    return { land, hearing, crowd: S => crowd(S, m => far(S, m) <= 0), bill: (S, can) => top(can.filter(x => pays(S, x)).map(x => [(far(S, x) < 0 ? 1 : again(S, x) && x.to === goal[x.law] ? 0.8 : due(S, x) ? 0.5 : -9) + (far(S, x) > 0 ? 0 : soon(S, x)) + odds(S, x), x]).filter(x => x[0] > 0.5)),
       govern: S => best(S, g => R.gov.worth(S, g).trust + 6 * Math.min(4, R.gov.opens(S, g).filter(x => far(S, x) < 0 || x.to === goal[x.law]).length)) };
   }
   const GOAL = { week: 2, pension: 2, school: 2, care: 2, homes: 2, land: 1, child: 2, share: 2, trade: 1 }, big = S => [...S.areas].sort((a, b) => b.size - a.size), share = k => (a, b) => R.pops.share(b, k) - R.pops.share(a, k);
@@ -48,6 +50,7 @@ module.exports = R => {
   rulers.everything = { ...careful, bill: (S, can) => top(can.map(x => [odds(S, x), x])) };
   // four reckless years, then careful: can you climb out?
   rulers.repents = Object.fromEntries(['govern', 'hearing', 'bill', 'land'].map(f => [f, (...a) => (a[0].year < 1954 ? reckless : careful)[f](...a)]));
+  const sit = () => null; for (const n of ['nothing', 'greedy', 'reckless', 'forcer']) rulers[n].crowd = sit; rulers.repents.crowd = S => S.year < 1954 ? null : crowd(S);
   // One month of ruling before R.tick, election days too. i = months since the start. A ruler pledges the law it would lay, and after a lost election forms anew
   const form = (S, g, did) => { if (R.gov.form(S, g).ok) did('government'); };
   function rule(S, ruler, i, did = () => {}) {
@@ -55,6 +58,7 @@ module.exports = R => {
     if (S.tour && !S.pledge && !S.over && ruler !== rulers.nothing && R.vote.next(S) - (S.year * 12 + S.month - 1) === R.VOTETUNE.campaign) { const x = ruler.bill(S, R.laws.open(S)); if (x && R.vote.pledge(S, x.law, x.to)) did('pledge'); }
     if (!S.gov.length || i % 12 === 0) { const g = ruler.govern(S); if (!S.gov.length || (g !== S.gov && !S.govWait && R.gov.worth(S, g).trust - R.gov.worth(S, S.gov).trust + 3 * (R.gov.opens(S, g).length - R.gov.opens(S, S.gov).length) > 6)) form(S, g, did); }
     for (let n = 0; S.hearing && n < 9; n++) { let how = ruler.hearing(S); if (!R.laws.answer(S, how)) { how = 'wait'; R.laws.answer(S, how); } did(how); }
+    if (S.move && !S.over) { const how = (ruler.crowd || crowd)(S); if (how && R.move.answer(S, how)) did(how === 'promise' ? 'crowd' : how); }
     if (!S.bill && !S.over) { const can = R.laws.open(S).filter(x => !R.laws.why(S, x.law, x.to)), x = can.length && ruler.bill(S, can); if (x && R.laws.lay(S, x.law, x.to)) did('law'); }
     if (i % 2) ruler.land(S);
   }

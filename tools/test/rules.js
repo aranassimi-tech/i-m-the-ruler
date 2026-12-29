@@ -2,6 +2,7 @@
 'use strict';
 const R = require('../load.js')(), T = R.TUNE, P = R.packs.sweden, E = P.eras.folkhemmet;
 let n = 0, bad = 0;
+const S0 = g => { const S = game(g); R.gov.form(S, IDS.slice(0, 2)); return S; };
 const month = R.tick, LUCK = R.luck; R.tick = S => { if (!S.still && R.vote.due(S) === 'vote') R.vote.count(S); return month(S); }; // election days are counted at once here; what they do: vote.js
 const ok = (c, what) => { n++; if (!c) { bad++; console.log('FAILED: ' + what); } };
 const near = (a, b) => Math.abs(a - b) < 1e-9, copy = x => JSON.parse(JSON.stringify(x));
@@ -193,13 +194,13 @@ check('laws: the preview comes true, readings, hearings, promises', noAsks(() =>
     const K = copy(S); K.owed.find(o => o.promise).left = 3; const Z = copy(K); Z.owed = []; let ev = run(K, 3); run(Z, 3); ok(ev.some(e => e.type === 'promise-broken') && !K.owed.some(o => o.promise) && K.trust < Z.trust - 7, 'broken: trust and bad memory'); R.luck = () => 0; ok(R.laws.lay(S, pr.law, pr.to), 'laid'); ev = []; for (let i = 0; i < 40 && S.bill; i++) ev.push(...R.tick(S)); R.luck = reading; ok(ev.some(e => e.type === 'promise-kept') && !S.owed.some(o => o.promise), 'kept');
   }
   ok(promised > 3, 'promises tried: ' + promised);
-  const S = three(3); S.trust = 10; ok(R.laws.open(S).every(x => R.laws.why(S, x.law, x.to) === (S.gov.every(p => R.gov.stance(S, p, x.law, x.to) > 0) ? null : 'trust')), 'below 20 only what every partner wants'); S.trust = 60; ok(R.laws.open(S).every(x => R.laws.why(S, x.law, x.to) === null) && R.laws.why(S, 'week', 2) === 'shut', 'else all that is open');
-  const m35 = (S.trust = 36, R.laws.months(S)); S.trust = 12; ok(R.laws.months(S) > m35, 'poor trust: readings crawl'); const E0 = game(); ok(!R.laws.open(E0).length && R.laws.why(E0, 'week', 1) === 'shut', 'without a government no law is open');
+  const S = three(3); S.trust = 10; ok(R.laws.open(S).every(x => R.laws.why(S, x.law, x.to) === (S.gov.every(p => R.gov.stance(S, p, x.law, x.to) > 0) || (y => y.law === x.law && y.to === x.to)(R.gov.back(S)) ? null : 'trust')) && R.laws.open(S).some(x => !R.laws.why(S, x.law, x.to)), 'below 20 only what every partner wants, or the way back'); S.trust = 60; ok(R.laws.open(S).every(x => R.laws.why(S, x.law, x.to) === null) && R.laws.why(S, 'week', 2) === 'shut', 'else all that is open');
+  const m35 = (S.trust = 36, R.laws.months(S)); S.trust = 12; ok(R.laws.months(S) > m35, 'poor trust: readings crawl'); const E0 = game(); ok(R.laws.open(E0).length === 3 && R.laws.open(E0).every(x => !R.laws.why(E0, x.law, x.to) || R.laws.why(E0, x.law, x.to) === 'coins'), 'without a government the three steps people want most are open');
   { // Two parties swapped, and one that is silent: the odds belong to the data, not to the slot
     const S = three(9), Z = copy(S), [a, b] = [IDS[0], IDS[3]], sw = p => p === a ? b : p === b ? a : p; S.seats[a] = 31; S.seats[b] = 9; Z.seats[a] = 9; Z.seats[b] = 31; for (const f of ['parties', 'support', 'programme']) { const x = Z[f][a]; Z[f][a] = Z[f][b]; Z[f][b] = x; } Z.gov = S.gov.map(sw);
     ok(R.gov.moves(S).every(x => near(R.laws.odds(S, x.law, x.to), R.laws.odds(Z, x.law, x.to)) && R.laws.why(S, x.law, x.to) === R.laws.why(Z, x.law, x.to)), 'swapped slots swap'); ok(!/['"`]p\d['"`]|\.p[1-9]\b/.test(['laws', 'rules', 'budget', 'pops', 'asks', 'ticker', 'save'].map(f => require('fs').readFileSync(`${__dirname}/../../game/js/${f}.js`, 'utf8')).join()), 'no rule names a slot');
     const p = IDS[2], x = R.gov.moves(S).find(x => R.gov.stance(S, p, x.law, x.to)); S.parties[p].stance[x.law] = null; const o = R.laws.odds(S, x.law, x.to); S.seats[p] = 0; ok(near(o, R.laws.odds(S, x.law, x.to)) && R.laws.preview(S, x.law, x.to).parties[p] === 0, 'a silent party counts for nobody'); }
-  let far = 0; for (let g = 1; g <= 6; g++) { const S = three(g); S.coins = 120; S.nextVote = 1e9; for (let i = 0; i < 60; i++) { for (const o of S.owed) o.left = 9; R.tick(S); } far = Math.max(far, Math.abs(S.trust - R.gov.worth(S, S.gov).trust)); } ok(far < 4, 'trust ends where worth says, after 5 quiet years: ' + far);
+  let far = 0; for (let g = 1; g <= 6; g++) { const S = three(g); S.coins = 120; S.nextVote = S.moveWait = 1e9; for (let i = 0; i < 60; i++) { for (const o of S.owed) o.left = 9; R.tick(S); } far = Math.max(far, Math.abs(S.trust - R.gov.worth(S, S.gov).trust)); } ok(far < 4, 'trust ends where worth says, after 5 quiet years: ' + far);
 }));
 
 check('moods and faces', noAsks(() => {
@@ -217,6 +218,12 @@ check('partners wait for their law; election day holds the clock', () => {
   const S = game(6); R.gov.form(S, IDS.slice(0, 2)); ok(S.owed.length === 2 && S.owed.every(o => !o.promise && S.programme[o.party].includes(o.law) && o.left === R.LAWTUNE.partner), 'each expects one law');
   const L = copy(S), x = R.laws.open(L).find(x => x.by.length && !R.laws.why(L, x.law, x.to)); for (let i = 0; i < 6; i++) R.tick(L); L.coins = 400; R.luck = (r => () => 0)(R.luck); ok(R.laws.lay(L, x.law, x.to), 'laid'); while (L.bill) R.tick(L); R.luck = LUCK; R.tick(L); ok(L.owed.find(o => o.party === x.by[0]).left >= R.LAWTUNE.partner - 1, 'who got it waits anew');
   const gone = []; for (let i = 0; i < 50; i++) for (const e of R.tick(S)) if (e.type === 'gov-walk') gone.push(e.party); ok(gone.length >= 1 && gone.every(p => !S.gov.includes(p)) && !S.govWait, 'who got nothing walks out, and you may form anew at once');
+  { const W = game(6); R.gov.form(W, IDS.slice(0, 2)); const ev = []; let ok1 = true; for (let i = 0; i < 50; i++) for (const e of R.tick(W)) { if (/^gov-w/.test(e.type)) ev.push([e, i]); } for (const [e, i] of ev) if (e.type === 'gov-walk') ok1 = ok1 && ev.some(([w, j]) => w.type === 'gov-warn' && w.party === e.party && i - j >= R.LAWTUNE.warn - 1) && Number.isFinite(e.seats) && typeof e.held === 'boolean'; ok(ev.some(x => x[0].type === 'gov-walk') && ok1, 'nobody walks out without a warning half a year before');
+    const w = R.gov.waits(copy(S0(6))); ok(w.length === 2 && w[0].left <= w[1].left && w.every(x => x.law && !x.warned), 'what the partners wait for'); }
+  // At low trust there is always something to do: any government or none, any chest, also when nobody wants anything
+  let stuck = []; for (let g = 1; g <= 12; g++) for (const set of [[], IDS.slice(0, 1), IDS.slice(1, 3), IDS.slice(0, 4), IDS]) for (const t of [6, 17, 21, 34]) for (const c of [-900, 0, 300]) for (const mute of [0, 1]) { const S = game(g); if (set.length) R.gov.form(S, set); S.trust = t; S.coins = c; if (mute) { for (const p of IDS) for (const l of R.LAWS) S.parties[p].stance[l.id] = null; R.gov.write(S, true); }
+    const x = R.laws.open(S).find(x => !R.laws.why(S, x.law, x.to)); if (!x || !R.laws.lay(S, x.law, x.to)) { stuck.push([g, set.length, t, c, mute]); continue; } R.luck = () => 0; let ev = [], n = 0; while (S.bill && n++ < 40) ev.push(...R.tick(S)); R.luck = LUCK; if (!ev.some(e => e.type === 'law-pass')) stuck.push([g, set.length, t, c, mute, ev.map(e => e.type).filter(t => /law/.test(t)).join()]); }
+  ok(!stuck.length, 'low trust, always something to do: ' + stuck.length + ' ' + JSON.stringify(stuck.slice(0, 6)));
   const V = game(7); R.gov.form(V, IDS.slice(0, 3)); let ev = [], n = 0; while (R.vote.due(V) !== 'vote') { ev.push(...month(V)); n++; } const was = JSON.stringify(V); ok(n === R.VOTETUNE.first && ev.filter(e => e.type === 'campaign').length === 1 && ev.filter(e => e.type === 'election').length === 1 && !month(V).length && JSON.stringify(V) === was, 'a campaign, then a day that waits for the count'); R.vote.count(V); ok(month(V) && JSON.stringify(V) !== was, 'then it goes on');
 });
 
@@ -279,7 +286,7 @@ check('save and reload, the same luck', () => {
   }
   ok(held > 5, 'hearings: ' + held); const best = R.save.best(); R.save.write(game()); ok(best > 0 && R.save.best() === best, 'a new reign keeps the best ever'); R.save.clear(); ok(R.save.read() === null && R.save.best() === best, 'cleared');
   { // a reign of version 4 goes on, without what this version doesn't know, and with its next election still to come
-    const O = game(4); R.gov.form(O, IDS.slice(0, 2)); run(O, 100); for (const f of ['tour', 'pledge', 'terms', 'nextVote', 'votes', 'votesWas']) delete O[f]; O.v = 4; O.owed = []; O.areas[0].projects = [{ kind: 'nursery', left: 0, pop: null }, { kind: 'homes', left: 0, pop: null }]; localStorage.setItem('itr_save', JSON.stringify({ v: 4, S: O }));
+    const O = game(4); R.gov.form(O, IDS.slice(0, 2)); run(O, 100); for (const f of ['tour', 'pledge', 'terms', 'nextVote', 'votes', 'votesWas', 'move', 'moveWait', 'moved', 'strike', 'talked']) delete O[f]; O.v = 4; O.owed = []; O.areas[0].projects = [{ kind: 'nursery', left: 0, pop: null }, { kind: 'homes', left: 0, pop: null }]; localStorage.setItem('itr_save', JSON.stringify({ v: 4, S: O }));
     const S = R.save.read(); ok(S && S.v === 5 && S.year === O.year && S.coins === O.coins && S.areas[0].projects.length === 1 && S.owed.length === S.gov.length && !R.vote.due(S), 'an older reign goes on'); if (S) { let n = 0; for (let i = 0; i < 60; i++) if (R.tick(S).some(e => e.type === 'election')) n++; ok(n >= 1 && Number.isFinite(S.coins), 'and votes'); ok(R.save.write(S) && R.save.read(), 'and is saved as a new one'); }
     const U = game(5); U.areas[0].projects = [{ kind: 'moose', left: 0, pop: null }]; run(U, 3); ok(U.areas.every(a => KEYS.every(k => Number.isFinite(a.pops[k].n) && Number.isFinite(R.pops.goal(U, a, k)))), 'an unknown building gives nothing');
   }
@@ -327,7 +334,7 @@ check('10 the end', () => {
 
 check('events and history', () => {
   const types = new Set(['project-start', 'project-done', 'grow', 'shrink', 'moving', ...KEYS.flatMap(k => ['up', 'down', 'more', 'less'].map(x => `pop-${x}-${k}`)), 'chest-low', 'chest-full', 'debt-start', 'debt-out', 'bank-no', 'state-grows', 'streak', 'open-new', 'ask', 'ask-yes', 'ask-no', 'mood-up', 'mood-down', 'idle', 'change']);
-  const fresh = ['nation-low', 'nation-normal', 'nation-high', 'law-lay', 'law-read', 'law-pass', 'law-fell', 'law-dropped', 'hearing', 'promise', 'promise-kept', 'promise-broken', 'gov-new', 'gov-walk', 'campaign', 'pledge', 'election', 'trust-low', 'trust-lost', 'trust-back']; for (const t of ['tax-low', 'tax-normal', 'tax-high', ...fresh]) types.add(t);
+  const fresh = ['nation-low', 'nation-normal', 'nation-high', 'law-lay', 'law-read', 'law-pass', 'law-fell', 'law-dropped', 'hearing', 'promise', 'promise-kept', 'promise-broken', 'gov-new', 'gov-walk', 'gov-warn', 'campaign', 'pledge', 'election', 'move-start', 'move-grow', 'move-turn', 'move-won', 'move-home', 'strike', 'strike-over', 'trust-low', 'trust-lost', 'trust-back']; for (const t of ['tax-low', 'tax-normal', 'tax-high', ...fresh]) types.add(t);
   let s = 7; const r = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296, seen = new Set();
   for (let g = 0; g < 40; g++) {
     const S = game(g);
@@ -367,7 +374,7 @@ check('the ticker filter', () => {
         const a = S.areas[Math.floor(rnd() * 25)], [l, c] = CHOICES[Math.floor(rnd() * 9)], ev = R.pull(S, l === 'tax' ? null : a.id, l, c).events;
         ok(F(ev, S).length === ev.length, 'replies pass'); if (ev[0] && ev[0].area) named[a.id] = S.year * 12 + S.month;
       }
-      const ev = R.tick(S), now = S.year * 12 + S.month, out = F(ev, S).filter(x => !/^(chest|debt|trust|campaign|election)/.test(x.type));
+      const ev = R.tick(S), now = S.year * 12 + S.month, out = F(ev, S).filter(x => !/^(chest|debt|trust|campaign|election|move|strike)/.test(x.type));
       if (!out.length) continue;
       ok(out.length === 1 && now - last >= 2, 'one unasked line in two months'); last = now; if (/many/.test(out[0].type)) many++;
       if (out[0].area) { ok(!(now - named[out[0].area] < 6), 'not named twice within six'); named[out[0].area] = now; }

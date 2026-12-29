@@ -467,6 +467,11 @@ R.lines = {
     "Trust creeps back. Don't startle it.",
     "Your word is worth something again."
   ],
+  'gov-warn': [
+    "{party} eyed the door, Ruler.",
+    "{law}: a partner checked the clock.",
+    "{party} buttoned a coat. Just in case."
+  ],
   'gov-walk': [
     "{party} walked out, Ruler.",
     "{party} took their coats and left.",

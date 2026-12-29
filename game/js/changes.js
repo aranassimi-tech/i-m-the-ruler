@@ -1,6 +1,21 @@
 var R = globalThis.R = globalThis.R || {};
 // What's new, newest first. b = build, d = date.
 R.changes = [
+  { b: 16, d: '2026-12-29', items: [
+    'Added: movements. A group nobody speaks for gathers behind a law. The banner shows who, which law and how long.',
+    'Added: tap the banner to answer: lay the law, promise it, talk them down or wait. Every answer shows its price.',
+    'Added: three warnings. The horn on the banner calls twice, the last time a card comes up.',
+    'Added: strikes. See since when, what it costs a month and when it ends.',
+    'Added: in the house, the law a movement wants wears its faces and a red ring.',
+    'Added: after the count, the three biggest reasons for your seats, and one thing to do next. Tap it to go there.',
+    'Added: a card when a partner is about to leave, half a year before, and when one walks out.',
+    'Added: the parties\' wagons, the crowds and the strikes on the map.',
+    'Changed: a pledge shows what its law will cost.',
+    'Changed: clearer words under trust: No winner (the biggest party is not with you) and Too many (more partners than you need).',
+    'Changed: who likes a law and who lives better by it look different: faces on the scale, gold gauges below.',
+    'Fixed: no empty pledge card when every partner has left. You form a government first.',
+    'Fixed: five party signs under the scale fit on small phones.',
+  ] },
   { b: 15, d: '2026-12-29', items: [
     'Added: elections. Everybody votes, with the years behind them, and the seats change.',
     'Added: election night, landskap by landskap from the north. A tap makes it faster, another shows the result.',

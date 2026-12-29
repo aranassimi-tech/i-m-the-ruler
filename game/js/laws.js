@@ -8,7 +8,7 @@ const lawOf = id => R.LAWS.find(l => l.id === id), now = (S, l) => l.steps[S.law
 const remember = (S, f) => { for (const a of S.areas) { for (const k of KEYS()) { const x = f(k); if (x) R.pops.remember(a, k, x); } a.mood = R.mood.of(a); } };
 const trust = (S, x) => { S.trust = clamp(S.trust + x, T().trust.min, T().trust.max); };
 // How much of a reading a month brings: slower with less trust, a crawl below `low`
-const low = (S, x) => S.trust < T().rally.from && R.gov.united(S, x); // a way back: what the whole government wants
+const low = (S, x) => { if (S.trust >= T().rally.from) return false; if ((S.bill && S.bill.back && same(S.bill, x.law, x.to)) || R.gov.united(S, x)) return true; const b = R.gov.back(S); return !!b && same(b, x.law, x.to); }; // a way back
 const pace = t => (0.5 + t / 100) * (t < T().trust.low ? T().crawl : 1) / T().reading;
 
 // What a step means to each kind, for the card when it passes, falls or is dropped: { kind: { like, living } }
@@ -21,7 +21,7 @@ function stand(S, b) {
 }
 // The law once this passes: a new step, or the old one renewed and a bit dearer each time
 const passed = (S, law, to) => ({ at: to, age: 0, times: S.law[law].at === to ? S.law[law].times + 1 : 0 });
-const speed = (S, x, t) => t < T().rally.from && R.gov.united(S, x) ? (0.5 + t / 100) * T().rally.pace / T().reading : pace(t); // no crawl for the way back
+const speed = (S, x, t) => t < T().rally.from && low(S, x) ? (0.5 + t / 100) * T().rally.pace / T().reading : pace(t); // no crawl for the way back
 // One reading is won; the third makes it law
 function through(S, ev) {
   const b = S.bill, back = low(S, b), change = news(S, b); b.p = 0; if (back && b.step < 2) trust(S, T().rally.read); if (++b.step < 3) return ev.push({ type: 'law-read', area: null, law: b.law });
@@ -31,11 +31,12 @@ function through(S, ev) {
 }
 
 R.laws = {
-  open: S => S.gov.length ? R.gov.opens(S, S.gov) : [], // [{ law, to, by: [party] }]
+  open: S => R.gov.opens(S, S.gov), // [{ law, to, by: [party] }]
   // 'over', 'shut' (nobody in the government asks for it), 'busy' (another bill), 'trust' (below `lost` only what all partners want, or what you promised), 'coins' (not enough for its price, or past the bank's line), or null
   why(S, law, to) {
     if (S.over) return 'over'; if (!this.open(S).some(x => same(x, law, to))) return 'shut'; if (S.bill) return 'busy';
-    if (S.trust < T().trust.lost && !S.owed.some(o => o.promise && same(o, law, to)) && !R.gov.united(S, { law, to })) return 'trust';
+    if (S.trust < T().trust.lost && !S.owed.some(o => o.promise && same(o, law, to)) && !low(S, { law, to })) return 'trust';
+    if (low(S, { law, to })) return null; // always one thing you can do, also when the bank says no
     const price = this.price(S, law, to); return (price && S.coins < price) || (S.coins < R.TUNE.credit && this.coins(S, law, to) < 0) ? 'coins' : null;
   },
   // Seats for and against (a governing one counts double) and clout for and against -> 0..1: the chance that a reading goes through without a hearing
@@ -59,7 +60,7 @@ R.laws = {
   // On the table -> { events }, or false when it can't be (ask why)
   lay(S, law, to) {
     if (this.why(S, law, to)) return false; S.coins -= this.price(S, law, to);
-    S.bill = { law, to, step: 0, p: 0, stuck: 0, odds: this.odds(S, law, to) }; S.quiet = 0; return { events: [{ type: 'law-lay', area: null, law, to }] };
+    S.bill = { law, to, back: low(S, { law, to }), step: 0, p: 0, stuck: 0, odds: this.odds(S, law, to) }; S.quiet = 0; return { events: [{ type: 'law-lay', area: null, law, to }] };
   },
   // The answer to a hearing: 'mend', 'promise', 'force' or 'wait' -> { events }, or false when it can't be done
   answer(S, how) {
@@ -77,15 +78,16 @@ R.laws = {
   tick(S) {
     const t = T(), ev = []; for (const id in S.law) S.law[id].age++;
     const mine = o => !o.promise && S.bill && (S.programme[o.party] || []).includes(S.bill.law) && R.gov.step(S, o.party, S.bill.law) === S.bill.to; // while its law is on the table a partner waits
+    for (const o of S.owed) if (!o.promise && !mine(o) && o.left === t.warn + 1) ev.push({ type: 'gov-warn', area: null, party: o.party, law: o.law, to: o.to, left: t.warn });
     for (const o of S.owed) if (!mine(o) && --o.left <= 0 && o.promise) {
       ev.push({ type: 'promise-broken', area: null, law: o.law, group: o.group }); trust(S, -t.broken);
       if (lawOf(o.law).steps[o.to] && S.law[o.law].at !== o.to) { const f = R.gov.feel(S, o.law, o.to); remember(S, k => -Math.max(0, f[k]) * t.brokenMood); }
     }
-    for (const o of S.owed) if (o.left <= 0 && !o.promise && S.gov.includes(o.party)) { S.gov = S.gov.filter(p => p !== o.party); S.govWait = 0; ev.push({ type: 'gov-walk', area: null, party: o.party, law: o.law }); } // it waited long enough; you may form anew at once
+    for (const o of S.owed) if (o.left <= 0 && !o.promise && S.gov.includes(o.party)) { S.gov = S.gov.filter(p => p !== o.party); S.govWait = 0; ev.push({ type: 'gov-walk', area: null, party: o.party, law: o.law, to: o.to, seats: S.seats[o.party], held: sum(S.gov, p => S.seats[p]) >= R.VOTETUNE.seats / 2 }); } // it waited long enough; you may form anew at once
     S.owed = S.owed.filter(o => o.left > 0);
     const b = S.bill; if (!b || S.hearing) return ev;
     if (!this.open(S).some(x => same(x, b.law, b.to))) { S.bill = null; ev.push({ type: 'law-dropped', area: null, law: b.law, to: b.to, passed: false, pops: news(S, b) }); return ev; }
-    b.odds = this.odds(S, b.law, b.to); if ((b.p += speed(S, b, S.trust)) < 1) return ev;
+    b.odds = this.odds(S, b.law, b.to); if ((b.p += speed(S, b, S.trust)) < 1 || (R.vote && R.vote.due(S))) return ev; // no reading in the month of a campaign or an election
     const lost = R.luck(S) >= b.odds; if (lost) S.hearing = stand(S, b);
     if (S.hearing) { b.p = 1; if (!low(S, b)) trust(S, -t.stood); ev.push({ type: 'hearing', area: null, law: b.law, group: S.hearing.group }); } else through(S, ev);
     return ev;

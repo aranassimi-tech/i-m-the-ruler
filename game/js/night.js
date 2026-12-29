@@ -108,22 +108,30 @@ var R = globalThis.R = globalThis.R || {};
     put(q('.score'), order().map(p => { const d = a ? old ? Math.round(a.shares[p] * 100) - Math.round(old[p] * 100) : 0 : end ? N.res.seats[p] - (N.res.seatsWas[p] || 0) : 0; return `<span class="${S.gov.includes(p) ? 'own' : ''}" data-party="${p}" aria-label="${esc(R.parties.name(S, p))} ${a ? pct(a.shares[p]) : n[p] + ' seats'}${old ? ', last time ' + pct(old[p]) : ''}">${R.partySign(p, 30)}<b>${a ? pct(a.shares[p]) : n[p]}</b><small class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d ? R.icon(d > 0 ? 'up' : 'down', 7) + Math.abs(d) : a || end ? '\u00b10' : ''}</small></span>`; }).join(''));
   }
   function verdict() {
-    const held = N.res.held; el.classList.add(held ? 'held' : 'lost'); N.see = null; told();
+    const held = N.res.held; el.classList.add(held ? 'held' : 'lost'); N.see = null; told(); reasons();
   }
   function told() { const held = N.res.held, n = N.count.gov; put(q('.call'), `<span class="crown">${R.trustCrown(held ? 4 : 0, 46)}</span><span class="tell v"><b>${held ? 'Your government holds' : 'Your government falls short'}</b><em><u>${n}</u>${R.icon('crown', 16)}<u class="them">${100 - n}</u></em></span>`); }
+  // Why: the three that moved most, each a kind, its reason and the seats it gave or took. Then one thing to do now; a tap goes there
+  const WHY = { mood: ['Mood', () => R.icon('heart', 18)], tired: ['Tired', () => R.icon('glass', 18)], pledge: ['Pledge', () => R.lawArt('ribbon', 20)], law: ['Laws', () => R.lawArt('gavel', 20)], tour: ['Tour', () => R.house.pic('horn', 16)] };
+  function reasons() {
+    const l = (N.res.why || []).filter(x => WHY[x.why] && Math.round(x.seats)), n = N.res.next, law = n && n.law && R.LAWS.find(x => x.id === n.law), head = k => R.figure(k + 'Head', 30), name = k => R.POPS.find(p => p.id === k).name; if (!l.length && !n) return;
+    put(q('.because'), l.map(x => `<span class="${x.seats > 0 ? 'win' : 'loss'}" role="img" aria-label="${esc(name(x.kind))}, ${WHY[x.why][0]}, ${R.signed(x.seats)} seats">${head(x.kind)}<i>${WHY[x.why][1]()}<em>${WHY[x.why][0]}</em></i><b>${R.signed(x.seats)}${R.house.pic('seat', 14)}</b></span>`).join('')); q('.because').hidden = !l.length;
+    if (n) put(q('.then'), n.do === 'form' ? `${R.icon('people', 26)}<span class="signs">${n.set.map(p => R.partySign(p, 24)).join('')}</span>` : law ? `${R.lawIcon(law.id, 30)}<span><b>${esc(law.name)}</b><em>${esc(law.steps[n.to].name)}</em></span>${head(n.kind)}` : `${R.figure(n.kind + 'Head', 34)}<span><b>${esc(name(n.kind))}</b></span>${R.icon(R.pops.nation(S, n.kind).face, 22)}`);
+    if (n) { q('.then').hidden = false; q('.then').setAttribute('aria-label', n.do === 'form' ? 'Form a government' : law ? esc(law.name) : esc(name(n.kind))); } size(); // the panel grew: the map ends higher
+  }
   function finish() { el.classList.add('done'); q('.ok').disabled = false; }
   function pick(id) { // after the verdict: the votes of one landskap
     N.see = id && N.see !== id ? id : null; if (N.see) put(q('.call'), `<span class="crown">${R.icon('people', 40)}</span><span class="tell"><b>${esc(R.area(S, N.see).name)}</b><em>${N.plan.at[N.see].voted ? `${R.icon('people', 16)}${pct(N.plan.at[N.see].voted)}` : ''}</em></span>`); else told(); score();
   }
   function tap(e) {
-    if (!N) return; if (e.target.closest('.ok')) { if (N.t >= N.plan.end) close(); return; } if (e.target.closest('.fast')) return R.night.skip();
+    if (!N) return; if (e.target.closest('.ok')) { if (N.t >= N.plan.end) close(); return; } if (e.target.closest('.then')) { if (N.t >= N.plan.end) close(N.res.next); return; } if (e.target.closest('.fast')) return R.night.skip();
     if (N.t >= N.plan.verdict) { const b = R.$('#map').getBoundingClientRect(), y = e.clientY; pick(y > N.sky && y < N.low && R.map && R.map.hit ? R.map.hit(e.clientX - b.left, y - b.top) : null); return; }
     if (N.speed === 1) N.speed = 2; else R.night.skip(); // a tap doubles the speed, another goes to the end
   }
   function size() { const h = el.clientHeight, t = parseFloat(getComputedStyle(el).paddingTop) || 0; N.top = t; N.low = q('.under').offsetTop; document.body.style.setProperty('--low', h - N.low + 'px'); /* the map ends where the panel begins */ N.sky = Math.min(t + Math.round(h * 0.4), t + el.clientWidth * 0.86); }
-  function close() {
+  function close(go) {
     const d = N.done, n = N; cancelAnimationFrame(N.raf); removeEventListener('resize', size); N = null; delete S.night; el.classList.add('gone'); document.body.classList.remove('night'); document.body.style.removeProperty('--low'); if (R.map && R.map.dusk) R.map.dusk(false); if (R.$('#bar')) R.$('#bar').inert = false;
-    const e = el; setTimeout(() => e.remove(), 320); game('free', 'night'); game('save'); if (d) d(n.res);
+    const e = el; setTimeout(() => e.remove(), 320); game('free', 'night'); game('save'); if (d) d(n.res, go);
   }
 
   // ---- the campaign: one pledge ----
@@ -133,10 +141,10 @@ var R = globalThis.R = globalThis.R || {};
     d.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="Campaign"><div class="rally"><span class="flags">${S.gov.map(p => `<i>${R.partySign(p, 30)}</i>`).join('')}</span>${yours}<span class="folk0"></span></div><div class="owe"></div><div class="vows">${open.map((x, i) => `<button class="vow" data-i="${i}" aria-pressed="false" aria-label="${x.to === S.law[x.law].at ? 'Renew ' : ''}${esc(law(x.law).name)}: ${esc(law(x.law).steps[x.to].name)}">${R.lawIcon(x.law, 30)}<span><b>${esc(law(x.law).name)}</b><em>${esc(law(x.law).steps[x.to].name)}</em></span></button>`).join('')}</div><div class="foot2"><button class="none" aria-label="No pledge">${R.icon('close', 18)}</button><button class="ok" aria-label="Pledge" disabled>${R.lawArt('ribbon', 34)}${R.icon('check', 24)}</button></div></div>`;
     put($('.mine i'), R.icon('crown', 12));
     const show = () => {
-      const f = at && R.gov.feel(S, at.law, at.to), T = R.LAWTUNE; for (const b of d.querySelectorAll('.vow')) { const on = open[b.dataset.i] === at; b.classList.toggle('in', on); b.setAttribute('aria-pressed', on); }
+      const f = at && R.gov.feel(S, at.law, at.to), T = R.LAWTUNE, price = at && Math.round(R.laws.price(S, at.law, at.to)); for (const b of d.querySelectorAll('.vow')) { const on = open[b.dataset.i] === at; b.classList.toggle('in', on); b.setAttribute('aria-pressed', on); }
       if (!$('.folk0').firstChild) $('.folk0').innerHTML = R.POPS.map(p => `<span data-pop="${p.id}">${R.figure(p.id, 62)}<b></b></span>`).join('');
       for (const e of d.querySelectorAll('.folk0 span')) { const v = f ? f[e.dataset.pop] : 0, n = Math.min(3, Math.ceil(Math.abs(v))); e.className = v > 0.01 ? 'win' : v < -0.01 ? 'lose' : f ? 'cold' : ''; e.style.setProperty('--n', n); put(e.querySelector('b'), Math.abs(v) > 0.01 ? R.icon(v > 0 ? 'up' : 'down', 8).repeat(n) : ''); e.setAttribute('aria-label', R.POPS.find(p => p.id === e.dataset.pop).name + (v > 0.01 ? ' for' : v < -0.01 ? ' against' : '')); }
-      put($('.owe'), at ? `<span>${R.lawArt('ribbon', 24)}${R.icon('glass', 17)}<b>${T.promise}</b></span><span>${R.icon('check', 13)}${R.trustCrown(3, 20)}<b class="up">${R.signed(T.kept)}</b></span><span>${R.icon('close', 12)}${R.trustCrown(1, 20)}<b class="down">${R.signed(-T.broken)}</b></span>` : ''); $('.ok').disabled = !at; $('.ok').classList.toggle('go', !!at);
+      put($('.owe'), at ? `<span>${R.lawArt('ribbon', 24)}${R.icon('glass', 17)}<b>${T.promise}</b></span><span>${R.icon('check', 13)}${R.trustCrown(3, 20)}<b class="up">${R.signed(T.kept)}</b></span><span>${R.icon('close', 12)}${R.trustCrown(1, 20)}<b class="down">${R.signed(-T.broken)}</b></span><span class="fee">${R.icon('chest', 20)}${price ? `<b class="down">${R.signed(-price)}</b>` : '<b>\u00b10</b>'}</span>` : ''); $('.ok').disabled = !at; $('.ok').classList.toggle('go', !!at);
     };
     const end = x => { sent = true; delete S.night; d.classList.add('gone'); setTimeout(() => { d.remove(); game('free', 'campaign'); game('save'); if (done) done(x); }, 300); };
     d.onclick = e => { const b = e.target.closest('button'); if (!b || sent || performance.now() - born < 350) return; if (b.dataset.i) { const x = open[b.dataset.i]; at = at === x ? null : x; show(); } else if (b.className === 'none') end(null); else if (at) { const r = R.vote.pledge(S, at.law, at.to); if (!r) return; if (r.events) game('say', r.events); end(at); } };
@@ -147,7 +155,7 @@ var R = globalThis.R = globalThis.R || {};
     play(res, done) {
       if (N) return; S = R.game.S; S.night = res; game('hold', 'night'); game('save'); if (R.sheet) R.sheet.close(); if (R.folk && R.folk.close0) R.folk.close0(); if (R.house) R.house.close(true);
       el = document.createElement('section'); el.id = 'night'; el.setAttribute('aria-label', 'Election night'); const own = !(R.map && R.map.dusk);
-      el.innerHTML = `${own ? '<div class="dark"></div>' : ''}<canvas aria-hidden="true"></canvas><b class="year">${S.year}</b>${R.parties.proven(S) ? '' : `<span class="open1" role="img" aria-label="Unchecked">${R.icon('stamp', 26)}</span>`}${yours}<div class="under"><div class="call" aria-live="polite"><span class="tell"><b>Election night</b></span></div><div class="score"></div><div class="foot1"><button class="fast" aria-label="To the result">${R.icon('play3', 22)}</button><button class="ok go" aria-label="Go on" disabled>${R.icon('check', 24)}</button></div></div>`;
+      el.innerHTML = `${own ? '<div class="dark"></div>' : ''}<canvas aria-hidden="true"></canvas><b class="year">${S.year}</b>${R.parties.proven(S) ? '' : `<span class="open1" role="img" aria-label="Unchecked">${R.icon('stamp', 26)}</span>`}${yours}<div class="under"><div class="call" aria-live="polite"><span class="tell"><b>Election night</b></span></div><div class="score"></div><div class="because" hidden></div><div class="foot1"><button class="then" hidden></button><button class="fast" aria-label="To the result">${R.icon('play3', 22)}</button><button class="ok go" aria-label="Go on" disabled>${R.icon('check', 24)}</button></div></div>`;
       R.$('#app').appendChild(el); put(q('.mine i'), R.icon('crown', 12)); document.body.classList.add('night'); if (R.$('#bar')) R.$('#bar').inert = true;
       const P = plan(S, res), cv = q('canvas'); N = { res, done, plan: P, men: P.seats.map(x => ({ ...x, on: false, k: 0 })), t: 0, speed: 1, last: performance.now(), lit: [], signs: !(R.map && R.map.light), cv, g: cv.getContext('2d'), count: { gov: 0, all: 0, by: {} }, calm: matchMedia('(prefers-reduced-motion: reduce)').matches };
       size(); addEventListener('resize', size); el.onclick = tap; if (!own) R.map.dusk(true); if (R.map && R.map.scrollTo) R.map.scrollTo(P.calls[0].id, N.calm); place(); N.raf = requestAnimationFrame(frame);

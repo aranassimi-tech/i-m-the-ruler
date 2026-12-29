@@ -92,10 +92,10 @@ var R = globalThis.R = globalThis.R || {};
   }
 
   // What trust is made of, each part by its name
-  const PART = { seat: 'Seats', horn: 'Voices', shake: 'Agree', heart: 'Mood', cup: 'Big party', people: 'Spare', chest: 'Debt' };
+  const PART = { seat: 'Seats', horn: 'Voices', shake: 'Agree', heart: 'Mood', cup: 'No winner', people: 'Too many', chest: 'Debt' };
   const parts = w => `<div class="parts" role="img" aria-label="${w.parts.filter(p => Math.round(p.points)).map(p => PART[p.icon] + ' ' + R.signed(p.points)).join(', ')}">${w.parts.filter(p => Math.round(p.points)).map(p => `<span class="${p.points < 0 ? 'minus' : ''}" style="flex-grow:${Math.abs(p.points).toFixed(1)}"><b>${pic(p.icon, 15)}<small>${R.signed(p.points)}</small></b><em>${PART[p.icon] || ''}</em></span>`).join('')}</div>`;
   // Living is what they HAVE: gold bars and a number. How they like it is on the scale: figures and faces
-  const lives = f => `<div class="have0"><em>${pic('gauge', 12)}Living</em><div class="lives">${R.POPS.map(x => { const v = Math.round(f(x.id)); return `<span class="${v ? v > 0 ? 'up' : 'down' : 'off'}" aria-label="${esc(x.name)} living ${R.signed(v)}">${R.figure(x.id + 'Head', 30)}${v ? `<b><small>${R.signed(v)}</small></b>` : ''}</span>`; }).join('')}</div></div>`;
+  const lives = f => `<div class="have0"><em>${pic('gauge', 12)}Living</em><div class="lives">${R.POPS.map(x => { const v = Math.round(f(x.id)); return `<span class="${v ? v > 0 ? 'up' : 'down' : 'off'}" aria-label="${esc(x.name)} living ${R.signed(v)}"><s><u style="height:${Math.min(100, 20 + 10 * Math.abs(v))}%"></u>${v ? `<small>${R.signed(v)}</small>` : ''}</s>${R.figure(x.id + 'Head', 20)}</span>`; }).join('')}</div></div>`;
 
   // ---- law steps ----
   // Only R.laws.open says what is open. A shut step can still have a party that would open it: one that asks for it now
@@ -103,7 +103,7 @@ var R = globalThis.R = globalThis.R || {};
   // The three steps of a law as dots: lit is now, gold can be laid, a sign means that party would open it
   function dots(l, open, signs) {
     const now = S.law[l.id].at;
-    return `<span class="dots">${l.steps.map((s, i) => { const o = open.some(x => x.law === l.id && x.to === i), near = Math.abs(i - now) === 1, who = signs && near && !o && opener(l.id, i), run = S.bill && S.bill.law === l.id && S.bill.to === i; return `<i class="${i === now ? o ? 'now renew' : 'now' : o ? 'open' : near ? 'shut' : 'far'}${run ? ' run' : ''}">${who ? sign(who, 20) : i === now && o ? again(signs ? 12 : 9) : ''}</i>`; }).join('')}</span>`;
+    return `<span class="dots">${l.steps.map((s, i) => { const o = open.some(x => x.law === l.id && x.to === i), near = Math.abs(i - now) === 1, who = signs && near && !o && opener(l.id, i), run = S.bill && S.bill.law === l.id && S.bill.to === i; return `<i class="${i === now ? o ? 'now renew' : 'now' : o ? 'open' : near ? 'shut' : 'far'}${run ? ' run' : ''}${signs && R.move && S.move && S.move.law === l.id && S.move.to === i ? ' want2' : ''}">${who ? sign(who, 20) : i === now && o ? again(signs ? 12 : 9) : ''}</i>`; }).join('')}</span>`;
   }
   // An old law can be taken again: the step it stands on is open. Its dot is worn, with a round arrow
   const isNew = (l, i) => i === S.law[l].at, again = h => pic('again', h);
@@ -112,11 +112,12 @@ var R = globalThis.R = globalThis.R || {};
 
   // ---- the four faces of the panel ----
   function laws() {
+    const mob = R.crowd ? R.crowd.bar(S) : '', want = R.move && S.move; el.classList.toggle('crowded', !!mob);
     const open = R.laws.open(S), b = S.bill, l = b && lawOf(b.law), men = [0, 1].flatMap(i => S.gov.map(p => crew(p)[i])).filter((k, i, l) => k && l.indexOf(k) === i).slice(0, 7);
     put(q('.pane'), `<button class="table${b ? '' : ' bare'}" ${b ? `data-law="${b.law}" data-to="${b.to}"` : 'tabindex="-1"'} aria-label="${b ? `${esc(l.name)}, ${esc(l.steps[b.to].name)}, reading ${b.step + 1} of 3, ${Math.round(b.odds * 100)}%` : 'The table is empty'}"><span class="men">${men.map(k => R.figure(k + 'Head', 32)).join('')}</span>` +
       `<span class="top0">${b ? `${law0(b.law, 40)}<span class="nm"><b>${esc(l.name)}</b><em>${isNew(b.law, b.to) ? again(12) : ''}${esc(l.steps[b.to].name)}</em></span>${b.stuck ? `<span class="stuck">${R.icon('glass', 14).repeat(b.stuck)}</span>` : ''}${readings(b)}<small>${Math.round(b.odds * 100)}%</small>` : R.lawArt('gavel', 40)}</span></button>` +
       (whyOn ? `<div class="why0">${parts(R.gov.worth(S, S.gov))}</div>` : '') +
-      `<div class="laws">${R.LAWS.map(l => { const o = open.filter(x => x.law === l.id); return `<button class="law${o.length ? ' can' : ''}${fresh.some(x => x.startsWith(l.id + ':')) ? ' fresh0' : ''}${S.law[l.id].age > (R.LAWTUNE.old || 72) ? ' worn' : ''}" data-law="${l.id}" aria-label="${esc(l.name)}, ${esc(l.steps[S.law[l.id].at].name)}">${law0(l.id, 34)}<em>${esc(l.name)}</em>${dots(l, open, true)}</button>`; }).join('')}</div>`);
+      mob + `<div class="laws">${R.LAWS.map(l => { const o = open.filter(x => x.law === l.id); return `<button class="law${o.some(x => !/trust|coins/.test(R.laws.why(S, x.law, x.to) || '')) ? ' can' : ''}${fresh.some(x => x.startsWith(l.id + ':')) ? ' fresh0' : ''}${S.law[l.id].age > (R.LAWTUNE.old || 72) ? ' worn' : ''}${want && want.law === l.id ? ' want1' : ''}" data-law="${l.id}" aria-label="${esc(l.name)}, ${esc(l.steps[S.law[l.id].at].name)}">${law0(l.id, 34)}<em>${esc(l.name)}</em>${dots(l, open, true)}${R.crowd ? R.crowd.head(S, l.id, undefined, 20) : ''}</button>`; }).join('')}</div>`);
     put(q('.foot'), `<button class="x" aria-label="Close">${R.icon('close', 16)}</button><button class="togov" aria-label="Government">${S.gov.length ? S.gov.map(p => { const o = (S.owed || []).find(o => !o.promise && o.party === p); return o && o.left <= 12 ? `<span class="late">${sign(p, 32)}<i>${R.icon('glass', 13)}${Math.max(0, o.left)}</i></span>` : sign(p, 32); }).join('') + `<span class="trust">${crown(26)}</span>` : R.icon('people', 30)}</button>`);
   }
   function builder() {
@@ -131,11 +132,11 @@ var R = globalThis.R = globalThis.R || {};
 
   function law() {
     const l = lawOf(at.law), now = S.law[l.id].at, p = R.laws.preview(S, l.id, at.to), why = R.laws.why(S, l.id, at.to), run = S.bill && S.bill.law === l.id && S.bill.to === at.to, open = R.laws.open(S), who = opener(l.id, at.to);
-    const pan = d => R.POPS.map(x => [x.id, p.pops[x.id].like * d]).filter(x => x[1] > 0.01).sort((x, y) => y[1] - x[1]), side = (d, c) => { const L = pan(d), tall = el.clientHeight > 640, n = L.length > 4 ? tall ? 66 : 40 : L.length > 2 ? tall ? 82 : 52 : tall ? 118 : 64; return `<div class="pan ${c}"><span class="ps">${ids().filter(y => p.parties[y] * d > 0).map(y => `<i class="${S.gov.includes(y) ? 'inn' : ''}">${sign(y, 22)}</i>`).join('')}</span><span class="crowd0">${L.map(([k, v]) => R.figure(k, Math.round(n + 6 * Math.min(4, v)))).join('')}</span><u>${R.icon(c === 'for' ? 'happy' : 'sulk', 17)}</u></div>`; };
+    const pan = d => R.POPS.map(x => [x.id, p.pops[x.id].like * d]).filter(x => x[1] > 0.01).sort((x, y) => y[1] - x[1]), side = (d, c) => { const L = pan(d), tall = el.clientHeight > 640, n = L.length > 4 ? tall ? 66 : 40 : L.length > 2 ? tall ? 82 : 52 : tall ? 118 : 64; return `<div class="pan ${c}"><span class="ps">${ids().filter(y => p.parties[y] * d > 0).map(y => `<i class="${S.gov.includes(y) ? 'inn' : ''}">${sign(y, 22)}</i>`).join('')}</span><span class="crowd0">${L.map(([k, v]) => `<i>${R.figure(k, Math.round(n + 6 * Math.min(4, v)))}${R.icon(c === 'for' ? 'happy' : 'sulk', 18)}</i>`).join('')}</span><u>${c === 'for' ? 'Likes' : 'Dislikes'}</u></div>`; };
     put(q('.scale .pans'), side(-1, 'against') + side(1, 'for')); put(q('.scale .post b'), Math.round(p.odds * 100) + '%');
     q('.scale').setAttribute('aria-label', `For: ${pan(1).map(x => popName(x[0])).join(', ')}. Against: ${pan(-1).map(x => popName(x[0])).join(', ')}. ${Math.round(p.odds * 100)}%`);
     requestAnimationFrame(() => { const t = clip((p.odds - 0.5) * 26, -11, 11), dy = Math.sin(t * Math.PI / 180) * q('.scale .beam').offsetWidth * 0.43; q('.beam').style.transform = `rotate(${t}deg)`; q('.pan.for').style.transform = `translateY(${dy}px)`; q('.pan.against').style.transform = `translateY(${-dy}px)`; });
-    put(q('.pane'), `<h2>${law0(l.id, 34)}${esc(l.name)}${run ? readings(S.bill) : ''}</h2><div class="steps">${l.steps.map((s, i) => { const near = Math.abs(i - now) === 1, o = open.some(x => x.law === l.id && x.to === i), w = !o && opener(l.id, i), re = i === now && (o || w); return `<button class="step ${i === now ? re ? 'now renew' : 'now' : o ? 'open' : 'shut'}${i === at.to ? ' in' : ''}" data-to="${i}" ${near || re ? '' : 'disabled'} aria-label="${re ? 'Renew ' : ''}${esc(s.name)}">${w ? `<span class="who0">${sign(w, 22)}</span>` : ''}<i>${re ? again(12) : ''}</i><em>${esc(s.name)}</em></button>`; }).join('')}</div>` +
+    put(q('.pane'), `<h2>${law0(l.id, 34)}${esc(l.name)}${run ? readings(S.bill) : ''}</h2><div class="steps">${l.steps.map((s, i) => { const near = Math.abs(i - now) === 1, o = open.some(x => x.law === l.id && x.to === i), w = !o && opener(l.id, i), re = i === now && (o || w); return `<button class="step ${i === now ? re ? 'now renew' : 'now' : o ? 'open' : 'shut'}${i === at.to ? ' in' : ''}${R.move && S.move && S.move.law === l.id && S.move.to === i ? ' want2' : ''}" data-to="${i}" ${near || re ? '' : 'disabled'} aria-label="${re ? 'Renew ' : ''}${esc(s.name)}">${w ? `<span class="who0">${sign(w, 22)}</span>` : ''}<i>${re ? again(12) : ''}</i><em>${esc(s.name)}</em>${R.crowd ? R.crowd.head(S, l.id, i, 20) : ''}</button>`; }).join('')}</div>` +
       (at.to === now ? `<div class="anew" role="img" aria-label="Renew ${esc(l.steps[now].name)}"><span class="dull">${law0(l.id, 30)}</span>${again(21)}<span class="bright">${law0(l.id, 30)}</span><b>Renew</b></div>` : '') +
       lives(k => p.pops[k].living));
     // Shut: the sign of who would open it, or what is in the way
@@ -156,7 +157,7 @@ var R = globalThis.R = globalThis.R || {};
     const b = e.target.closest('button'); if (el._slid) return; if (e.target.closest('.hub') && tab === 'laws') return R.house.why(); if (e.target.closest('.why0')) return R.house.why(false);
     if (!b) { if (e.target.closest('.hemi') && tab === 'laws') R.house.open('gov'); return; }
     const c = b.classList, d = b.dataset;
-    if (c.contains('x')) R.house.close(); else if (c.contains('ret')) back(); else if (c.contains('togov')) R.house.open('gov');
+    if (d.mob) R.crowd.open(); else if (c.contains('x')) R.house.close(); else if (c.contains('ret')) back(); else if (c.contains('togov')) R.house.open('gov');
     else if (d.party) { set = set.includes(d.party) ? set.filter(p => p !== d.party) : [...set, d.party]; show('gov'); }
     else if (c.contains('step')) { at.to = +d.to; law(); } else if (d.law) pickLaw(d.law, d.to && +d.to);
     else if (c.contains('ok')) {
@@ -198,7 +199,7 @@ var R = globalThis.R = globalThis.R || {};
   const keyOf = x => x.law + ':' + x.to, look = s => { const o = s.gov.length ? R.laws.open(s).map(keyOf) : []; if (!s.openSeen) s.openSeen = o; fresh = o.filter(x => !s.openSeen.includes(x)); };
 
   R.house = {
-    moment,
+    moment, pic,
     // The bill as it stands, taken before a month or an answer; and what became of it
     before(s) { const b = s.bill; if (!b) return null; const p = R.laws.preview(s, b.law, b.to), f = g => Object.fromEntries(R.POPS.map(x => [x.id, p.pops[x.id][g]])); return { law: b.law, to: b.to, from: s.law[b.law].at, like: f('like'), living: f('living'), coins: p.coins, by: ids0(s).filter(x => p.parties[x] > 0) }; },
     after(s, snap, ev) { const e = snap && (ev || []).find(e => /^law-(pass|fell|dropped)$/.test(e.type) && e.law === snap.law); if (e) s.news = { type: e.type, ...snap }; },

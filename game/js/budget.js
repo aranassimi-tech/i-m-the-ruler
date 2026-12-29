@@ -4,7 +4,7 @@ R.budget = {
   earns: a => { let s = 0; for (const k of R.pops.KEYS) s += a.pops[k].n * R.POPRULES.pay[k]; return s * a.rate; }, // what can be taxed: 1 per landskap of average people at the start
   rate: (S, a) => 1 + R.TUNE.tax.nation * S.tax + R.TUNE.tax.step * a.step, // tax against the start: the nation's level and this area's own step
   rise: S => 1 + R.TUNE.tax.rise * (S.prod - 1), // a country that makes more pays more
-  taxOf(S, a) { return this.earns(a) * this.rise(S) * R.TUNE.tax.inc * this.rate(S, a) * (1 + R.laws.sum(S, 'inc')) * R.mood.face(a).pay; }, // one area's income a month
+  taxOf(S, a) { return this.earns(a) * this.rise(S) * R.TUNE.tax.inc * this.rate(S, a) * (1 + R.laws.sum(S, 'inc')) * R.mood.face(a).pay * (R.move ? R.move.tax(S, a) : 1); }, // one area's income a month; less in a strike
   costOf: a => a.weight * a.size / 100 * R.TUNE.basics,                            // what every land has to do for its people, laws or not
   lawCost: S => R.laws.sum(S, 'cost') * R.LAWTUNE.cost * S.areas.reduce((s, a) => s + a.weight * a.size, 0) / 100 / S.areas.reduce((s, a) => s + a.weight, 0), // all laws a month; they follow the people too
   wealth(S) { return S.areas.reduce((s, a) => s + this.earns(a), 0) * this.rise(S); },

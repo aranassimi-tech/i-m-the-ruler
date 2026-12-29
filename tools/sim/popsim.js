@@ -35,7 +35,7 @@ function reign(name, seed, uneven) {
 }
 let fail = 0;
 function table(uneven) {
-  const N = uneven ? 4 : 12; // the stress table needs less to be sure
+  const N = uneven ? 4 : 36; // the stress table needs less to be sure
   console.log(`\n${uneven ? 'uneven landskap (stress, weights 0.05-3)' : '25 equal landskap'}, ${N} reigns each`); const res = {}, who = {}, moods = {}, all = {};
   for (const n of Object.keys(rulers)) {
     const G = all[n] = Array.from({ length: N }, (_, i) => reign(n, i + 1, uneven)), avg = k => +(G.reduce((s, o) => s + o[k], 0) / N).toFixed(1), hi = k => Math.round(Math.max(...G.map(o => o[k]))), lo = k => Math.round(Math.min(...G.map(o => o[k])));

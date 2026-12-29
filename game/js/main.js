@@ -34,27 +34,29 @@ var R = globalThis.R = globalThis.R || {};
     restart() { if (S.over) G.renew(); },
     step() {
       const was = quick ? null : R.house.before(S), ev = R.tick(S); R.house.after(S, was, ev); if (!quick && ev.some(e => e.type === 'campaign')) S.night = { campaign: true }; // its card waits, also over a reload
+      R.crowd.after(S, ev, quick); R.partner.after(S, ev, quick);
       G.say(ev); G.save(); R.sheet.refresh(S); R.folk.refresh(S); R.house.refresh(S); next();
       if (S.over) { R.sheet.close(); R.folk.close0(); R.house.close(); R.clock.set(0); R.hud.end(true); }
     },
   };
   // A hearing first: no month passes until it is answered. A law that passed or fell. Then real events, one card at a time, what a closed page left open, and elections. They wait in S.cards until they are closed, also over a reload.
   function next() {
-    if (R.event.isOpen()) return; if (S.hearing) return R.event.hearing(S, next); if (S.news) return R.house.moment(S, next);
+    if (R.event.isOpen()) return; if (S.hearing) return R.event.hearing(S, next); if (S.news) return R.house.moment(S, next); if (R.partner.waits(S)) return R.partner.card(S, next); if (R.crowd.waits(S)) return R.crowd.card(S, next);
     while (S.cards.length && !changeOf(S.cards[0])) R.closeCard(S, S.cards[0]);
-    const f = S.cards[0]; if (f) R.event.show(changeOf(f), () => { R.closeCard(S, f); G.save(); next(); }); else if (!R.night.resume(S, after)) election();
+    const f = S.cards[0]; if (f) R.event.show(changeOf(f), () => { R.closeCard(S, f); G.save(); next(); }); else if (S.night && S.night.campaign && !S.gov.length || !R.night.resume(S, after)) election(); // no pledge without a government: form one first
   }
   // Election day: the count, the night, then the house, where you may form anew. When the last partner has walked out you need new ones at once
   function election() {
     if (R.vote.due(S) !== 'vote') { if (!S.gov.length && !S.over) { if (quick) R.gov.form(S, R.parties.ids(S).slice(0, 3)); else R.house.open('gov'); } return; }
     const r = R.vote.count(S); if (!quick) R.night.play(r, after);
   }
-  function after(r) { if (r && r.seats && !S.over) R.house.open('gov'); G.save(); next(); }
+  // go = the advice of the night, when it was tapped
+  function after(r, go) { if (r && r.seats && !S.over) { if (go && go.do === 'people') R.folk.open(S); else R.house.open(go && go.do === 'law' && S.gov.length ? 'law:' + go.law : 'gov'); } G.save(); next(); }
 
   function frame(t) {
     const dt = Math.min(1000, t - last); last = t;
     if (R.clock.frame(dt)) G.step();
-    R.map.draw(S, dt); R.hud.draw(S); R.ticker.draw(dt);
+    R.map.draw(S, dt); R.hud.draw(S); R.crowd.draw(S); R.ticker.draw(dt);
     requestAnimationFrame(frame);
   }
 
@@ -62,6 +64,7 @@ var R = globalThis.R = globalThis.R || {};
   R.$('#map').addEventListener('click', e => {
     if (R.event.isOpen() || R.hud.shut()) return;
     const b = R.$('#map').getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, far = R.map.hitEdge && R.map.hitEdge(x, y); if (far) return R.map.scrollTo(far); // a wish off the screen
+    if (R.map.hitBanner && R.map.hitBanner(x, y)) return R.crowd.open(); // the movement's banner at its home
     const id = R.map.hit(x, y);
     const k = R.folk.one(); R.folk.close0(); // from the coloured map straight to that kind in that landskap
     if (id && !S.over) R.sheet.open(S, id, k); else R.sheet.close();

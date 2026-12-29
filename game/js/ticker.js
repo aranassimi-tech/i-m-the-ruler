@@ -1,7 +1,7 @@
 var R = globalThis.R = globalThis.R || {};
 // The ticker: one line at a time, a queue of 3, lever and chest lines first.
 (() => {
-  const FIRST = /^(tax|nation|project|chest|debt|bank|ask-yes|law|hearing|promise|pledge|campaign|election|gov|trust)/, STAY = 3800;
+  const FIRST = /^(tax|nation|project|chest|debt|bank|ask-yes|law|hearing|promise|pledge|campaign|election|gov|trust|move|strike)/, STAY = 3800;
   let el, q = [], left = 0, now = null, span = null, off = 0, over = 0, wait = 0, used = {};
   function pick(type) {
     const all = (R.lines || {})[type] || []; if (!all.length) return null;
@@ -10,9 +10,10 @@ var R = globalThis.R = globalThis.R || {};
     u.push(i); while (u.length > Math.min(2, all.length - 1)) u.shift();
     return all[i];
   }
+  // move-turn: the law moved on, so the crowd asks for another step now; e.law is the new wish.
   // Which events may speak. Replies to your own lever and chest lines always; of the rest the best one, one line in 2 months,
   // and no landskap named twice within 6. S.said remembers: { last, areas:{ id: month } }. Passing the result on to push is safe.
-  const REPLY = /^(start$|tax-|nation-|law-|hearing$|promise|pledge$|campaign$|election$|gov-|trust-|project-start$|chest-|debt-|bank-|ask-yes$|streak$)/, GAP = 2, SAME = 6, MANY = 3;
+  const REPLY = /^(start$|tax-|nation-|law-|hearing$|promise|pledge$|campaign$|election$|gov-|trust-|move-|strike|project-start$|chest-|debt-|bank-|ask-yes$|streak$)/, GAP = 2, SAME = 6, MANY = 3;
   const RANK = ['change', 'ask', 'ask-no', 'mood-down', 'mood-up', 'state-grows', 'project-done', 'moving', 'pop', 'ripple', 'grow-many', 'shrink-many', 'grow', 'shrink', 'other', 'idle'];
   const rank = e => { const i = RANK.indexOf(e.type.startsWith('pop-') ? 'pop' : e.type); return i < 0 ? RANK.indexOf('other') : i; }, passed = new WeakSet();
   function filter(events, S) {
