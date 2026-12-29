@@ -7,7 +7,7 @@ R.fact = id => (R.facts || []).find(f => f.id === id) || null;
 R.factWhy = function (id) {
   const f = R.fact(id);
   if (!f) return 'missing';
-  if (!f.sources || f.sources.length < 2) return 'sources';
+  if (!f.sources || f.sources.filter(s => !s.lead).length < 2) return 'sources'; // a lead only shows where something was read
   return f.checked && f.checked.by && f.checked.on ? null : 'check';
 };
 R.isChecked = id => R.factWhy(id) === null;

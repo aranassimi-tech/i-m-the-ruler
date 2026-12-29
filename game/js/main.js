@@ -51,12 +51,12 @@ var R = globalThis.R = globalThis.R || {};
     const r = R.vote.count(S); if (!quick) R.night.play(r, after);
   }
   // go = the advice of the night, when it was tapped
-  function after(r, go) { if (r && r.seats && !S.over) { if (go && go.do === 'people') R.folk.open(S); else R.house.open(go && go.do === 'law' && S.gov.length ? 'law:' + go.law : 'gov'); } G.save(); next(); }
+  function after(r, go) { if (r && r.seats && !S.over) { if (go && go.do === 'people') R.folk.open(S); else R.house.open(go && go.do === 'law' && S.gov.length ? 'law:' + go.law : 'gov', r.next && r.next.do === 'form' ? r.next.set : null); } G.save(); next(); }
 
   function frame(t) {
     const dt = Math.min(1000, t - last); last = t;
     if (R.clock.frame(dt)) G.step();
-    R.map.draw(S, dt); R.hud.draw(S); R.crowd.draw(S); R.ticker.draw(dt);
+    R.map.draw(S, dt); R.hud.draw(S); R.crowd.draw(S); if (R.handrow) R.handrow.draw(); R.ticker.draw(dt);
     requestAnimationFrame(frame);
   }
 
@@ -65,6 +65,7 @@ var R = globalThis.R = globalThis.R || {};
     if (R.event.isOpen() || R.hud.shut()) return;
     const b = R.$('#map').getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, far = R.map.hitEdge && R.map.hitEdge(x, y); if (far) return R.map.scrollTo(far); // a wish off the screen
     if (R.map.hitBanner && R.map.hitBanner(x, y)) return R.crowd.open(); // the movement's banner at its home
+    const w = R.map.hitWave && R.map.hitWave(x, y); if (w) { R.map.waved(); if (!S.over) R.sheet.open(S, w.area, w.pop); return; } // a hand is done, and they wave
     const id = R.map.hit(x, y);
     const k = R.folk.one(); R.folk.close0(); // from the coloured map straight to that kind in that landskap
     if (id && !S.over) R.sheet.open(S, id, k); else R.sheet.close();

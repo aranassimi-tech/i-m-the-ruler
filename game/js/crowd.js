@@ -7,6 +7,7 @@ var R = globalThis.R = globalThis.R || {};
   const kinds = (S, id) => { const o = G(id).of; return Object.keys(o).sort((a, b) => o[b] * R.pops.nation(S, b).share - o[a] * R.pops.nation(S, a).share); };
   const glass = (n, h) => `${R.icon('glass', h)}<b>${n}</b>`, cost = (S, v) => { const c = Math.round(R.laws.price(S, v.law, v.to)); return c ? `${R.icon('chest', 18)}<b class="down">${R.signed(-c)}</b>` : R.laws.coins && R.laws.coins(S, v.law, v.to) < 0 ? '<b class="up">Free</b>' : ''; };
   const lost = S => Math.round(R.move.loss(S, S.strike.areas)), when = (S, d) => { const m = S.year * 12 + S.month - 1 + d; return `${R.MONTHS[m % 12]} ${Math.floor(m / 12)}`; };
+  const quiet = S => R.handrow && R.handrow.listens(S) ? `<i class="quiet0">${R.handIcon('listen', 24)}</i>` : ''; // somebody listens: the clock stands still
   let el = null, el0 = '';
 
   // The banner: who, for which law, how big, how long. Inside a button of its own on the map, or in the house
@@ -15,7 +16,7 @@ var R = globalThis.R = globalThis.R || {};
     const id = (m || k).group, K = kinds(S, id), n = m ? 2 + Math.round(m.size * 4) : 6, heads = `<span class="heads">${Array.from({ length: n }, (_, i) => R.figure(K[i % K.length] + 'Head', 28)).join('')}</span>`;
     if (k) return `<span class="sign0">${pic('fist', 26)}</span>${heads}<span class="left0">${glass(k.left, 18)}</span><span class="left0">${R.icon('coin', 18)}<b>${R.signed(-lost(S))}</b></span>`;
     const on = S.bill && S.bill.law === m.law && S.bill.to === m.to, news = m.told > ((S.crowd || {}).seen || 0) || !!(S.crowd || {}).card;
-    return `<span class="sign0">${R.lawIcon(m.law, 30)}</span>${heads}<span class="left0">${on ? R.lawArt('gavel', 28) : glass(m.left, 20)}</span>${way(m.left)}${news ? `<i class="shout">${pic('horn', 16)}</i>` : ''}`;
+    return `<span class="sign0">${R.lawIcon(m.law, 30)}</span>${heads}<span class="left0">${on ? R.lawArt('gavel', 28) : quiet(S) + glass(m.left, 20)}</span>${way(m.left)}${news ? `<i class="shout">${pic('horn', 16)}</i>` : ''}`;
   }
   // The way to a strike: it fills, with a mark at every warning
   const way = left => `<span class="way0"><u style="width:${(100 - 100 * left / T().months).toFixed(1)}%"></u>${T().warn.map(w => `<i class="${left <= w ? 'on' : ''}" style="left:${(100 - 100 * w / T().months).toFixed(1)}%"></i>`).join('')}</span>`;
@@ -40,9 +41,9 @@ var R = globalThis.R = globalThis.R || {};
     } else {
       const a = v.answers, p = v.price, s = v.strike, law = L(v.law);
       d.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="${label(S)}">${head}<h2>${esc(G(id).name)}</h2><div class="why3">${R.folk.reasons(v.why)}</div>` +
-        `<div class="want">${R.lawIcon(v.law, 40)}<span><b>${esc(law.name)}</b><em>${esc(law.steps[v.to].name)}</em></span></div><div class="clock0">${way(v.left)}${pic('fist', 26)}<span>${v.tabled ? R.lawArt('gavel', 26) : glass(v.left, 20)}</span></div><div class="answers">` +
+        `<div class="want">${R.lawIcon(v.law, 40)}<span><b>${esc(law.name)}</b><em>${esc(law.steps[v.to].name)}</em></span></div><div class="clock0">${way(v.left)}${pic('fist', 26)}<span>${v.tabled ? R.lawArt('gavel', 26) : quiet(S) + glass(v.left, 20)}</span></div><div class="answers">` +
         ans('law', 'Lay the law', R.lawArt('gavel', 36), a.law ? `<b>${no(v.tabled ? 'tabled' : a.law)}</b>` : `${cost(S, v)}<small>${Math.round(v.odds * 100)}%</small>`, a.law) +
-        ans('promise', 'Promise', R.lawArt('ribbon', 38), a.promise === 'against' ? v.against.map(q => R.partySign(q, 22)).join('') + R.icon('sulk', 18) : a.promise ? `<b>${no(a.promise)}</b>` : glass(R.LAWTUNE.promise, 18), a.promise) +
+        ans('promise', 'Promise', R.lawArt('ribbon', 38), a.promise === 'against' ? v.against.map(q => R.partySign(q, 22)).join('') + R.icon('sulk', 18) : a.promise ? `<b>${no(a.promise)}</b>` : `${glass(R.LAWTUNE.promise, 16)}${R.icon('close', 11)}${crown(S, 18)}<b class="down">${R.signed(-(v.broken && (v.broken.trust || +v.broken) || R.LAWTUNE.broken))}</b>`, a.promise) +
         ans('talk', 'Talk down', pic('shake', 26), p.coins ? `${R.icon('chest', 18)}<b class="down">${R.signed(-p.coins)}</b>` : `${crown(S, 18)}<b class="down">${R.signed(-p.trust)}</b>`, a.talk) +
         ans('wait', 'Wait', pic('fist', 24), `${crown(S, 18)}<b class="down">${R.signed(-s.trust)}</b>${R.icon('coin', 18)}<b class="down">${R.signed(-s.coins * s.months)}</b>`) + '</div></div>';
     }
@@ -57,7 +58,7 @@ var R = globalThis.R = globalThis.R || {};
 
   function draw(S) {
     if (!el) { el = document.createElement('button'); el.id = 'mob'; el.className = 'mob'; el.hidden = true; R.$('#app').appendChild(el); el.onclick = () => R.crowd.open(); }
-    const m = S.move, k = S.strike, c = S.crowd || {}, key = has(S) ? [m && [m.group, m.law, m.to, m.left, m.told, !!S.bill && S.bill.law + S.bill.to], k && [k.group, k.left], c.seen, c.card].join() : ''; if (key === el0) return; el0 = key;
+    const m = S.move, k = S.strike, c = S.crowd || {}, key = has(S) ? [m && [m.group, m.law, m.to, m.left, m.told, !!S.bill && S.bill.law + S.bill.to, quiet(S)], k && [k.group, k.left], c.seen, c.card].join() : ''; if (key === el0) return; el0 = key;
     el.hidden = !key; if (key) { el.className = 'mob' + look(S); el.innerHTML = inside(S); el.setAttribute('aria-label', label(S)); } else el.innerHTML = '';
   }
 

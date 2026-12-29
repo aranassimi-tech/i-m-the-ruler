@@ -26,7 +26,7 @@ var R = globalThis.R = globalThis.R || {};
     const open = isOpenFact(f.id);
     return `<li>${R.icon(KIND[f.kind] || 'source', 22)}<div><b>${R.esc(f.text || about(f))}</b>${f.date ? `<time>${R.esc(day(f.date))}</time>` : ''}` +
       (f.sources || []).map(s => `<p>${/^https:\/\//.test(s.url || '') ? `<a href="${R.esc(s.url)}" target="_blank" rel="noopener">${R.esc(s.title || s.url)}</a>` : R.esc(s.title || '')}${s.quote ? `<q>${R.esc(s.quote)}</q>` : ''}</p>`).join('') +
-      `</div>${open ? `<i class="n">${(f.sources || []).length}/2</i>${R.icon('stamp', 22)}` : ''}</li>`;
+      `</div>${open ? `<i class="n">${(f.sources || []).filter(s => !s.lead).length}/2</i>${R.icon('stamp', 22)}` : ''}</li>`;
   }
   // A scrolling paper with a close button; sits above an open event card.
   function paper(head, body, name) {

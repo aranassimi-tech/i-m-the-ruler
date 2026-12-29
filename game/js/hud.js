@@ -92,6 +92,14 @@ var R = globalThis.R = globalThis.R || {};
   }
   // One small panel at a time under the top row: the chest (with the nation's tax) or the date (streak, new reign, version, open facts). A tap elsewhere closes it.
   function panel(p) { open = open === p ? null : p; sure = 0; level = seen = null; H.preview(null); R.game[open === box ? 'hold' : 'free']('purse'); for (const q of [box, crown]) { q.classList.toggle('on', q === open); q.setAttribute('aria-hidden', q !== open); } }
+  // The chest is running dry: { months, why } from the budget, asked once for every state of the chest; and the open laws that would bring coins, the best first
+  let dry = null, dryKey = '';
+  function warn(S) {
+    const k = [S.year, S.month, Math.round(S.coins), S.tax, S.bill && S.bill.law, R.budget.net(S).toFixed(1)].join(); if (k === dryKey) return dry; dryKey = k;
+    return dry = !S.over && R.budget.forecast ? R.budget.forecast(S) : null;
+  }
+  const HELP = S => R.laws.open(S).map(x => ({ ...x, coins: R.laws.coins(S, x.law, x.to) })).filter(x => x.coins > 0.5 && !R.laws.why(S, x.law, x.to)).sort((a, b) => b.coins - a.coins).slice(0, 2);
+  const mark = (w, h) => w === 'strike' ? R.house.pic('fist', h) : w === 'gavel' ? R.lawArt('gavel', h) : R.icon(w, h);
   const crownOf = (t, h) => R.trustCrown(t < 20 ? 0 : t < 35 ? 1 : t < 60 ? 2 : t < 80 ? 3 : 4, h);
   const H = R.hud = {
     crown: crownOf,
@@ -106,6 +114,7 @@ var R = globalThis.R = globalThis.R || {};
       chest.addEventListener('click', () => panel(box)); date.addEventListener('click', () => panel(crown));
       box.addEventListener('click', e => { // the nation's tax: pick a level, see who feels it, then the check
         const b = e.target.closest('button'), S = R.game.S; if (!b) return;
+        if (b.dataset.law) { panel(box); return R.house.open('law:' + b.dataset.law); }
         if (b.dataset.t) { const t = +b.dataset.t; level = level === t || !R.can(S, null, 'tax', t).ok ? null : t; seen = level === null ? null : R.preview(S, null, 'tax', level); H.preview(seen); }
         else if (level !== null) { const x = R.pull(S, null, 'tax', level); panel(box); if (x.events.length) R.game.say(x.events); R.game.save(); }
       });
@@ -119,16 +128,16 @@ var R = globalThis.R = globalThis.R || {};
     draw(S) {
       put(date, `<b>${R.MONTHS[S.month - 1]}</b><span>${S.year}${R.openFacts.n ? R.icon('stamp', 13) : ''}</span>`);
       const n = Math.round(R.budget.net(S)), coins = Math.trunc(S.coins) || 0, minus = v => (v < 0 ? '\u2212' : '') + Math.abs(v), dir = n > 0 ? 'up' : n < 0 ? 'down' : 'flat';
-      const extra = (v, c) => Math.abs(v) >= 0.05 ? `<i class="pv ${c}">${R.signed1(v)}</i>` : '';
-      put(chest, `${R.icon('chest', 26)}<span class="num${coins < 0 ? ' down' : ''}">${minus(coins)}${pv ? extra(-pv.cost, 'cost') : ''}</span>` +
+      const f = warn(S), extra = (v, c) => Math.abs(v) >= 0.05 ? `<i class="pv ${c}">${R.signed1(v)}</i>` : '';
+      put(chest, `${R.icon('chest', 26)}<span class="num${coins < 0 ? ' down' : ''}">${minus(coins)}${pv ? extra(-pv.cost, 'cost') : f ? `<i class="dry">${R.icon('glass', 13)}${f.months}${mark(f.why, 14)}</i>` : ''}</span>` +
         `<span class="net ${dir}"><span>${R.icon(dir, 7)}${Math.abs(n)}</span>${pv ? extra(pv.perMonth, pv.perMonth > 0 ? 'up' : 'down') : ''}</span>`);
-      const lab = `Chest: ${coins} coins, ${n} a month`; if (chest._l !== lab) chest.setAttribute('aria-label', chest._l = lab);
+      chest.classList.toggle('dry0', !!f); const lab = `Chest: ${coins} coins, ${n} a month${f ? `, empty in ${f.months} months` : ''}`; if (chest._l !== lab) chest.setAttribute('aria-label', chest._l = lab);
       const tr = Math.round(S.trust), wk = [S.year, S.month, S.gov, S.coins < 0].join(); if (wk !== H.wk) { H.wk = wk; H.aim = S.gov.length ? R.gov.worth(S, S.gov).trust : S.trust; }
       const d = H.aim - S.trust, badge = R.house.fresh() ? '<i class="news0"></i>' : ''; put(trust, `${crownOf(S.trust, 28)}<b class="${S.trust < 35 ? 'down' : ''}">${tr}</b>${Math.abs(d) < 1.5 ? '' : `<span class="${d > 0 ? 'up' : 'down'}">${R.icon(d > 0 ? 'up' : 'down', 7)}</span>`}${badge}`); if (trust._l !== tr) trust.setAttribute('aria-label', 'Trust ' + (trust._l = tr));
       const B = S.bill; put(house, R.icon('hall', 30) + (B ? R.ring((B.step + Math.min(1, B.p)) / 3, 23) : '') + badge);
       if (open === box) {
-        const t = totals(S), row = (i, v, x) => `<div>${i === 'gavel' ? R.lawArt('gavel', 24) : R.icon(i, 22)}${x || ''}<b class="${v < 0 ? 'down' : v ? 'up' : ''}">${R.signed1(v)}</b></div>`;
-        put(box, row('sack', t.inc) + row('care', -t.care) + row('crane', -t.works) + row('gavel', -t.laws) + row('crown', -t.state, `<i class="jan">${R.icon('era', 14)}${R.signed1(-t.step)}</i>`) + (t.interest > 0 ? row('bank', -t.interest) : '') + row('coin', t.net) + `<div class="nat" role="group" aria-label="Tax"><span class="lev${S.taxWait ? ' wait' : ''}">${R.icon('sack', 26)}<span class="r">${S.taxWait ? R.ring(S.taxWait / R.TUNE.cooldown, 19) : ''}</span></span>${[-1, 0, 1].map(v => `<button data-t="${v}" class="${S.tax === v ? 'in' : ''}${level === v ? ' pre' : ''}" aria-label="Tax ${['low', 'normal', 'high'][v + 1]}" aria-pressed="${S.tax === v || level === v}" ${S.taxWait || (S.tax !== v && !R.can(S, null, 'tax', v).ok) ? 'disabled' : ''}>${R.icon('coin', 16).repeat(v + 2)}</button>`).join('')}</div>` +
+        const t = totals(S), row = (i, v, x) => `<div${f && (f.why === i || f.why === 'strike' && i === 'sack') ? ' class="worst"' : ''}>${i === 'gavel' ? R.lawArt('gavel', 24) : R.icon(i, 22)}${x || ''}<b class="${v < 0 ? 'down' : v ? 'up' : ''}">${R.signed1(v)}</b></div>`;
+        put(box, row('sack', t.inc) + row('care', -t.care) + row('crane', -t.works) + row('gavel', -t.laws) + row('crown', -t.state, `<i class="jan">${R.icon('era', 14)}${R.signed1(-t.step)}</i>`) + (t.interest > 0 ? row('bank', -t.interest) : '') + row('coin', t.net) + (f ? HELP(S).map(x => { const l = R.LAWS.find(l => l.id === x.law); return `<button class="save0" data-law="${x.law}" aria-label="${R.esc(l.name)}: ${R.esc(l.steps[x.to].name)}, ${R.signed1(x.coins)}">${R.lawIcon(x.law, 30)}<span>${R.esc(l.name)}<em>${R.esc(l.steps[x.to].name)}</em></span>${R.icon('coin', 18)}<b class="up">${R.signed1(x.coins)}</b></button>`; }).join('') : '') + `<div class="nat" role="group" aria-label="Tax"><span class="lev${S.taxWait ? ' wait' : ''}">${R.icon('sack', 26)}<span class="r">${S.taxWait ? R.ring(S.taxWait / R.TUNE.cooldown, 19) : ''}</span></span>${[-1, 0, 1].map(v => `<button data-t="${v}" class="${S.tax === v ? 'in' : ''}${level === v ? ' pre' : ''}" aria-label="Tax ${['low', 'normal', 'high'][v + 1]}" aria-pressed="${S.tax === v || level === v}" ${S.taxWait || (S.tax !== v && !R.can(S, null, 'tax', v).ok) ? 'disabled' : ''}>${R.icon('coin', 16).repeat(v + 2)}</button>`).join('')}</div>` +
           (seen ? `<div class="felt" role="img" aria-label="Who feels it">${R.pops.KEYS.map(k => { const x = R.folk.pull(seen.pops[k]); return `<span class="${x ? '' : 'off'}" data-pop="${k}">${R.folk.head(k, 26)}${x}</span>`; }).join('')}</div><button class="ok go" aria-label="Confirm">${R.icon('check', 22)}</button>` : ''));
       } else if (open === crown) put(crown, sure ? `<button class="ok go" aria-label="Yes, new reign">${R.icon('check', 20)}</button><button class="x" aria-label="No">${R.icon('close', 18)}</button>` :
         `<div class="best" role="img" aria-label="Streak ${S.streak}, best ${S.best}, ever ${Math.max(S.best, R.save.best())}"><span>${R.icon('heart', 16)}${S.streak ? R.ring(S.streakLeft / (S.streakMax || 1), 17) : ''}</span><b>${S.streak}</b><span>${R.icon('cup', 22)}</span><b>${Math.max(S.best, R.save.best())}</b></div>` +

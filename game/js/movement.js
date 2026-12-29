@@ -6,14 +6,14 @@ var R = globalThis.R = globalThis.R || {};
 // Read elsewhere: R.gov.opens opens S.move's law, R.laws.odds adds to its odds.
 (() => {
 R.MOVETUNE = {
-  first: 18, rest: 18, soon: 10,          // months without one: at the start; after an answer or a strike; after talking it down
+  first: 18, rest: 18, soon: 4,           // months without one: at the start; after an answer or a strike; after talking it down
   below: 47, year: 3, home: 9,            // a group gathers below this approval, and a bit sooner for each year since it last did (or since the start); it goes home when approval is up by `home`
   mine: 0.5, yearMine: 0.02,              // a group with this part of its voters behind the government is not left out; also a bit more each year
-  pause: 72, back: 24,                    // months until the same group can gather again; sooner if it was only talked down
+  pause: 72, back: 12,                    // months until the same group can gather again; sooner if it was only talked down
   months: 30, warn: [20, 10, 4],          // on the clock; the warnings, months before the strike
   crowds: 9,                              // landskap with a crowd when it is at its biggest
-  won: 7, talk: 30, more: 60, again: 0.5, // trust when the law passes; coins to talk it down, and more the bigger it is; half as much again each time
-  word: 5,                                // trust instead of coins when the bank says no
+  won: 9, talk: 50, more: 80, again: 1.5, // trust when the law passes; coins to talk it down, and more the bigger it is; this much more on top each time for the same group
+  word: 5, wordMax: 10,                            // trust instead of coins when the bank says no; dearer each time too, up to wordMax: a strike must stay worse
   strike: 6, trust: 8, drain: 2.5, tax: 0.5, mem: 8,  // months; trust at once, and each month of it; the part of the tax that stays away where the crowd is biggest; how much they hold it against you
 };
 const T = () => R.MOVETUNE, sum = (l, f = x => x) => l.reduce((s, x) => s + f(x), 0), G = id => R.GROUPS.find(g => g.id === id), key = x => x.law + x.to;
@@ -44,16 +44,16 @@ const say = (S, type, more) => ({ type, area: S.move.home, group: S.move.group, 
 
 R.move = {
   behind, wish, limit, out, rests,
-  // Everything a card or the map needs, or null: who, why, where, how long, and what each answer costs
+  // Everything a card or the map needs, or null: who, why, where, how long, and what each answer costs; promise: months to keep it, trust when kept, trust lost when broken
   info(S) {
     const m = S.move; if (!m) return null; const g = G(m.group), a = R.area(S, m.home) || S.areas[0], kinds = Object.keys(g.of).sort((x, y) => g.of[y] * a.pops[y].n - g.of[x] * a.pops[x].n);
     return { group: m.group, law: m.law, to: m.to, left: m.left, size: m.size, home: a.id, areas: { ...m.areas }, kinds, tabled: tabled(S), approval: R.gov.groups(S).approval[m.group],
       why: R.pops.why(S, a, kinds[0]).filter(x => !x.base).sort((x, y) => x.points - y.points).filter((x, i) => !i || x.points < 0).slice(0, 2), // what weighs on them most: the same icons as on the pop card
-      odds: R.laws.odds(S, m.law, m.to), against: S.gov.filter(p => R.gov.stance(S, p, m.law, m.to) < 0), price: this.price(S), answers: Object.fromEntries(['law', 'promise', 'talk'].map(h => [h, this.why(S, h)])),
+      odds: R.laws.odds(S, m.law, m.to), against: S.gov.filter(p => R.gov.stance(S, p, m.law, m.to) < 0), price: this.price(S), promise: { months: R.LAWTUNE.promise, kept: R.LAWTUNE.kept, broken: R.LAWTUNE.broken }, answers: Object.fromEntries(['law', 'promise', 'talk'].map(h => [h, this.why(S, h)])),
       strike: { months: T().strike, trust: T().trust + T().drain * T().strike, coins: Math.round(this.loss(S, crowds(S, g, 1))) } }; // coins a month, when it comes
   },
   // What talking it down costs now: { coins, trust }, one of them 0. Cheaper early, dearer every time
-  price(S) { const c = Math.round((T().talk + T().more * S.move.size) * (1 + T().again * ((S.talked || {})[S.move.group] || 0))); return S.coins - c < R.TUNE.credit ? { coins: 0, trust: T().word } : { coins: c, trust: 0 }; },
+  price(S) { const n = (1 + T().again) ** ((S.talked || {})[S.move.group] || 0), c = Math.round((T().talk + T().more * S.move.size) * n); return S.coins - c < R.TUNE.credit ? { coins: 0, trust: Math.min(T().wordMax, Math.round(T().word * n)) } : { coins: c, trust: 0 }; },
   // Why an answer isn't possible, or null. 'none' (no movement), 'over'; for the law R.laws.why, or 'busy' when it is on the table already; for a promise 'against' (a partner stops it) or 'tabled'. Talking always works
   why(S, how) {
     if (S.over) return 'over'; if (!S.move) return 'none'; const m = S.move;

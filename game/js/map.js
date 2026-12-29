@@ -15,6 +15,9 @@ var R = globalThis.R = globalThis.R || {};
 //   S.move, S.strike, S.tour   crowds with plain boards, a quiet strike, the parties' wagons: the map follows them by itself. Not in a view, not at night
 //   R.map.banner()          { id, box, edge } where the movement's banner is on the map now (css px, 44 x 44 or more; edge = its home is off the screen), or null
 //   R.map.hitBanner(x, y)   true on that banner
+//   p.hand, p.handLeft      a small open hand by the name, its ring the time that is left. When a hand is done, that figure waves
+//   R.map.wave(id, pop)     the figure waves by hand (the map also does it by itself); R.map.hitWave(x, y) { area, pop } or null; R.map.waved() once tapped
+//   R.map.sides(on)         the view of one kind by ribbons and scarves instead of by how many they are; STEPS then becomes SIDES
 //   R.map.scrollTo(id, now) glides there (now = at once)           R.map.merge(change, done)  no show on this map: just done()
 // The map scrolls itself (pointer events, momentum). A drag never reaches the page as a click, a tap does.
 // The land is painted once, in strips, when a strip is first needed. A frame is only redrawn when something moves.
@@ -156,6 +159,8 @@ function bubble(q, open) {
   return cache[k] = c;
 }
 const STEPS = ['#fff6dc', '#f2cb6c', '#8fb583', '#3c8280', '#173f5b'], FADE = 260, CROWD = 33; // fewer = cream and gold, the same = meadow green, more = teal to night blue; darker every step, so it reads in grey. CROWD: so many figures for everybody, as on the card (people.js)
+const SIDES = ['#8e3226', '#d98a72', '#f6ecd2', '#ecc968', '#bd8a1e']; // angry, a bit, neither, a bit loyal, loyal; the angry ones also wear stripes
+const ALL = [...STEPS, ...SIDES];
 const TINTS = { happy: '#f2a81d', grumpy: '#7a5c98', sulk: '#43305f' }; // the ground under a mood, at a quarter strength
 
 // 'M x y L x y ... Z' -> rings
@@ -182,6 +187,7 @@ let drag = null, vel = null, eat = false, easing = false;
 let bubs = {}, asked = null;                // wishes on screen: id -> { key, age, edge, box }
 let keep = null, view = null, crowd = null, back = null, walk = [], walkIn = 900, walkers = 0; // the kind in view (crowd: also while it fades out), and where the map was before; people on their way
 let night = null;                          // election night: { on, f: how dark 0-1, age, lit: { id: { party, age } }, S }
+let sides = false, given = {}; // the view shows ribbons and scarves; hands at work, last seen: 'area pop' -> months left
 let show = {}, links = [];                 // show, per area: { n, size, peak, pop:[ms...], trend, projects }
 
 // ---- building the land ----
@@ -485,6 +491,45 @@ function street(S, dt, first) { // -> something changed
   const b = Math.floor(t / 240); if (b !== beat && !still() && !(R.clock && R.clock.running && !R.clock.running()) && !view && !night) { beat = b; for (const id in mob) if (!mob[id].strike && near(geo.area[id])) { move = true; break; } }
   return move;
 }
+// ---- helping hands: who has one, and who waves because it is done ----
+let held = {}, helpSig = null, waves = [];
+const WAVE = 14000, handOf = p => p && p.hand && p.handLeft > 0;
+function helping(S, dt, first) {
+  let move = false;
+  if (Math.floor(t / 150) !== Math.floor((t - dt) / 150) || first) {
+    const now = {}; held = {}; for (const a of S.areas) if (a.pops) for (const k in a.pops) if (handOf(a.pops[k])) { now[a.id + ' ' + k] = a.pops[k].handLeft; (held[a.id] = held[a.id] || []).push(a.pops[k].handLeft); }
+    if (!first) for (const k in given) if (!now[k] && given[k] <= 3) R.map.wave(...k.split(' ')); // run out, not taken back
+    given = now; const sig = JSON.stringify(held); if (sig !== helpSig) { helpSig = sig; move = true; }
+  }
+  const w = waves[0]; if (w && !view && !night) { const was = w.age; w.age += dt; if (was < BUB_MS || Math.floor(was / 260) !== Math.floor(w.age / 260)) move = true; if (w.age > WAVE) waves.shift(); }
+  return move;
+}
+function badge(left, many) { // the open hand, and round it what is left of its time
+  const n = Math.max(0, Math.min(24, Math.round(left / ((R.HANDTUNE || {}).months || 24) * 24))), k = 'H' + n + (many > 1 ? many : ''); if (cache[k]) return cache[k];
+  const c = can(many > 1 ? 23 : 17, 17), g = c.getContext('2d');
+  for (let y = 0; y < 17; y++) for (let x = 0; x < 17; x++) { const dx = x - 8, dy = y - 8, d = Math.hypot(dx, dy); if (d > 8.5) continue; const turn = (Math.atan2(dx, -dy) / Math.PI / 2 + 1) % 1; g.fillStyle = d > 7.6 ? C.ink : d > 5.9 ? (turn >= 1 - n / 24 ? '#e3b341' : '#9c8f78') : '#fffaf0'; g.fillRect(x, y, 1, 1); }
+  g.drawImage(cells('L', 'hand-open', R.lawArt), 3, 3); if (many > 1) g.drawImage(textCan([String(many)], C.cream), 15, 6); return cache[k] = c;
+}
+// A free place on the screen for something that belongs to a spot on the map: near it, off every name; or at the edge when the spot is out of view
+function berth(gx, gy, w, h, out, px, X, Y, free) {
+  const lo = 2 * dpr, e = out ? 6 * dpr : 0, cxx = mid(gx, w / 2 + lo, vw - w / 2 - lo), cyy = mid(gy, h / 2 + lo + e, vh - h / 2 - lo - e); let best = null;
+  const tags = geo.list.map(l => { const c = textCan(l.name, C.cream), tw = c.width * px + (held[l.id] ? 34 : 14) * px, th = c.height * px + 10 * px; return [X(l.label[0]) - tw / 2, Y(l.label[1]) - c.height * px / 2, tw, th]; }).filter(q => q[0] < vw && q[0] + q[2] > 0 && q[1] < vh && q[1] + q[3] > 0); // every name in view keeps its place
+  for (let j = -12; j <= 12; j++) for (let i = -24; i <= 24; i++) { const x = cxx + i * 6 * dpr, y = cyy + (out ? 0 : j * 6 * dpr), d = Math.hypot(i, j); if ((!best || d < best[2]) && free([x - w / 2, y - h / 2, w, h]) && (out || !tags.some(q => meets(q, x - w / 2, y - h / 2, w, h)))) best = [x, y, d]; }
+  return best;
+}
+function pointer(edge, x, y, h, px) { // a gold arrow: that way
+  const e = edge === 'top' ? 'chevU' : 'chevD', g = tint(e, C.gold), k = tint(e, C.ink), l = Math.round(x - 3.5 * px), m = Math.round(edge === 'top' ? y - h / 2 - 5 * px : y + h / 2 + px);
+  for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) cx.drawImage(k, l + i * px, m + j * px, 7 * px, 4 * px); cx.drawImage(g, l, m, 7 * px, 4 * px);
+}
+function waveSpot(X, Y, free, taken) {
+  const v = waves[0]; if (!v) return; v.box = null; const o = geo.area[v.id]; if (!o || view || night) return;
+  const px = Math.max(1, Math.round(dpr * 1.4)), w = 44 * dpr, h = 44 * dpr, q = square(o), gx = X(q.x), gy = Y(q.y) - 13 * px, out = gy < 0 || gy > vh || gx < 0 || gx > vw, b = berth(gx, gy, w, h, out, px, X, Y, free); if (!b) return;
+  const r = [b[0] - w / 2, b[1] - h / 2, w, h]; r.at = [b[0], b[1]]; taken.push(r); v.x = b[0]; v.y = b[1]; v.px = px; v.edge = out ? (gy < vh / 2 ? 'top' : 'bottom') : null; v.box = r.map(q => q / dpr);
+}
+function drawWave() {
+  const v = waves[0]; if (!v || !v.box) return; const c = figure(v.pop + 'Wave' + (!still() && Math.floor(v.age / 260) & 1 ? '2' : '')), a = Math.min(1, v.age / BUB_MS), z = a >= 1 ? 1 : a < 0.6 ? 0.3 + a * 1.3 : 1.08 - (a - 0.6) / 0.4 * 0.08, w = c.width * v.px * z, h = c.height * v.px * z;
+  cx.globalAlpha = Math.min(1, (WAVE - v.age) / 300); if (v.edge) pointer(v.edge, v.x, v.y, 44 * dpr, v.px); cx.drawImage(c, Math.round(v.x - w / 2), Math.round(v.y + 19 * dpr - h), Math.round(w), Math.round(h)); cx.globalAlpha = 1;
+}
 const near = o => !!cam && !!o && Math.abs(o.cx - cam.x) < vw / cam.s / 2 + (o.box[2] - o.box[0]) / 2 && Math.abs(o.cy - cam.y) < vh / cam.s / 2 + (o.box[3] - o.box[1]) / 2;
 const PLACE = { works: 'still', countryside: 'cart' };
 function drawStreet(S, a, o, list) {
@@ -524,16 +569,14 @@ function cloth(law, part) {
 }
 function flagSpot(S, X, Y, free, taken) { // before the names and the wishes: they make room
   flagAt = null; const m = S.move, o = m && geo.area[m.home]; if (!o || view || night || !R.lawArt || !mob[m.home]) return;
-  const px = Math.max(1, Math.round(dpr * 1.4)), w = Math.max(44 * dpr, 28 * px), h = Math.max(44 * dpr, 32 * px), q = square(o, 'flag'), gx = X(q.x), gy = Y(q.y - 8) - 16 * px, lo = 2 * dpr, out = Y(q.y) < 10 * dpr || Y(q.y - 30) > vh - 10 * dpr || gx < 0 || gx > vw;
-  const cxx = mid(gx, w / 2 + lo, vw - w / 2 - lo), cyy = mid(gy, h / 2 + lo + (out ? 6 * dpr : 0), vh - h / 2 - lo - (out ? 6 * dpr : 0)); let best = null;
-  const tags = geo.list.map(l => { const c = textCan(l.name, C.cream), tw = c.width * px + 14 * px, th = c.height * px + 10 * px; return [X(l.label[0]) - tw / 2, Y(l.label[1]) - c.height * px / 2, tw, th]; }).filter(q => q[0] < vw && q[0] + q[2] > 0 && q[1] < vh && q[1] + q[3] > 0); // every name in view keeps its place
-  for (let j = -12; j <= 12; j++) for (let i = -24; i <= 24; i++) { const x = cxx + i * 6 * dpr, y = cyy + (out ? 0 : j * 6 * dpr), d = Math.hypot(i, j); if ((!best || d < best[2]) && free([x - w / 2, y - h / 2, w, h]) && (out || !tags.some(q => meets(q, x - w / 2, y - h / 2, w, h)))) best = [x, y, d]; }
+  const px = Math.max(1, Math.round(dpr * 1.4)), w = Math.max(44 * dpr, 28 * px), h = Math.max(44 * dpr, 32 * px), q = square(o, 'flag'), gx = X(q.x), gy = Y(q.y - 8) - 16 * px, out = Y(q.y) < 10 * dpr || Y(q.y - 30) > vh - 10 * dpr || gx < 0 || gx > vw;
+  const best = berth(gx, gy, w, h, out, px, X, Y, free);
   if (!best) return; const b = [best[0] - w / 2, best[1] - h / 2, w, h]; b.at = [best[0], best[1]]; taken.push(b);
   flagAt = { id: m.home, x: best[0], y: best[1], px, edge: out ? (gy < vh / 2 ? 'top' : 'bottom') : null, box: b.map(v => v / dpr), law: m.law, part: Math.max(0, Math.min(1, m.left / ((R.MOVETUNE || {}).months || 30))) };
 }
 function drawFlag() {
   const f = flagAt; if (!f) return; const c = cloth(f.law, f.part), w = c.width * f.px, h = c.height * f.px;
-  if (f.edge) { const e = f.edge === 'top' ? 'chevU' : 'chevD', g = tint(e, C.gold), k = tint(e, C.ink), x = Math.round(f.x - 3.5 * f.px), y = Math.round(f.edge === 'top' ? f.y - h / 2 - 5 * f.px : f.y + h / 2 + f.px); for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) cx.drawImage(k, x + i * f.px, y + j * f.px, 7 * f.px, 4 * f.px); cx.drawImage(g, x, y, 7 * f.px, 4 * f.px); }
+  if (f.edge) pointer(f.edge, f.x, f.y, h, f.px);
   cx.drawImage(c, Math.round(f.x - w / 2), Math.round(f.y - h / 2), w, h);
 }
 function follow(S, dt) {
@@ -545,8 +588,8 @@ function follow(S, dt) {
     if (n !== s.n) { for (let i = Math.min(n, s.n); i < Math.max(n, s.n); i++) s.pop[i] = POP_MS; s.n = n; s.peak = Math.max(s.peak, n); }
     for (const i in s.pop) { move = true; if ((s.pop[i] -= dt) <= 0) delete s.pop[i]; }
     if (s.f < 1) { s.f = Math.min(1, s.f + dt / FADE); move = true; }
-    if (!look && s.of === view) continue;
-    const st = view ? stepOf(S, a, view) : -1; s.of = view;
+    const as = view && sides ? view + '+' : view; if (!look && s.of === as) continue;
+    const st = view ? stepOf(S, a, view) : -1; s.of = as;
     if (s.step == null) { s.step = s.last = -1; s.f = 1; }
     if (st !== s.step) { s.last = s.f < 0.5 ? s.last : s.step; s.step = st; s.f = 0; move = true; }
     const gap = R.target ? (R.target(S, a.id) - a.size) / a.size : 0, keep1 = q => s.trend === q ? 0.015 : 0, trend = gap > 0.07 - keep1(1) ? 1 : gap < -0.04 + keep1(-1) ? -1 : 0, // over two years: more than the few in a hundred that every landskap grows by itself, or clearly fewer
@@ -561,6 +604,7 @@ let mean = {}, meanAt = -1;
 const many = (a, k) => R.pops.share(a, k) * (a.pops ? R.pops.adults(a) : a.size);
 function stepOf(S, a, k) {
   if (!R.pops || !R.pops.share) return -1;
+  if (sides) { const p = a.pops && a.pops[k] || {}, d = (p.loyal || 0) - (p.angry || 0); return 5 + (d <= -1 / 3 ? 0 : d <= -0.1 ? 1 : d < 0.1 ? 2 : d < 1 / 3 ? 3 : 4); } // 5 to 9 = SIDES
   if (meanAt !== lookAt || mean.S !== S) { mean = { S }; meanAt = lookAt; }
   if (mean[k] == null) { let n = 0, d = 0; for (const b of S.areas) { const m = many(b, k), f = R.pops.share(b, k); n += m; if (f) d += m / f; } mean[k] = n / d || 0; }
   const q = mean[k] ? R.pops.share(a, k) / mean[k] : 0; return q < 0.88 ? 0 : q < 0.96 ? 1 : q <= 1.04 ? 2 : q <= 1.12 ? 3 : 4; // every landskap starts alike: then all are in the middle
@@ -609,8 +653,8 @@ function stamp(img, x, y, alpha, rows) { // rows: how much of it has risen, from
 function drawArea(a, o, list) {
   const s = show[a.id], hx = o.small ? 6 : 9;
   if (crowd && (s.step >= 0 ? s.f >= 0.5 || s.last >= 0 : s.last >= 0 && s.f < 0.5) && R.pops) { // the view of one kind: they stand where the houses were
-    const n = Math.max(1, Math.round(R.pops.share(a, crowd) * CROWD)), c = figure(crowd + 'Tiny');
-    o.slots.slice(0, n).forEach(([x, y]) => list.push([y + hx, c, x + (hx - 7 >> 1), y + hx - c.height, 1])); return;
+    const n = Math.max(1, Math.round(R.pops.share(a, crowd) * CROWD)), p = sides && a.pops && a.pops[crowd] || {}, red = Math.round(n * (p.angry || 0)), gold = Math.round(n * (p.loyal || 0));
+    o.slots.slice(0, n).forEach(([x, y], i) => { const c = figure(crowd + 'Tiny' + (i < red ? 'Angry' : i < red + gold ? 'Loyal' : '')); list.push([y + hx, c, x + (hx - 7 >> 1), y + hx - c.height, 1]); }); return;
   }
   const own = prev && prev.own.id === a.id, to = own ? houses(a.id, prev.own.to) : s.n, pulse = 0.62 + 0.18 * Math.sin(t / 260), hh = o.small ? 6 : 9;
   o.slots.forEach(([x, y, v], i) => {
@@ -652,7 +696,7 @@ function render(S) {
     for (const [x, y] of crossing(l)) { sx.fillStyle = C.night; sx.fillRect(x - 1, y, 3, 3); sx.fillStyle = C.cream; sx.fillRect(x - 1, y - 1, 3, 3); }
   const over = (o, col, rim, alpha) => { sx.globalAlpha = alpha; sx.drawImage(mask(o, col, rim), o.box[0], o.box[1]); sx.globalAlpha = 1; };
   for (const [a, o] of vis) { const v = show[a.id]; if (v && v.step >= 0 && v.f >= 1) continue; const f = TINTS[moodOf(a)]; if (f) { over(o, f, 0, 0.25); if (moodOf(a) === 'sulk') over(o, f, -1, 0.25); } }
-  for (const [a, o] of vis) { const v = show[a.id]; if (!v || v.step == null) continue; if (v.last >= 0 && v.f < 1) over(o, STEPS[v.last], -2, v.step < 0 ? 1 - v.f : 1); if (v.step >= 0) over(o, STEPS[v.step], -2, v.f); }
+  for (const [a, o] of vis) { const v = show[a.id]; if (!v || v.step == null) continue; const paint = (n, f) => { over(o, ALL[n], -2, f); if (n === 5 || n === 6) over(o, '#5c1d15', -1, f * (n === 5 ? 0.5 : 0.22)); }; if (v.last >= 0 && v.f < 1) paint(v.last, v.step < 0 ? 1 - v.f : 1); if (v.step >= 0) paint(v.step, v.f); }
   if (prev) for (const [a, o] of vis) if (pts[a.id]) over(o, pts[a.id] > 0 ? '#fffdf2' : C.blue, 0, 0.5);
   for (const [a, o] of vis) { place(o); drawArea(a, o, list); }
   if (!view && !night) for (const [a, o] of vis) drawStreet(S, a, o, list);
@@ -680,7 +724,7 @@ function names(S, on, pts, X, Y) {
   if (sel && vh > 200 * dpr) taken.push([0, vh - 22 * dpr, 80 * dpr, 22 * dpr], [vw - 74 * dpr, vh - 62 * dpr, 74 * dpr, 62 * dpr]); // the card's shield and the pause button stand here
   if (!sel && keep) taken.push([...keep]);
   for (const q of taken) q.at = [q[0], q[1]];
-  flagSpot(S, X, Y, free, taken); const wish = wishes(S, X, Y, free, taken);
+  flagSpot(S, X, Y, free, taken); waveSpot(X, Y, free, taken); const wish = wishes(S, X, Y, free, taken);
   const rank = a => a.id === sel ? 0 : pts[a.id] ? 1 : 2, home = o => { const x = X(o.label[0]), y = Y(o.label[1]); return x > 0 && x < vw && y > 0 && y < vh ? 0 : 1; };
   const line = on.map(([a, o]) => ({ a, o, k: rank(a) * 2 + home(o) })).sort((p, q) => p.k - q.k);
   for (const { a, o } of line) {
@@ -688,12 +732,12 @@ function names(S, on, pts, X, Y) {
     const natural = home(o) === 0; if (!shows && !n && !natural) continue;
     if (o.name.join(' ') !== a.name) o.name = a.name.split(' ');
     const c = textCan(o.name, C.cream), tr = !prev && !view && !night && show[a.id] ? show[a.id].trend : 0, q = Math.round(px * 1.35), cq = Math.round(px * 1.5);
-    const num = n ? textCan(['+' + Math.abs(Math.round(n))], C.cream) : null, fc = view || night || moodOf(a) === 'calm' ? null : icon(moodOf(a) + '16'), fw = fc ? 14 * px : 0, tw = c.width * px + fw, th = c.height * px, w = Math.max(tw, num ? (8 + num.width) * q : 0), up = mine ? 5 * cq : 0, down = n ? 10 * q : tr ? 10 * px : 0;
+    const num = n ? textCan(['+' + Math.abs(Math.round(n))], C.cream) : null, fc = view || night || moodOf(a) === 'calm' ? null : icon(moodOf(a) + '16'), fw = fc ? 14 * px : 0, hb = !view && !night && held[a.id] ? badge(Math.min(...held[a.id]), held[a.id].length) : null, bw = hb ? (hb.width + 1) * px : 0, tw = c.width * px + fw + bw, th = c.height * px, w = Math.max(tw, num ? (8 + num.width) * q : 0), up = mine ? 5 * cq : 0, down = n ? 10 * q : tr ? 10 * px : 0;
     const box = (x, y) => [x - w / 2, y - th / 2 - up, w, up + th + down], half = w / 2 + m + 1;
     let at = null, edge = null;
     // its own place, or a small push in from the edge
     const hx = X(o.label[0]), hy = Y(o.label[1]), nx = mid(hx, half, vw - half), ny = mid(hy, th / 2 + up + m + 1, vh - th / 2 - down - m - 1);
-    if (Math.abs(nx - hx) + Math.abs(ny - hy) < 16 * dpr && free(box(nx, ny))) at = [nx, ny];
+    if (Math.abs(nx - hx) + Math.abs(ny - hy) < 16 * dpr + bw && free(box(nx, ny))) at = [nx, ny];
     if (!at && natural && !sel && (keep || view)) { // the People button stands on its place, or a view has packed the names closer: step aside
       const b = box(nx, ny); if (view || b[0] < keep[0] + keep[2] && b[0] + b[2] > keep[0] && b[1] < keep[1] + keep[3] && b[1] + b[3] > keep[1]) { let best = (view ? 45 : 90) * dpr; for (let j = -16; j <= 8; j++) for (let i = -16; i <= 8; i++) { const x = mid(hx + i * 5 * dpr, half, vw - half), y = ny + j * 5 * dpr, d = Math.hypot(x - hx, y - hy); if (d < best && free(box(x, y))) { best = d; at = [x, y]; } } }
     }
@@ -724,7 +768,7 @@ function names(S, on, pts, X, Y) {
     const wx = p && far > 0.5 ? p.wx + (goalX - p.wx) * 0.3 : goalX, wy = p && far > 0.5 ? p.wy + (goalY - p.wy) * 0.3 : goalY; if (p && far > 0.5) dirty = true;
     const lx = p ? X(wx) : at[0], ly = p ? Y(wy) : at[1];
     drawn[a.id] = { wx, wy, edge, box: box(lx, ly).map(v => v / dpr) };
-    const pale = prev && !mine && !n ? 0.55 : night && !night.lit[a.id] ? 1 - 0.3 * night.f : 1; text(c, lx + fw / 2, ly, px, pale);
+    const pale = prev && !mine && !n ? 0.55 : night && !night.lit[a.id] ? 1 - 0.3 * night.f : 1; text(c, lx + (fw - bw) / 2, ly, px, pale); if (hb) text(hb, lx + tw / 2 - hb.width * px / 2, ly, px, pale);
     if (fc) text(fc, lx - tw / 2 + 6 * px, ly + px / 2, px, pale);
     if (mine) cx.drawImage(spr('crown'), Math.round(lx - 5 * cq), Math.round(ly - th / 2 - 5 * cq), 9 * cq, 6 * cq);
     if (n) folk(n, Math.abs(Math.round(n)), lx, ly + th / 2, q); else if (tr) folk(tr, '', lx, ly + th / 2, px);
@@ -735,7 +779,7 @@ function names(S, on, pts, X, Y) {
       cx.drawImage(e, Math.round(gx), Math.round(gy), ew, eh);
     }
   }
-  drawFlag(); wish(px, was); if (night) plant(X, Y);
+  drawFlag(); wish(px, was); drawWave(); if (night) plant(X, Y);
 }
 // Wishes. Those whose landskap is off the screen take their place at the edge first; the names make room for them.
 // The others are drawn after the names, in the free spot nearest their own name. Each has 44 x 44 css px to itself.
@@ -819,13 +863,14 @@ R.map = {
     if (k !== packKey) { build(R.eraOf ? R.eraOf(S) : (R.packs[S.pack] || S.pack).eras[S.era]); packKey = k; cam = null; dirty = true; }
     for (const b of Object.values(bubs)) if (b.age < BUB_MS) { b.age += dt; dirty = true; }
     if (night && night.S !== S) { if (night.S) night = null; else night.S = S; } // another reign never starts in the dark
-    const fresh = S !== cur; if (fresh) { mob = {}; cur = S; show = {}; walk = []; bubs = {}; asked = null; askSig = ''; lookAt = -1; dirty = true; }
+    const fresh = S !== cur; if (fresh) { mob = {}; waves = [];  cur = S; show = {}; walk = []; bubs = {}; asked = null; askSig = ''; lookAt = -1; dirty = true; }
     links = S.links;
     easing = moveCam(dt); if (easing) dirty = true;
     if (follow(S, dt)) dirty = true;
     if (people(S, dt)) dirty = true;
     if (evening(dt)) dirty = true;
     if (street(S, dt, fresh)) dirty = true;
+    if (helping(S, dt, fresh)) dirty = true;
     const sig = (S.asks || []).map(q => q.area + q.lever + q.choice + q.pop + q.left).join(); if (sig !== askSig) { askSig = sig; dirty = true; }
     const wv = Math.floor(t / 900); if (wv !== water) { water = wv; dirty = true; }
     const pv = prev ? Math.floor(t / 66) : -1; if (pv !== pulseAt) { pulseAt = pv; dirty = true; } // the glow breathes 15 times a second
@@ -841,6 +886,7 @@ R.map = {
     if (!geo || !cam) return null;
     for (const id in bubs) if (inBox(bubs[id].box, x, y)) return id;
     if (flagAt && inBox(flagAt.box, x, y)) return flagAt.id;
+    if (waves[0] && inBox(waves[0].box, x, y)) return waves[0].id;
     const k = dpr / cam.s, wx = (x * dpr - vw / 2) / cam.s + cam.x, wy = (y * dpr - vh / 2) / cam.s + cam.y, r = TAP / 2 * k;
     const who = (a, b) => { a = Math.floor(a); b = Math.floor(b); const v = a < 0 || b < 0 || a >= W || b >= H ? 0 : geo.own[b * W + a]; return v && v !== 200 ? geo.list[v - 1].id : null; };
     const by = geo.list.filter(o => o.n < 2300 && Math.abs(wx - o.cx) <= r && Math.abs(wy - o.cy) <= r);
@@ -869,6 +915,10 @@ R.map = {
   light(id, party) { if (!night || !night.on || night.lit[id] || geo && !geo.area[id]) return; night.lit[id] = { party, age: 0 }; dirty = true; },
   banner: () => flagAt && { id: flagAt.id, box: flagAt.box.slice(), edge: flagAt.edge },
   hitBanner: (x, y) => !!flagAt && inBox(flagAt.box, x, y),
+  wave(id, pop) { if (waves.length > 3 || !geo || !geo.area[id] || !R.figure || !R.figure.cells(pop + 'Wave') || waves.some(w => w.id === id && w.pop === pop)) return; waves.push({ id, pop, age: 0, box: null }); dirty = true; },
+  hitWave: (x, y) => waves[0] && inBox(waves[0].box, x, y) ? { area: waves[0].id, pop: waves[0].pop } : null,
+  waved() { waves.shift(); dirty = true; },
+  sides(on) { if (on !== undefined && !!on !== sides) { sides = !!on; dirty = true; } return sides; }, SIDES,
   silhouette, STEPS, stepOf,
   view(k) {
     k = k || null; if (k === view) return; const was = view; view = k; dirty = true; if (k) crowd = k; if (!cam || !geo || sel) return;
@@ -880,7 +930,7 @@ R.map = {
   merge(change, done) { if (done) done(); },
   busy: () => false,
   // for tests: houses that fit, and where things are on screen (css px)
-  probe: () => ({ cam: { ...cam }, moving: !!(goal || vel || drag || easing), strips: geo.strips.filter(Boolean).length, names: drawn, night: night && { on: night.on, f: night.f, windows: night.windows || 0, lit: Object.fromEntries(Object.entries(night.lit).map(([id, l]) => [id, { ...l, pic: undefined }])) }, trend: Object.fromEntries(Object.entries(show).map(([id, v]) => [id, v.trend])), view, walk: walk.map(w => ({ ...w })), walkers, mob: Object.fromEntries(Object.entries(mob).map(([id, q]) => [id, { ...q }])), tour: JSON.parse(JSON.stringify(tour)), wishes: Object.fromEntries(Object.entries(bubs).map(([id, b]) => [id, { box: b.box, edge: b.edge || null, age: b.age }])), areas: Object.fromEntries(geo.list.map(o => { place(o); const f = (v, c, s) => ((v - c) * cam.s + s / 2) / dpr;
+  probe: () => ({ cam: { ...cam }, moving: !!(goal || vel || drag || easing), strips: geo.strips.filter(Boolean).length, names: drawn, night: night && { on: night.on, f: night.f, windows: night.windows || 0, lit: Object.fromEntries(Object.entries(night.lit).map(([id, l]) => [id, { ...l, pic: undefined }])) }, trend: Object.fromEntries(Object.entries(show).map(([id, v]) => [id, v.trend])), view, walk: walk.map(w => ({ ...w })), walkers, held: { ...held }, wave: waves[0] ? { ...waves[0] } : null, sides, mob: Object.fromEntries(Object.entries(mob).map(([id, q]) => [id, { ...q }])), tour: JSON.parse(JSON.stringify(tour)), wishes: Object.fromEntries(Object.entries(bubs).map(([id, b]) => [id, { box: b.box, edge: b.edge || null, age: b.age }])), areas: Object.fromEntries(geo.list.map(o => { place(o); const f = (v, c, s) => ((v - c) * cam.s + s / 2) / dpr;
     return [o.id, { sites: o.proj.map(q => [f(q[0], cam.x, vw), f(q[1], cam.y, vh)]), slots: o.slots.length, small: o.small, few: o.few, n: o.n, x: f(o.cx, cam.x, vw), y: f(o.cy, cam.y, vh), label: [f(o.label[0], cam.x, vw), f(o.label[1], cam.y, vh)], box: [f(o.box[0], cam.x, vw), f(o.box[1], cam.y, vh), f(o.box[2], cam.x, vw), f(o.box[3], cam.y, vh)] }]; })) }),
 };
 })();

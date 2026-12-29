@@ -4,8 +4,9 @@ var R = globalThis.R = globalThis.R || {};
 R.packs = R.packs || {};
 R.TUNE = {
   startCoins: 120, cap: 999, low: 30, pace: 0.10, cooldown: 12,
-  stateCost: 98, stateGrow: 1.3, stateFollow: 0.6, greed: { over: 200, per: 15, max: 45 }, // the state's bill a month at the start; each January adds stateFollow of the country's growth, stateGrow, and 1 per 15 coins over 200, 45 at most: a rich chest is an expensive one
-  credit: -200, interest: 0.015, interestMax: 10, belt: 10, stateMin: 70, // the bank's line; past it the bill shrinks by belt each January, down to stateMin
+  stateCost: 98, stateGrow: 1.3, stateFollow: 0.6, greed: { over: 200, per: 14, max: 45 }, // the state's bill a month at the start; each January adds stateFollow of the country's growth, stateGrow, and 1 per 14 coins over 200, 45 at most: a rich chest is an expensive one
+  credit: -200, interest: 0.015, interestMax: 10, belt: 10, stateMin: 40, // the bank's line; past it the bill shrinks by belt each January, down to stateMin
+  floor: -500, floorTrust: 1, // the debt never gets deeper (-Infinity: no floor); trust lost each month down there
   upkeep: 0.5, basics: 6, // a month: a standing building; what an average landskap costs, laws or not
   tax: { inc: 10, rise: 0.6, nation: 0.16, step: 0.10, marks: 5 }, // income of an average landskap; one level up or down for all, or for one landskap; how many may differ from the nation at once
   project: { cost: 60, more: 30, build: 9, max: 4 }, // more: for each that stands there
@@ -112,7 +113,7 @@ R.pull = function (S, id, lever, choice) {
 };
 
 // A copy the game can play on without touching the real one
-const copy = S => ({ ...S, areas: S.areas.map(R.pops.copy), asks: S.asks.map(q => ({ ...q })), heard: S.heard.slice(), cards: S.cards.slice(), changed: S.changed.slice(), links: S.links, folk: JSON.parse(JSON.stringify(S.folk)), still: true }); // still: laws, parties and trust stand as they are
+const copy = S => ({ ...S, areas: S.areas.map(R.pops.copy), asks: S.asks.map(q => ({ ...q })), heard: S.heard.slice(), cards: S.cards.slice(), changed: S.changed.slice(), links: S.links, folk: JSON.parse(JSON.stringify(S.folk)), still: true }); R.copy = copy; // still: laws, parties and trust stand as they are
 // Plays the copy on with nobody asking for anything, and no bill -> mood after a year, of one area or (id null) of everybody
 const moodOf = (S, id) => { if (id !== null) return R.area(S, id).mood; let s = 0, t = 0; for (const a of S.areas) { const n = R.pops.adults(a); s += n * a.mood; t += n; } return s / t; };
 function ahead(C, id) {

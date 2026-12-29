@@ -133,3 +133,7 @@ body.sheet, body.folk1 { --low: var(--card); }
 .veil.clear { background: none; animation: none; }
 .facts .n { margin-left: auto; font-style: normal; font-weight: 700; color: var(--red); }
 @media (max-height: 700px) { .mid { gap: 2px; } .mid em { font-size: 13px; line-height: 13px; } .prow .crowd svg { height: 14px; width: 9px; } .rows { gap: 6px; } }
+
+/* the chest is running dry: months left and the biggest reason under the number; in its panel that row is marked, and laws that bring coins */
+#chest .dry { display: flex; align-items: center; gap: 3px; padding: 1px 6px; font-style: normal; font-size: 14px; line-height: 16px; color: #fff6e4; background: var(--red); border-radius: 7px; } #chest.dry0 { background: #f6d6c8; } #chest.dry0 .dry { animation: drywarn 1s ease-in-out 4 alternate; } @keyframes drywarn { to { background: var(--deep); box-shadow: 0 0 0 3px var(--gold); } }
+#purse .worst { margin: 0 -10px; padding: 3px 10px; background: #f3cfc2; border-radius: 9px; } .save0 { width: 100%; min-height: 52px; padding: 3px 10px; gap: 9px; justify-content: flex-start; text-align: left; background: #f8e3a6; border: 2px solid #a8771f; border-radius: 12px; box-shadow: 0 3px 0 #a8771f; } .save0 span { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 15px; line-height: 17px; } .save0 em { font-style: normal; font-weight: 600; font-size: 13px; line-height: 15px; color: #6d472a; }

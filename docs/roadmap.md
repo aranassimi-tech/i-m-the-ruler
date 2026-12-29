@@ -55,6 +55,8 @@ Shipped in Build 11. Rules: `v02-spec.md`, step 2.
 The Director's order of 28 Dec 2026. Design: `pops-design.md`. These five steps come before everything below. The headlines of v0.6 move into Pops 5.
 
 ### Pops 1 · Meet the people
+Shipped in Build 13, 29 Dec 2026.
+
 - Eight kinds of people live in every landskap
 - Tap a landskap to see its people, their faces and why they feel that way
 - People move, change work and grow old as the years pass
@@ -62,6 +64,8 @@ The Director's order of 28 Dec 2026. Design: `pops-design.md`. These five steps 
 - Moods, wishes and size come from the people
 
 ### Pops 2 · Form a government
+Shipped in Build 14, 29 Dec 2026.
+
 - Five parties and five interest groups with clout
 - Form a government in three taps, and see how much people trust it
 - Nine laws: your partners decide which ones are open
@@ -69,6 +73,8 @@ The Director's order of 28 Dec 2026. Design: `pops-design.md`. These five steps 
 - National tax, tax marks per landskap, plus homes, schools and clinics
 
 ### Pops 3 · Election night
+Shipped in Build 15, 29 Dec 2026.
+
 - Every group in every landskap votes on what you did
 - A campaign with one pledge you must keep
 - An election night you watch on the map, landskap by landskap
@@ -76,11 +82,34 @@ The Director's order of 28 Dec 2026. Design: `pops-design.md`. These five steps 
 - Old laws fade and need renewing
 
 ### Pops 4 · They push back
+Shipped in Build 16, 29 Dec 2026.
+
 - Movements that demand a law, and strikes if you ignore them
-- Crowds on the map
-- More laws
+- Crowds and wagons on the map
+- A strike costs trust and tax for half a year
+
+### Next build: waits for the Director's pick
+Pops 5 waits for official sources, so this build adds depth without any new historical claim. All numbers are first guesses, not simulated yet.
+
+**A. Up close (recommended).** Today you read the pops; here you manage them.
+- **You do:** tap a kind of people in a landskap and give it a helping hand for two years: teach them a new trade, help them move, help them with a home, or listen to them. Three hands in the whole country at once, so 25 landskap never become a chore. Those next door who got nothing notice.
+- **They answer:** long good years make a people loyal, long bad ones make them angry, and you see how many of each. Loyal ones speak for you at hearings and elections; angry ones gather and strike where they live.
+- **Why it is fun:** every pop has a story you caused, and you choose who gets the last hand. It fills the third or more of a reign that has no law on the table.
+- **Costs:** the biggest. Rules for pops and movements, the pop card and the People screen, a map view, 4 icons and 2 small marks on the figures, words, both simulations, a full play-test. Old reigns restart.
+
+**B. Three more laws.** Laws that change the rules of the game, not only people's lives.
+- **You do:** pass *Who is heard* (which groups are loud), *Who decides* (the state or the landskap: how many may have their own tax) and *Help in hard times* (how fast a people falls and gets angry).
+- **Why it is fun:** today's law changes how strong you are at the next one. More pairs of partners, more to renew.
+- **Costs:** the smallest. Mostly data, 3 icons, a 3 × 4 grid to fit on the phone, balance. But it adds 3 start positions and 15 party stances to the list of facts to prove.
+
+**C. Twenty-five characters.** Landskap that start alike become different through what you do.
+- **You do:** steer a landskap towards farms, towns or care with buildings, tax and laws until it takes on a character, with a strength, a weakness and its own look on the map.
+- **Why it is fun:** you plan a country, and the map shows your reign at a glance. It is always a result of play, never a claim about the real landskap.
+- **Costs:** in the middle. Rules for moving and work, map art for each character, the landskap card, balance.
 
 ### Pops 5 · The real Sweden
+Waits for sources.
+
 - True start figures for every landskap, as far as sources exist
 - Real reforms and headlines on their true dates, each with proof
 - The moose takes notes

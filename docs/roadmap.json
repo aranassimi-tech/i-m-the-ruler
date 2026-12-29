@@ -41,7 +41,9 @@
       "People move, change work and grow old as the years pass",
       "A People screen for the whole country, with its own map view",
       "Moods, wishes and size come from the people"
-    ]
+    ],
+    "status": "done",
+    "build": 13
   },
   {
     "title": "Pops 2 · Form a government",
@@ -51,7 +53,9 @@
       "Nine laws: your partners decide which ones are open",
       "Laws go through three readings, with hearings: deal, promise, force or wait",
       "National tax, tax marks per landskap, plus homes, schools and clinics"
-    ]
+    ],
+    "status": "done",
+    "build": 14
   },
   {
     "title": "Pops 3 · Election night",
@@ -61,15 +65,28 @@
       "An election night you watch on the map, landskap by landskap",
       "Lose, and you must find new partners",
       "Old laws fade and need renewing"
-    ]
+    ],
+    "status": "done",
+    "build": 15
   },
   {
     "title": "Pops 4 · They push back",
     "items": [
       "Movements that demand a law, and strikes if you ignore them",
-      "Crowds on the map",
-      "More laws"
-    ]
+      "Crowds and wagons on the map",
+      "A strike costs trust and tax for half a year"
+    ],
+    "status": "done",
+    "build": 16
+  },
+  {
+    "title": "Next build · waits for your pick",
+    "items": [
+      "A. Up close: help a people in a landskap, and see who is loyal and who is angry (recommended)",
+      "B. Three more laws that change the rules of the game",
+      "C. Twenty-five characters: landskap become different through what you do"
+    ],
+    "status": "next"
   },
   {
     "title": "Pops 5 · The real Sweden",

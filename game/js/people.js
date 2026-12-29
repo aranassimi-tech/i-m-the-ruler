@@ -5,7 +5,7 @@ var R = globalThis.R = globalThis.R || {};
   const nameOf = k => R.POPS.find(p => p.id === k).name, pct = x => Math.round(x * 100) + '%';
   const put = (e, h) => { if (e._h !== h) { e._h = h; e.innerHTML = h; } };
   // One walker per 3 in 100: the crowd is the bar
-  const crowd = (k, share, h, max = 12) => { const n = Math.max(1, Math.min(max, Math.round(share * 33))); return `<span class="crowd">${R.figure(k + 'Tiny', h).repeat(n)}</span>`; };
+  const crowd = (k, share, h, at, max = 12) => { const H = R.handrow, n = Math.max(1, Math.min(max, Math.round(share * 33))); return `<span class="crowd">${H && H.on() && at ? H.crowd(at.S, at.a, k, n, h) : R.figure(k + 'Tiny', h).repeat(n)}</span>`; };
   const trend = t => t ? `<span class="tr ${t > 0 ? 'grow' : 'fall'}">${R.icon(t > 0 ? 'up' : 'down', 8)}</span>` : '';
   // What a kind HAS is a gold bar with a mark; what it FEELS is a face. Reasons are named, arrows only say that something rises or falls in time
   const gauge = '<svg class="ic ic-gauge" aria-hidden="true" width="20" height="16" viewBox="0 0 10 8" shape-rendering="crispEdges"><path fill="#33261f" d="M0 2h10v4h-10zM6 0h2v8h-2z"/><path fill="#e3b341" d="M1 3h4v2h-4z"/></svg>';
@@ -13,9 +13,12 @@ var R = globalThis.R = globalThis.R || {};
   const word = (T, x) => typeof T[x.icon] === 'function' ? T[x.icon](x.points) : T[x.icon] || '', some = l => l.filter(x => !x.base && Math.round(x.points)).sort((x, y) => Math.abs(y.points) - Math.abs(x.points));
   const reasons = l => some(l).map(x => `<span>${x.icon === 'up' ? gauge : R.icon(x.icon, 16)}<em>${word(FEEL, x)}</em><b class="${x.points < 0 ? 'down' : 'up'}">${R.signed(x.points)}</b></span>`).join('');
   const pieces = l => some(l).map(x => `<span><em>${word(HAVE, x)}</em><b class="${x.icon === 'coin' ? '' : x.points < 0 ? 'down' : 'up'}">${x.icon === 'coin' ? Math.round(x.points) : R.signed(x.points)}</b></span>`).join('');
-  const want = (q, h) => q.lever === 'project' ? R.building(q.choice, h) : R.icon('sack', h); // what a wish is for
+  const want = (q, h) => q.lever === 'hand' ? R.handIcon(q.choice, h) : q.lever === 'project' ? R.building(q.choice, h) : R.icon('sack', h); // what a wish is for
   // How a choice moves the living of a kind: one arrow, two when it is felt a lot
   const pull = p => { const d = p ? p.to - p.from : 0; return Math.abs(d) < 0.3 ? '' : `<span class="pull ${d > 0 ? 'up' : 'down'}">${R.icon(d > 0 ? 'up' : 'down', 7).repeat(Math.abs(d) > 2.5 ? 2 : 1)}</span>`; };
+
+  // Loyal ones wear a ribbon, angry ones a scarf, and a small hand is on those who have one (handrow.js)
+  const worn = p => R.handrow ? R.handrow.wear(p) : '', handed = p => R.handrow ? R.handrow.small(p) : '';
 
   // Everything the close-up shows, for one landskap or (a = null) for all of Sweden
   // What the land and its laws pay, and what the tax of today takes or gives, each on its own
@@ -47,18 +50,18 @@ var R = globalThis.R = globalThis.R || {};
     tiles(s, a, pv, wish) {
       const un = open(a.id);
       return R.pops.KEYS.map(k => { const f = R.pops.share(a, k), t = R.pops.trend(a, k), face = R.pops.face(a, k), q = wish && wish.pop === k;
-        return `<button class="pop f-${face}" data-pop="${k}" aria-label="${R.esc(nameOf(k))}, ${pct(f)}, ${face}${t ? t > 0 ? ', growing' : ', shrinking' : ''}${q ? ', wishes' : ''}">${stamp(un)}<span class="who">${R.figure(k, 74)}</span><span class="mug">${R.icon(face, 28)}</span>${pv ? pull(pv[k]) : ''}<em>${R.esc(nameOf(k))}</em><span class="bar"><u style="width:${Math.min(100, Math.max(5, f * 280)).toFixed(0)}%"></u></span>${trend(t)}${q ? `<span class="say">${want(wish, 19)}</span>` : ''}</button>`; }).join('');
+        return `<button class="pop f-${face}" data-pop="${k}" aria-label="${R.esc(nameOf(k))}, ${pct(f)}, ${face}${t ? t > 0 ? ', growing' : ', shrinking' : ''}${q ? ', wishes' : ''}">${stamp(un)}<span class="who">${R.figure(k + worn(a.pops[k]), 74)}</span>${handed(a.pops[k])}<span class="mug">${R.icon(face, 28)}</span>${pv ? pull(pv[k]) : ''}<em>${R.esc(nameOf(k))}</em><span class="bar"><u style="width:${Math.min(100, Math.max(5, f * 280)).toFixed(0)}%"></u></span>${trend(t)}${q ? `<span class="say">${want(wish, 19)}</span>` : ''}</button>`; }).join('');
     },
     // One kind up close, in one landskap or in all of Sweden
     close(s, a, k) {
       const f = facts(s, a, k), P = R.pops, w = v => Math.max(2, Math.min(98, v)).toFixed(1);
       const work = f.work.map(x => `<button class="way" data-pop="${x.to}" aria-label="${x.dir > 0 ? 'Become' : 'Once'} ${R.esc(nameOf(x.to))}"><small>${x.dir > 0 ? 'Become' : 'Once'}</small>${F.head(x.to, 30)}</button>`).join('');
       const land = (f.out || f.home).map(id => `<button class="way land" data-area="${id}" aria-label="${f.out ? 'Move to' : 'Most in'} ${R.esc(R.area(s, id).name)}"><small>${f.out ? 'Move to' : 'Most in'}</small><b>${R.esc(R.area(s, id).name)}</b></button>`).join('');
-      return `<div class="one f-${f.face}"><div class="top1"><div class="por">${stamp(f.open)}${R.figure(k, 118)}</div>` +
-        `<div class="how"><h2>${R.esc(nameOf(k))}</h2><div class="size">${crowd(k, f.share, 20)}<small>${pct(f.share)}</small>${trend(f.trend)}${f.line ? line(f, 62, 26) : ''}</div>` +
+      return `<div class="one f-${f.face}"><div class="top1"><div class="por">${stamp(f.open)}${R.figure(k + (a ? worn(a.pops[k]) : ''), 118)}${a ? handed(a.pops[k]) : ''}</div>` +
+        `<div class="how"><h2>${R.esc(nameOf(k))}</h2><div class="size">${crowd(k, f.share, 20, { S: s, a })}<small>${pct(f.share)}</small>${trend(f.trend)}${f.line ? line(f, 62, 26) : ''}</div>` +
         `<div class="have"><em>Living</em><div class="life" role="img" aria-label="Living ${Math.round(f.living)}, used to ${Math.round(f.used)}"><u style="width:${w(f.living)}%"></u><s style="left:${w(f.used)}%"></s><i class="${f.used > 74 ? 'end' : ''}" style="left:${w(f.used)}%">Used to</i></div></div><div class="bits">${pieces(f.parts)}</div></div>` +
         `<button class="ret" aria-label="Back">${R.icon('play1', 18)}</button></div>` +
-        `<div class="reason"><span class="feel">${R.icon(f.face, 40)}<em>Mood</em></span><div class="why2">${reasons(f.why)}</div></div><div class="goes">${work}${land}</div></div>`;
+        `<div class="reason"><span class="feel">${R.icon(f.face, 40)}<em>Mood</em></span><div class="why2">${reasons(f.why)}</div></div>${a && R.handrow ? R.handrow.row(s, a, k) : ''}<div class="goes">${work}${land}</div></div>`;
     },
     init() {
       el = document.createElement('section'); el.id = 'folk'; el.setAttribute('aria-hidden', 'true'); R.$('#app').appendChild(el);

@@ -1,6 +1,15 @@
 var R = globalThis.R = globalThis.R || {};
 // What's new, newest first. b = build, d = date.
 R.changes = [
+  { b: 17, d: '2026-12-29', items: [
+    'Added: emblems for 24 landskap, drawn the way they looked in your years. The red stamp stays until each is checked against the official register.',
+    'Added: a warning at the chest when it is running dry: months left and the biggest reason. Tap it to see what you can do.',
+    'Added: a movement\'s promise shows what breaking it costs.',
+    'Fixed: after a lost election the house opens with the partners the night showed, ready to confirm.',
+    'Changed: the bank stops your debt at 500. Every month at the bottom costs 1 trust.',
+    'Changed: talking a movement down costs more, and it comes back sooner if nothing changes.',
+    'Fixed: forcing a law at low trust was too cheap.',
+  ] },
   { b: 16, d: '2026-12-29', items: [
     'Added: movements. A group nobody speaks for gathers behind a law. The banner shows who, which law and how long.',
     'Added: tap the banner to answer: lay the law, promise it, talk them down or wait. Every answer shows its price.',

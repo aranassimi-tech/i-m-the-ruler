@@ -13,8 +13,8 @@ var R = globalThis.R = globalThis.R || {};
   const mix = (a, b, f) => { const B = rgb(b); return '#' + rgb(a).map((v, i) => Math.round(v * f + B[i] * (1 - f)).toString(16).padStart(2, '0')).join(''); };
   const inkOn = c => { const all = ['#33261f', '#f3e8d0', '#fffaf0', '#ffffff']; return all.find(i => contrast(i, c) >= 4.5) || all.sort((a, b) => contrast(b, c) - contrast(a, c))[0]; };
   const areaOf = id => R.eraOf(S || R.game.S).areas.find(a => a.id === id) || {};
-  // { open, live, e }: open = no proof yet (red stamp); live = the proven emblem, once its date has come
-  const emblem = id => { const st = R.emblem.state(id); return { open: st === 'open', live: st === 'art', e: areaOf(id).emblem || {} }; };
+  // { open, live, e }: open = no proof yet (red stamp); live = there is an emblem to show, once its date has come
+  const emblem = id => { const st = R.emblem.state(id); return { open: st === 'open' || st === 'draft', live: st === 'art' || st === 'draft', e: R.emblem.now(id) || areaOf(id).emblem || {} }; };
   const put = (e, h) => { if (e._h !== h) { e._h = h; e.innerHTML = h; } };
   const names = (v, d) => R.pops.KEYS.filter(k => v.pops[k] && Math.sign(v.pops[k].to - v.pops[k].from) === d).map(R.folk.nameOf).join(', ');
   const blocked = why => why === 'wait' || why === 'marks' || why === 'building' || why === 'slots' || why === 'over';
@@ -63,7 +63,7 @@ var R = globalThis.R = globalThis.R || {};
       `<div class="felt" role="img"></div><div class="last"><span class="graph" role="img"></span><span class="sum"></span><button class="ok" aria-label="Confirm">${R.icon('check', 24)}</button></div></div></div>`;
     el.addEventListener('click', e => {
       if (el._slid) return; const b = e.target.closest('button'), face = !!b && b.classList.contains('face'); why(face && !el.classList.contains('asked')); if (!b || id === null || face) return;
-      if (b.classList.contains('x')) R.sheet.close(); else if (b.classList.contains('back')) R.game.speed(R.clock.speed); else if (b.classList.contains('crest')) R.sheet.emblem(id); else if (b.classList.contains('ok')) confirm(); else if (b.classList.contains('flip')) turn(side === 'men' ? 'levers' : 'men'); else if (b.classList.contains('ret')) turn('men'); else if (b.dataset.area) R.sheet.open(S, b.dataset.area, pop); else if (b.dataset.pop) turn('men', b.dataset.pop); else tap(b.dataset.l, val(b.dataset.c));
+      if (b.classList.contains('x')) R.sheet.close(); else if (b.classList.contains('back')) R.game.speed(R.clock.speed); else if (b.classList.contains('crest')) R.sheet.emblem(id); else if (b.classList.contains('ok')) confirm(); else if (b.classList.contains('flip')) turn(side === 'men' ? 'levers' : 'men'); else if (b.classList.contains('ret')) turn('men'); else if (b.dataset.hand || b.dataset.hands) R.handrow.tap(S, id, pop, b); else if (b.dataset.area) R.sheet.open(S, b.dataset.area, pop); else if (b.dataset.pop) turn('men', b.dataset.pop); else tap(b.dataset.l, val(b.dataset.c));
     });
     // Down closes, left shows the levers, right goes back to the people.
     R.slide(el, () => id !== null, d => { if (d === 'down') R.sheet.close(); else if (d === 'left') { if (side === 'men') turn('levers'); } else turn('men'); });
@@ -99,6 +99,7 @@ var R = globalThis.R = globalThis.R || {};
     open(s, area, k) {
       if (!el) build();
       S = s; const was = id; id = area; pick = seen = null; if (was === null) { side = 'men'; pop = null; } if (k) { side = 'men'; pop = k; }
+      if (R.handrow) { const q = R.handrow.wish(S, id); if (q && !k && was !== id) { side = 'men'; pop = q; } }
       R.hud.preview(null); R.map.clearPreview(); R.map.select(id);
       if (was === null) { R.game.hold('sheet'); document.body.classList.add('sheet'); el.setAttribute('aria-hidden', 'false'); R.$('#bar').inert = true; R.game.fit(); }
       why(false); if (was !== id) dress(was === null);
@@ -106,7 +107,7 @@ var R = globalThis.R = globalThis.R || {};
     },
     close() {
       if (id === null) return;
-      id = null; pick = seen = null;
+      id = null; pick = seen = null; if (R.handrow) R.handrow.shut();
       R.hud.preview(null); R.map.clearPreview(); R.map.select(null);
       document.body.classList.remove('sheet'); el.setAttribute('aria-hidden', 'true'); R.$('#bar').inert = false; R.game.fit();
       R.game.free('sheet');
@@ -123,7 +124,7 @@ var R = globalThis.R = globalThis.R || {};
       const v = pick && seen, dear = !!pick && R.can(S, id, ...pick).why === 'coins', wish = R.asks.at(S, id), next = v && v.mood.face !== a.face ? v.mood.face : null;
       put(q('.face'), R.icon(a.face, 28) + (next ? `<i>\u203a</i>${R.icon(next, 28)}` : '')); q('.face').setAttribute('aria-label', 'Mood: ' + a.face + (next ? ', then ' + next : ''));
       el.dataset.side = side; el.classList.toggle('single', !!pop); q('.men').inert = side !== 'men'; q('.levers').inert = side === 'men'; q('.tiles').inert = !!pop;
-      put(q('.flip'), side === 'men' ? R.icon('hammer', 26) + (wish ? `<span class="wish">${R.icon('ask', 18)}</span>` : '') : R.folk.head('work', 26) + R.folk.head('farm', 26)); q('.flip').setAttribute('aria-label', side === 'men' ? 'Levers' + (wish ? ', a wish waits' : '') : 'People');
+      put(q('.flip'), side === 'men' ? R.icon('hammer', 26) + (wish && wish.lever !== 'hand' ? `<span class="wish">${R.icon('ask', 18)}</span>` : '') : R.folk.head('work', 26) + R.folk.head('farm', 26)); q('.flip').setAttribute('aria-label', side === 'men' ? 'Levers' + (wish ? ', a wish waits' : '') : 'People');
       put(q('.tiles'), R.folk.tiles(S, a, v && v.pops, wish)); put(q('.near'), pop ? R.folk.close(S, a, pop) : '');
       put(q('.felt'), R.pops.KEYS.map(k => { const x = v && R.folk.pull(v.pops[k]); return `<span class="${v && !x ? 'off' : ''}" data-pop="${k}">${R.folk.head(k, 28)}${x || (v ? '' : R.icon(R.pops.face(a, k), 16))}</span>`; }).join('')); q('.felt').setAttribute('aria-label', v ? 'Gain: ' + names(v, 1) + '. Lose: ' + names(v, -1) : 'People');
       for (const b of el.querySelectorAll('.row button')) {

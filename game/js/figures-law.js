@@ -4,6 +4,7 @@ var R = globalThis.R = globalThis.R || {};
 //   R.building(kind, h, going)     homes, school, clinic; going = true while it is being built
 //   R.trustCrown(n, h)             0 broken, 1 worn, 2 plain, 3 with stones, 4 shining
 //   R.partySign(id, h)             p1 ... p5; anything else is the "?" sign. Same board, same ink: only the plain shape differs, and it means nothing
+//   R.handIcon(kind, h)            teach, move, home, listen; 'open' = the small open hand. Drawn on 16 cells: use h = 16, 32 or 48 for sharp pixels
 //   R.lawArt(name, h)              ribbon (a pledge), gavel (a reading)
 //   R.lawArt.cells(name)           { rows, ink } for a canvas; names: law-week, homes, homes-going, crown0, p1, p0 (the "?"), ribbon, gavel
 (() => {
@@ -101,6 +102,23 @@ var R = globalThis.R = globalThis.R || {};
   crown(3, stones);
   crown(4, t => { stones(t); t.box(9, 2, 2, 2, 'w'); for (let x = 4; x < 16; x += 3) t.box(x, 13, 2, 1, 'w'); });
   G.crown4 = G.crown4.map((r, y) => [...r].map((c, x) => c === '.' && [[4, 0], [4, 1], [5, 2], [15, 0], [15, 1], [14, 2], [0, 3], [1, 4], [19, 3], [18, 4], [0, 9], [19, 9], [0, 10], [19, 10]].some(q => q[0] === x && q[1] === y) ? 'o' : c).join(''));
+  // ---- the four helping hands, 16 x 16, and the open hand ----
+  draw('hand-teach', 16, 16, ({ box, p }) => { // a blackboard on its legs
+    box(3, 12, 2, 3, 'u'); box(11, 12, 2, 3, 'u'); box(1, 1, 14, 11, 'a'); box(1, 11, 14, 1, 't'); box(2, 2, 12, 9, 'G');
+    for (const [x, y] of [[4, 4], [5, 3], [6, 4], [4, 5], [6, 5], [4, 6], [5, 5], [6, 6]]) p(x, y, 'w'); box(8, 4, 4, 1, 'w'); box(8, 6, 3, 1, 'w'); box(4, 8, 8, 1, 'w'); box(11, 11, 2, 1, 'w');
+  });
+  draw('hand-move', 16, 16, ({ box, rows }) => { // a packed bag, and off
+    box(4, 1, 5, 1, 'u'); box(4, 2, 1, 2, 'u'); box(8, 2, 1, 2, 'u'); box(1, 4, 12, 9, 't'); box(1, 11, 12, 2, 'u'); box(3, 4, 1, 9, 'y'); box(10, 4, 1, 9, 'y'); box(1, 5, 2, 1, 'a');
+    box(6, 6, 9, 6, 'k'); rows(6, 6, ['.....g...', '.....gg..', 'gLLLLLgg.', 'gggggggg.', '.....Gg..', '.....G...']);
+  });
+  draw('hand-home', 16, 16, ({ box, rows }) => { // a red house with its door and a heart
+    box(11, 1, 2, 4, 'd'); rows(1, 1, ['......SS......', '.....SSSS.....', '....SSSSSS....', '...SSSSSSSS...', '..SSSSSSSSSS..', '.SSSSSSSSSSSS.', 'SSSSSSSSSSSSSS']); box(2, 8, 12, 7, 'r'); box(2, 8, 1, 7, 'w'); box(13, 8, 1, 7, 'w'); box(2, 8, 12, 1, 'd');
+    box(4, 10, 3, 3, 'w'); box(4, 10, 2, 2, 'y'); box(9, 10, 3, 5, 'w'); box(10, 11, 2, 4, 'u'); rows(6, 3, ['w.w', 'www', '.w.']);
+  });
+  draw('hand-listen', 16, 16, ({ rows, box }) => { // an ear, and a voice that reaches it
+    rows(5, 1, ['...ffff...', '..ffffff..', '.ffkkkkff.', '.fkffffkff', '.fkfkkffkf', '.ffkffkfkf', '.fffkfkfff', '..ffkkfff.', '..fkfffq..', '..ffkffq..', '...fffq...', '...fffq...', '....qq....']); box(2, 4, 1, 1, 'b'); box(1, 5, 1, 5, 'b'); box(2, 10, 1, 1, 'b');
+  });
+  draw('hand-open', 11, 11, ({ rows }) => rows(1, 1, ['..f.f....', '..f.f.f..', 'f.f.f.f..', 'f.fffff..', 'f.fffff.f', 'ffffffff.', '.ffffff..', '..ffff...', '..qqqq...'])); // a small open hand
   // ---- pledge, reading, party signs ----
   draw('ribbon', 18, 18, ({ disc, box, rows }) => { rows(3, 9, ['vvvv....vvvv', 'vvvv....vvvv', 'vvvVV..VVvvv', 'vvvV....Vvvv', 'vvvV....Vvvv', 'vvvV....Vvvv', 'vv.V....V.vv', 'v..........v']); disc(9, 6.6, 5.8, 'V'); disc(9, 6.6, 4.9, 'v'); disc(9, 6.6, 3.7, 'w'); rows(6, 5, ['.....G', 'G...GG', 'GG.GG.', '.GGG..', '..G...']); });
   draw('gavel', 18, 18, ({ rows, box }) => { rows(1, 1, ['.....yy.......', '....tyyt......', '...tttyyt.....', '..ttattyyt....', '.yytttatttu...', 'yyyytttttuu...', '.oyyyttttu....', '..oyyyttuttt..', '...oyyuu.ttt..', '....oou...ttt.', '...........ttt', '............tttu', '.............ttu']); box(1, 14, 10, 1, 'a'); box(1, 15, 10, 2, 'u'); });
@@ -120,6 +138,7 @@ var R = globalThis.R = globalThis.R || {};
   };
   R.lawArt = svg; R.lawArt.cells = cells; R.lawArt.names = Object.keys(G);
   R.lawIcon = (id, h) => svg('law-' + id, h);
+  R.handIcon = (k, h) => svg('hand-' + k, h);
   R.building = (kind, h, going) => svg(kind + (going ? '-going' : ''), h);
   R.trustCrown = (n, h) => svg('crown' + Math.max(0, Math.min(4, n | 0)), h);
   R.partySign = (id, h) => svg(/^p[1-5]$/.test(id) ? id : 'p0', h);

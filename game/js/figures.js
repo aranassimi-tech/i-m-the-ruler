@@ -1,11 +1,13 @@
 var R = globalThis.R = globalThis.R || {};
 // The eight kinds of people. R.figure(kind, h) -> svg string, h css px high; R.figure(kind + 'Head', h) -> only the head.
 //   Kinds: farm, hand, work, desk, staff, shop, home, old. R.figure.cells(name) -> { rows, ink } for a canvas; kind + 'Tiny' is the walker on the map (two steps: Tiny, Tiny2).
+//   + 'Loyal' (a gold ribbon) or 'Angry' (a red scarf) after a kind or kind + 'Tiny' / 'Tiny2': the same figure wearing it. R.figure.wears(pop) -> 'Loyal', 'Angry' or ''.
+//   kind + 'Wave' / 'Wave2': the arm up, two steps (five cells wider on the left).
 // Told apart by hat, hair and what they hold, never by colour alone. Everyone has the same height, the same face and the same
 // friendly look. The clothes are plain on purpose: they claim nothing about what people wore.
 (() => {
   const INK = { k: '#33261f', f: '#f2c9a0', q: '#e39f80', m: '#a4503c', w: '#fffaf0', c: '#f3e8d0', r: '#b5432f', d: '#84291d', y: '#e9bd4b', o: '#b07f22', b: '#4a80a5', n: '#2c4f6b', l: '#9cc3d8',
-    g: '#6b8f4e', L: '#93b573', G: '#466a3a', t: '#a8744a', u: '#6d472a', s: '#b3ab9c', S: '#857d70', v: '#8a6fa0', V: '#5c4a70', j: '#e0d8c8', a: '#d9a050', e: '#4d3020' };
+    g: '#6b8f4e', L: '#93b573', G: '#466a3a', t: '#a8744a', u: '#6d472a', s: '#b3ab9c', S: '#857d70', v: '#8a6fa0', V: '#5c4a70', j: '#e0d8c8', a: '#d9a050', e: '#4d3020', R: '#d63d2a' };
   const lay = (base, marks) => base.map((r, y) => [...r].map((c, x) => { const m = (marks[y] || '')[x]; return m && m !== '.' ? (m === '_' ? '.' : m) : c; }).join(''));
   const none = '.'.repeat(16);
   const FACE = [none, none, none, none, none, none, '...kffffffffk...', '...kffffffffk...', '...kfkffffkfk...', '...kfkffffkfk...', '...kqffffffqk...', '...kfffmmfffk...', '....kffffffk....', '.....kkkkkk.....'];
@@ -43,6 +45,17 @@ var R = globalThis.R = globalThis.R || {};
     G[k] = lay([...head.map(r => '..' + r + '..'), ...body], hold);
     G[k + 'Tiny'] = [...rim(WALK[k]), '..k.k..', '..k.k..']; G[k + 'Tiny2'] = [...rim(WALK[k]), '...k...', '...k...'];
   }
+  // What they wear when they have turned: a rosette with two tails on the chest, or a scarf round the neck with one end hanging. Told apart by shape, not only by colour
+  const RIB = { 14: '......kkkk..........', 15: '.....kyyyyk.........', 16: '.....kywwyk.........', 17: '.....kywwok.........', 18: '.....kkyokk.........', 19: '.....kykkok.........', 20: '.....kyk.kok........', 21: '......k...k.........' },
+    SCARF = { 13: '.....kkkkkkkkkk.....', 14: '....kRRRRRRRRRRk....', 15: '....krRRRRRRRRrk....', 16: '.....kkRRrkkkkk.....', 17: '......kRRrk.........', 18: '......kRRrk.........', 19: '......kRRrk.........', 20: '......kRkrk.........', 21: '.......k.k..........' };
+  const RIBT = { 4: 'kyyk...', 5: 'kyok...', 6: 'kyk....' }, SCARFT = { 3: '.k...k.', 4: 'kRRRRRk', 5: 'kRRk...', 6: 'kRRk...', 7: '.kk....' };
+  for (const k in HEAD) {
+    G[k + 'Loyal'] = lay(G[k], RIB); G[k + 'Angry'] = lay(G[k], SCARF);
+    for (const v of ['Tiny', 'Tiny2']) { G[k + v + 'Loyal'] = lay(G[k + v], RIBT); G[k + v + 'Angry'] = lay(G[k + v], SCARFT); }
+    // Waving: the left arm leaves the side and goes up, well clear of the widest hat
+    const t = DO[k][0], ARM = [{ 5: '.k.k.k', 6: 'kfkfkfk', 7: 'kfkfkfk', 8: 'kfffffk', 9: '.kfffk', 10: '..kfk', 11: '.kTTk', 12: '.kTTk', 13: '..kTTk', 14: '..kTTTTkkk', 15: '...kTTTTTTT', 16: '....kkkkkTT' }, { 6: '.kkk.k', 7: 'kffkkfk', 8: '.kkfffk', 9: 'kfffffk', 10: '.kkffk', 11: '..kTTk', 12: '.kTTk', 13: '..kTTk', 14: '..kTTTTkkk', 15: '...kTTTTTTT', 16: '....kkkkkTT' }];
+    ARM.forEach((m, i) => { const w = {}; for (const y in m) w[y] = m[y].replace(/T/g, t); G[k + 'Wave' + (i ? 2 : '')] = lay(G[k].map((r, y) => '.....' + (y > 14 && y < 20 ? '......' + r.slice(6) : r)), w); });
+  }
   // Same paths as R.icon: one per colour
   R.figure = (name, h) => {
     const rows = G[name]; if (!rows) return ''; h = h || 40;
@@ -51,5 +64,6 @@ var R = globalThis.R = globalThis.R || {};
     return `<svg class="fig fig-${name}" aria-hidden="true" width="${Math.round(h * w / rows.length)}" height="${h}" viewBox="0 0 ${w} ${rows.length}" shape-rendering="crispEdges">${memo[name]}</svg>`;
   };
   R.figure.kinds = Object.keys(HEAD);
+  R.figure.wears = p => { const l = p && p.loyal || 0, a = p && p.angry || 0; return a >= 1 / 3 && a >= l ? 'Angry' : l >= 1 / 3 ? 'Loyal' : ''; };
   R.figure.cells = name => G[name] && { rows: G[name], ink: INK };
 })();

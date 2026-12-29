@@ -35,6 +35,12 @@ const united = (S, x, set = S.gov) => set.length > 0 && set.every(p => stance(S,
 const wanted = S => { const c = clout(S); return moves(S).map(x => { const o = feel(S, x.law, x.to); return [sum(KEYS(), k => o[k] * c[k]), x]; }).sort((a, b) => b[0] - a[0]).map(x => x[1]); };
 // The way back from low trust: the step people want most of those the whole government wants; else that no partner is against; else of all. So there always is one
 const back = (S, set = S.gov) => { const l = wanted(S); return l.find(x => united(S, x, set)) || l.find(x => !set.some(p => stance(S, p, x.law, x.to) < 0)) || l[0] || null; };
+// Past the bank's line: the step that saves most, of those no partner is against if there is one. So a debt can always be climbed out of
+const thrift = (S, set = S.gov) => {
+  if (S.coins >= R.TUNE.credit) return null; const L = R.laws, unit = R.budget.lawUnit(S), cost = L.sum(S, 'cost'), inc = L.sum(S, 'inc'), all = R.budget.income(S) / (1 + inc); // the same as laws.coins, but quick
+  const l = moves(S).filter(x => x.to !== S.law[x.law].at).map(x => { const N = { law: { ...S.law, [x.law]: { at: x.to, age: 0, times: 0 } } }; return [(cost - L.sum(N, 'cost')) * unit + (L.sum(N, 'inc') - inc) * all, x]; }).filter(x => x[0] > 1).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+  return l.find(x => !set.some(p => stance(S, p, x.law, x.to) < 0)) || l[0] || null;
+};
 // What a government of these parties may lay on the table: its programmes, what you promised (if no partner is against it), what the street demands.
 // Without a government: the three steps the people want most. Never nothing: else the step the loudest group wants that no partner opposes. -> [{ law, to, by:[party] }]
 function opens(S, set) {
@@ -44,6 +50,7 @@ function opens(S, set) {
   if (S.bill && S.bill.back) add(S.bill.law, S.bill.to); // it was the way back when it was laid: it stays, also when trust has risen or a partner has gone
   if (!set.length) for (const x of wanted(S).slice(0, 3)) add(x.law, x.to);
   if (S.trust < T().rally.from) { const x = back(S, set); if (x) add(x.law, x.to); }
+  { const x = thrift(S, set); if (x) add(x.law, x.to); }
   if (out.length || !all.length) return out;
   const c = clout(S), g = R.GROUPS.map(g => [ofGroup(g, c, () => 1), g]).sort((a, b) => b[0] - a[0])[0][1], l = all.map(x => [heard(S, g, x, c), x]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
   add((l.find(x => !against(x)) || l[0]).law, (l.find(x => !against(x)) || l[0]).to); return out;
@@ -75,7 +82,7 @@ function worth(S, set) {
 }
 
 R.gov = {
-  feel, moves, worn, united, wanted, back, expect,
+  feel, moves, worn, united, wanted, back, thrift, expect,
   waits: S => (S.owed || []).filter(o => !o.promise).map(o => ({ party: o.party, law: o.law, to: o.to, left: o.left, warned: o.left <= T().warn })).sort((a, b) => a.left - b.left), // what each partner waits for, the most impatient first
   clout, heard, stance, step, write, opens, agree, groups, worth,
   // Before the first month, after R.pops.start. laws.js may set S.law itself first

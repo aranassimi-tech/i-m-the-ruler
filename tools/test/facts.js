@@ -2,7 +2,7 @@
 // --draft lists open facts and passes (private play-test builds with the red stamp). Everything else still fails.
 'use strict';
 const J = '../../game/js/';
-for (const f of ['data/sweden', 'data/pops', 'data/facts', 'data/placeholders', 'facts']) require(J + f + '.js');
+for (const f of ['data/sweden', 'data/pops', 'data/facts', 'data/placeholders', 'facts', 'emblems']) require(J + f + '.js');
 const R = globalThis.R, draft = process.argv.includes('--draft'), bad = [], fail = (id, m) => bad.push(id + ': ' + m);
 const KINDS = ['name', 'border', 'number', 'change', 'era', 'emblem'];
 const COLOURS = ['gold', 'silver', 'red', 'blue', 'black', 'green']; // sheet.js knows their paint
@@ -11,10 +11,18 @@ const month = (d, end) => { // '1950' covers its whole year
   return m ? +m[1] * 12 + (m[2] ? m[2] - 1 : end ? 11 : 0) : NaN;
 };
 
-// An emblem says nothing before its record is checked, and has a blazon (or none:true) after. -> what is wrong with it
-function emblemFaults(e, checked) {
+// Before its record is checked an emblem is either silent or a whole draft, with a quote and an address (the Director, 29 Dec 2026; emblems.js then stamps it,
+// tools/test/map.js looks). After: a blazon (or none:true) and a date. -> what is wrong with it
+function emblemFaults(e, checked, sources) {
   const out = [], set = ['blazon', 'since', 'colours', 'art'].filter(k => e[k] != null);
-  if (!checked) { if (set.length) out.push(set.join(', ') + ' filled in before the emblem is checked'); return out; }
+  if (!checked && !e.none) {
+    if (!set.length) return out;
+    if (!(sources || []).some(q => /^https:\/\//.test(q.url || '') && q.quote)) { out.push(set.join(', ') + ' filled in with neither a check nor a quote and an address'); return out; }
+    for (const k of ['blazon', 'colours', 'art']) if (e[k] == null) out.push('is a draft without ' + k);
+    if (e.colours && !(e.colours.length === 2 && e.colours.every(c => COLOURS.includes(c)))) out.push('colours must be two of the six');
+    return out;
+  }
+  if (!checked && !set.length) return out;
   if (e.none) { if (set.length) out.push('says none:true but has ' + set.join(', ')); return out; }
   if (!e.blazon) out.push('is checked with neither a blazon nor none:true');
   else if (!e.since) out.push('is checked without a since date');
@@ -25,8 +33,9 @@ function emblemFaults(e, checked) {
 { // the check itself, tried on made-up emblems
   const nil = { blazon: null, since: null, colours: null, art: null }, full = { blazon: 'x', since: '1900', colours: COLOURS.slice(0, 2), art: 'x' };
   const tries = [[nil, false, 0], [{ ...nil, none: true }, false, 0], [{ ...nil, blazon: 'x' }, false, 1], [{ ...nil, colours: full.colours }, false, 1], [{ ...nil, art: 'x' }, false, 1], [{ ...nil, since: '1900' }, false, 1],
-    [nil, true, 1], [{ ...nil, none: true }, true, 0], [full, true, 0], [{ ...full, none: true }, true, 1], [{ ...full, colours: ['red', 'pink'] }, true, 1]];
-  tries.forEach(([e, c, n], i) => { if (emblemFaults(e, c).length !== n) fail('this test', 'emblem try ' + i + ' went wrong'); });
+    [nil, true, 1], [{ ...nil, none: true }, true, 0], [full, true, 0], [{ ...full, none: true }, true, 1], [{ ...full, colours: ['red', 'pink'] }, true, 1],
+    [full, false, 1], [full, false, 0, [{ url: 'https://x', quote: 'x' }]], [{ ...full, since: null }, false, 0, [{ url: 'https://x', quote: 'x' }]], [full, false, 1, [{ url: 'https://x' }]], [{ ...full, blazon: null }, false, 1, [{ url: 'https://x', quote: 'x' }]], [{ ...full, colours: ['red', 'pink'] }, false, 1, [{ url: 'https://x', quote: 'x' }]], [{ ...full, none: true }, false, 1]];
+  tries.forEach(([e, c, n, s], i) => { if (emblemFaults(e, c, s).length !== n) fail('this test', 'emblem try ' + i + ' went wrong'); });
 }
 
 // 1. Everything in a pack points to a record, and nothing unproven sits in the pack as if it were true
@@ -36,7 +45,8 @@ for (const p of Object.values(R.packs)) for (const [eid, e] of Object.entries(p.
   if (e.around) need(e.around, 'fact', 'around');
   for (const a of e.areas) { need(a, 'nameFact', a.id); need(a.people, 'fact', a.id + ' people'); need(a.shape, 'fact', a.id + ' shape'); need(a.mix, 'fact', a.id + ' mix');
     if (!a.emblem) { fail(a.id, 'has no emblem entry'); continue; }
-    need(a.emblem, 'fact', a.id + ' emblem'); for (const m of emblemFaults(a.emblem, R.isChecked(a.emblem.fact))) fail(a.emblem.fact, m);
+    need(a.emblem, 'fact', a.id + ' emblem'); for (const m of emblemFaults(a.emblem, R.isChecked(a.emblem.fact), (R.fact(a.emblem.fact) || {}).sources)) fail(a.emblem.fact, m);
+    for (const q of [a.emblem, ...(a.emblem.later || [])]) { if (q.art && !Object.hasOwn(R.emblem.art, q.art)) fail(a.emblem.fact, 'no drawing called ' + q.art); if (q !== a.emblem && !(q.since && q.art && q.blazon)) fail(a.emblem.fact, 'a later emblem needs since, art and blazon'); }
   }
   const pairs = e.links.map(l => [l.a, l.b].sort().join('-')); pairs.forEach((l, i) => { if (pairs.indexOf(l) !== i) fail(at, 'link ' + l + ' is there twice'); });
   for (const l of e.links) {
@@ -63,14 +73,15 @@ for (const f of R.facts) {
   if (!Array.isArray(f.sources)) { fail(f.id, 'sources is not a list'); continue; }
   for (const s of f.sources) {
     if (!s.title || !s.url || !s.quote) fail(f.id, 'a source lacks its title, url or quote');
-    if (/wikipedia\.org/i.test(s.url || '')) fail(f.id, 'Wikipedia never counts as a source');
+    if (/wikipedia\.org/i.test(s.url || '') && !(s.lead === true && f.kind === 'emblem')) fail(f.id, 'Wikipedia never counts as a source'); // an emblem may show where it was read: a lead, which proves nothing
+    if (s.lead && s.primary) fail(f.id, 'a lead is never primary');
   }
   if (f.checked) {
     if (!f.writer) fail(f.id, 'is checked but has no writer');
     if (f.writer && f.writer === f.checked.by) fail(f.id, 'the writer is also the checker');
     if (!f.checked.by || !f.checked.on) fail(f.id, 'the check lacks a name or a date');
     if (!f.text) fail(f.id, 'is checked but has no text');
-    if (f.sources.length < 2) fail(f.id, 'is checked with fewer than 2 sources');
+    if (f.sources.filter(s => !s.lead).length < 2) fail(f.id, 'is checked with fewer than 2 sources');
     if (!f.sources.some(s => s.primary)) fail(f.id, 'is checked without a primary source');
   }
 }

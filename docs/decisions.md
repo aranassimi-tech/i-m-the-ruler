@@ -26,3 +26,6 @@ Final. They win over the pitch card, the room notes and older plans.
 | 29 Dec 2026 | Start people, until figures are proven | The same mix everywhere | No made-up differences between landskap |
 | 29 Dec 2026 | Which parties do people vote for? | The real parties, stamped as your Sweden | Results are simulated and always stamped. Names, name changes, start seats and stances are history: two sources each |
 | 29 Dec 2026 | Your government loses an election | You stay and need new partners | No game over |
+| 29 Dec 2026 | What should the next build add? | Up close | Helping hands for pops, loyal and angry people. Three more laws and twenty-five characters stay as ideas |
+| 29 Dec 2026 | Should debt have a bottom? | Bottom at 500 | The bank stops the debt at 500; each month there costs 1 trust. Still no game over |
+| 29 Dec 2026 | May an official count stand alone? | Yes, for official counts | Census and election numbers from the state's own books, after a second person has read the page. Everything else needs two sources |

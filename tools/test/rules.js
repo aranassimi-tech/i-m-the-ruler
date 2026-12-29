@@ -164,10 +164,24 @@ check('8 debt: nothing is cut for you, and the line of the bank', () => {
   R.gov.form(S, IDS.slice(0, 3)); S.trust = 60; S.coins = -201; ok(R.laws.open(S).every(x => (R.laws.why(S, x.law, x.to) === 'coins') === (R.laws.coins(S, x.law, x.to) < 0)), 'past the line only laws that cost nothing');
   const at = (coins, state = 98) => { const G = game(); G.coins = coins; G.state = state; G.wealth = R.budget.wealth(G); return [R.budget.interest(G), R.budget.stateStep(G)]; }, B0 = T.belt, g = T.greed;
   ok(at(100)[0] === 0 && near(at(-100)[0], 1.5) && at(-5000)[0] === 10, 'interest, ten at most');
-  ok(near(at(0)[1], T.stateGrow) && near(at(320)[1], T.stateGrow + 120 / g.per) && near(at(998)[1], T.stateGrow + g.max) && at(-1)[1] === 0 && at(-200)[1] === 0 && at(-201)[1] === -B0 && at(-201, 72)[1] === -2 && at(-201, 70)[1] === 0, 'the step of the state in January');
+  ok(near(at(0)[1], T.stateGrow) && near(at(320)[1], T.stateGrow + 120 / g.per) && near(at(998)[1], T.stateGrow + g.max) && at(-1)[1] === 0 && at(-200)[1] === 0 && at(-201)[1] === -B0 && at(-201, T.stateMin + 2)[1] === -2 && at(-201, T.stateMin)[1] === 0 && near(at(0, 60)[1], T.stateGrow + B0) && near(at(0, 95)[1], T.stateGrow + 3), 'the step of the state in January');
   const J = game(); run(J, 11); J.coins = 498; const w0 = J.wealth, s0 = J.state; R.tick(J); ok(close(J.state, s0 * (1 + T.stateFollow * (J.wealth / w0 - 1)) + T.stateGrow + (J.coins - g.over) / g.per) && J.wealth > w0 && J.month === 1, 'January does it, and follows the country'); R.tick(J); const st = J.state; run(J, 10); ok(J.state === st, 'and only January');
   const U = game(); U.areas[0].projects = [{ kind: 'homes', left: 0 }, { kind: 'clinic', left: 3 }]; ok(near(R.budget.net(game()) - R.budget.net(U), T.upkeep), 'upkeep for what stands'); U.areas[0].projects[1].left = 0; U.areas[0].weight = 0.1; ok(near(R.budget.upkeep(U.areas[0]), T.upkeep), 'half at least');
   const B = game(); B.coins = 1; B.state = 105; const e1 = run(B, 1); ok(B.coins < 0 && e1.some(e => e.type === 'debt-start'), 'into debt'); B.state = 80; ok(run(B, 2).some(e => e.type === 'debt-out') && B.coins >= 0, 'and out');
+});
+
+check('a debt has a floor and a way out, and the chest looks ahead', () => {
+  const { rulers, rule } = require('../sim/rulers.js')(R), T = R.TUNE, big = S => [...S.areas].sort((a, b) => b.size - a.size), saves = (S, x) => R.laws.coins(S, x.law, x.to);
+  // Restraint: high tax, five landskap above it, nothing built, only laws that cost nothing
+  const strict = { ...rulers.careful, hearing: () => 'wait', crowd: () => null, bill: (S, can) => can.filter(x => saves(S, x) >= 0).sort((x, y) => saves(S, y) - saves(S, x))[0], land: S => (S.tax < 1 && R.pull(S, null, 'tax', 1).ok) || big(S).some(a => !a.step && R.pull(S, a.id, 'step', 1).ok) };
+  const months = []; for (let g = 1; g <= 6; g++) for (const year of [1954, 1960]) {
+    const S = game(g); let i = 0, was = 0, hurt = 0; while (S.year < year) { rule(S, rulers.reckless, i++); was = S.trust; R.tick(S); ok(S.coins >= T.floor, 'never below the floor'); if (S.coins === T.floor) hurt++; } ok(hurt > 6 && !S.over, 'a wild ruler gets there, and it goes on');
+    if (S.coins < T.credit) { const x = R.gov.thrift(S), best = Math.max(...R.gov.moves(S).map(x => saves(S, x))); ok(best <= 1 || (x && saves(S, x) > 1 && R.laws.open(S).some(y => y.law === x.law && y.to === x.to)), 'a law that saves is open'); }
+    let m = 0; while (S.coins < 0 && m < 200) { rule(S, strict, i++); R.tick(S); m++; } months.push(m);
+  }
+  months.sort((a, b) => a - b); console.log('     out of the deepest debt with tax and restraint, in months: ' + months.join(' ')); ok(months.at(-1) <= 60 && months[6] <= 24, 'a few years at most');
+  const D = game(); D.coins = T.floor; D.state = 400; const t = D.trust; R.budget.settle(D); ok(D.coins === T.floor && near(D.trust, t - T.floorTrust), 'a month at the floor costs trust');
+  let seen = 0; for (let g = 1; g <= 6; g++) for (const [state, coins] of [[140, 200], [150, 548], [115, 60], [98, 120]]) { const S = game(g); S.state = state; S.coins = coins; const was = JSON.stringify(S), f = R.budget.forecast(S); ok(JSON.stringify(S) === was, 'looking changes nothing'); S.asks = []; S.nextAsk = 1e9; const C = R.copy(S); let m = 0; while (C.coins >= 0 && m < 13) { R.tick(C); m++; } ok(f ? f.months === m && m <= 12 : m > 12, 'the month it says'); if (f) { seen++; ok(f.why === 'crown', 'the state grew most'); } } ok(seen > 5, 'warned');
 });
 
 // P2a's checks 1, 2 and 3
@@ -227,6 +241,21 @@ check('partners wait for their law; election day holds the clock', () => {
   const V = game(7); R.gov.form(V, IDS.slice(0, 3)); let ev = [], n = 0; while (R.vote.due(V) !== 'vote') { ev.push(...month(V)); n++; } const was = JSON.stringify(V); ok(n === R.VOTETUNE.first && ev.filter(e => e.type === 'campaign').length === 1 && ev.filter(e => e.type === 'election').length === 1 && !month(V).length && JSON.stringify(V) === was, 'a campaign, then a day that waits for the count'); R.vote.count(V); ok(month(V) && JSON.stringify(V) !== was, 'then it goes on');
 });
 
+check('low trust by your own doing is not paid back', () => {
+  const real = R.luck, at = (g, t) => { const S = game(g); R.gov.form(S, IDS.slice(0, 3)); S.trust = t; S.coins = 200; S.owed = []; S.nextVote = S.moveWait = 1e9; return S; };
+  // The same law, readings all won, forced from 38 or fallen to the same trust by bad luck
+  const end = (g, own, broken) => {
+    const S = at(g, 38), x = R.gov.back(Object.assign(copy(S), { trust: 30 })); if (!x) return null; S.bill = { law: x.law, to: x.to, back: false, step: 0, p: 1, stuck: 0, odds: 0.5 };
+    if (broken) { S.bill = null; S.owed = own ? [{ party: null, group: R.GROUPS[0].id, law: x.law, to: 99, left: 1, promise: true }] : []; R.laws.tick(S); if (!own) S.trust -= R.LAWTUNE.broken; R.luck = () => 0; R.laws.lay(S, x.law, x.to); }
+    else { S.hearing = { group: R.GROUPS[0].id, promise: null }; if (own) R.laws.answer(S, 'force'); else { S.trust -= R.LAWTUNE.force; S.hearing = null; } R.luck = () => 0; if (!own) S.bill.p = 1; }
+    for (let i = 0; i < 40 && S.bill; i++) R.laws.tick(S); R.luck = real; return S;
+  };
+  let n = 0; for (let g = 1; g <= 8; g++) for (const broken of [false, true]) { const A = end(g, true, broken), B = end(g, false, broken); if (!A || !B) continue; n++; ok(!A.bill && !B.bill && B.trust - A.trust > 4, `what you threw away stays away: ${A.trust.toFixed(1)} against ${B.trust.toFixed(1)}`); ok(!B.guilt && B.trust > 35, 'bad luck is helped'); ok(A.trust < 31, 'the price of it stands');  }
+  ok(n > 8, 'seen often enough: ' + n);
+  const S = at(1, 28), y = R.gov.back(S); S.guilt = 8; for (const c of [-900, 0, 5, 300]) { S.coins = c; const p = R.laws.price(S, y.law, y.to); ok(p <= Math.max(0, c) && R.laws.why(S, y.law, y.to) === null, 'always something to do'); }
+  const Q = at(2, 60); Q.guilt = 8; delete S.guilt; R.laws.tick(Q); R.laws.tick(S); ok(Q.guilt < 8 && !S.guilt, 'it fades, and an old save has none'); for (let i = 0; i < 90; i++) R.laws.tick(Q); ok(Q.guilt === 0, 'forgotten in the end');
+});
+
 check('news of laws, and the way back from low trust', () => {
   const S = game(8); S.coins = 400; R.gov.form(S, IDS.slice(0, 3)); const x = R.laws.open(S)[0], p = R.laws.preview(S, x.law, x.to), card = e => e && e.law === x.law && e.to === x.to && KEYS.every(k => near(e.pops[k].like, p.pops[k].like) && near(e.pops[k].living, p.pops[k].living));
   const A = copy(S); R.laws.lay(A, x.law, x.to); R.luck = () => 0; let ev = [], keys = new Set(), fresh = 0; const key = y => y.law + y.to; R.tick(A); let was = R.laws.open(A).map(key);
@@ -235,7 +264,7 @@ check('news of laws, and the way back from low trust', () => {
   const B = copy(S); R.laws.lay(B, x.law, x.to); R.luck = () => 1; let fell; for (let i = 0; i < 60 && !fell; i++) { if (B.hearing) fell = R.laws.answer(B, 'wait').events.find(e => e.type === 'law-fell'); else R.tick(B); } R.luck = LUCK; ok(card(fell) && fell.passed === false, 'and one that falls what it would have done');
   // Below 35: a law the whole government wants is open, free to lay and fast; below 20 a new government costs nothing
   const C = copy(S); C.trust = 18; C.gov = []; R.gov.form(C, IDS.slice(0, 1)); C.coins = 0; const w = R.laws.open(C).find(y => R.gov.united(C, y)); ok(w && R.laws.price(C, w.law, w.to) === 0 && R.laws.why(C, w.law, w.to) === null && R.laws.months(C, w.law, w.to) <= 9, 'the way back'); R.gov.form(C, IDS.slice(1, 3)); ok(C.trust === 18, 'a new start is free'); C.trust = 25; C.govWait = 0; R.gov.form(C, IDS.slice(0, 1)); ok(C.trust === 25 - R.LAWTUNE.rebuild, 'but not above 20');
-  const { rulers, rule } = require('../sim/rulers.js')(R), months = []; for (let g = 1; g <= 12; g++) { const Z = game(g); let i = 0; while (Z.trust >= 20 && i < 200) { rule(Z, rulers.greedy, i++); R.tick(Z); } const at = i; while (Z.trust < 35 && i < at + 100) { rule(Z, rulers.careful, i++); R.tick(Z); } months.push(i - at); } months.sort((a, b) => a - b); console.log('     back above 35 after a greedy start, in months: ' + months.join(' ')); ok(months[6] <= 14, 'about a year');
+  const { rulers, rule } = require('../sim/rulers.js')(R), months = []; for (let g = 1; g <= 36; g++) { const Z = game(g); let i = 0; while (Z.trust >= 20 && i < 200) { rule(Z, rulers.greedy, i++); R.tick(Z); } const at = i; while (Z.trust < 35 && i < at + 100) { rule(Z, rulers.careful, i++); R.tick(Z); } months.push(i - at); } months.sort((a, b) => a - b); console.log('     back above 35 after a greedy start, in months: ' + months.join(' ')); ok(months[18] <= 14, 'about a year');
 });
 
 check('requests and streak', () => {
