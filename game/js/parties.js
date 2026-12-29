@@ -7,15 +7,19 @@ const rng = seed => { let s = (seed * 7919 + 1) >>> 0; const r = () => (s = (s *
 const now = S => S.year * 12 + S.month - 1, at = d => { const [y, m] = String(d).split('-').map(Number); return y * 12 + (m || 1) - 1; };
 const valid = (S, l) => (l || []).find(x => (!x.from || at(x.from) <= now(S)) && (!x.to || now(S) < at(x.to)) && R.isChecked(x.fact)); // the checked record for today
 const share = x => typeof x === 'number' && x >= 0 && x <= 1;
-const NEED = 7; // stances each party must have, or none is real
 
 const stances = (S, p) => Object.fromEntries(R.LAWS.map(l => { const x = valid(S, p.stance[l.id]); return [l.id, x && [0, 1, 2].includes(x.step) && (x.how === 1 || x.how === 2) ? { step: x.step, how: x.how } : null]; }));
-// All or nothing: every slot has a checked name, first seats, voters and at least NEED stances, and the shares add up
+// All or nothing: every slot has a checked name and first seats, and the shares add up. A stance nobody has proven is silent
 function ready(S) {
   const L = R.PARTIES;
-  return L.length > 1 && L.every(p => { const n = valid(S, p.names); return n && n.text && share(p.start.share) && R.isChecked(p.start.fact) && KEYS().every(k => share(p.lean[k])) && R.isChecked(p.lean.fact) && Object.values(stances(S, p)).filter(Boolean).length >= NEED; })
-    && Math.abs(sum(L, p => p.start.share) - 1) < 0.02 && KEYS().every(k => sum(L, p => p.lean[k]) > 0.5);
+  return !!R.packs[S.pack].eras[S.era].realParties && L.length > 1 && L.every(p => { const n = valid(S, p.names); return n && n.text && share(p.start.share) && R.isChecked(p.start.fact); }) && Math.abs(sum(L, p => p.start.share) - 1) < 0.02;
 }
+// Who voted for whom: only when it is proven for all of them. Else every kind starts out alike, in the shares of the first seats
+const voters = () => R.PARTIES.every(p => R.isChecked(p.lean.fact) && KEYS().every(k => share(p.lean[k]))) && KEYS().every(k => sum(R.PARTIES, p => p.lean[k]) > 0.5) ? (p, k) => p.lean[k] / sum(R.PARTIES, q => q.lean[k]) : p => p.start.share / sum(R.PARTIES, q => q.start.share);
+// The name of today: a checked one, else an open one that covers today (it wears the stamp), else the last checked one, stamped too -> { text, short, open } or null
+const begun = (S, q) => q.names.filter(n => n.text && (!n.from || at(n.from) <= now(S)));
+function named(S, q) { const l = begun(S, q), sure = valid(S, l), n = sure || l.find(n => !n.to || now(S) < at(n.to)) || l.filter(n => R.isChecked(n.fact)).pop(); return n ? { text: n.text, short: n.short || n.text, open: !sure, fact: n.fact } : null; }
+const real = S => !!S.parties.proven && R.PARTIES.every(q => !S.parties[q.id] || begun(S, q).some(n => R.isChecked(n.fact))); // one name taken away, and all are made-up again
 // Made up by the seed: broad voters (at most about half of a kind), and stances that suit them more than they suit others
 function deal(r, n) {
   const K = KEYS(), head = R.POPRULES.start, order = K.map(k => [r(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]), slot = Array.from({ length: n }, (_, i) => [r(), i]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
@@ -38,12 +42,14 @@ function pull(S, k) {
 }
 
 R.parties = {
-  ids, seats, ready, NEED,
+  ids, seats, ready,
+  // The seats of the first month -> { party: seats }, or null in a reign that never wrote them down
+  first: S => S.tale && S.tale.first ? { ...S.tale.first } : null,
   // Fills S.parties, S.seats, S.support and S.programme. The seats of day one are the proven ones, or the same for all
   start(S) {
-    const L = R.PARTIES, proven = ready(S), made = proven ? null : deal(rng(S.reign ?? S.seed), L.length); S.parties = { proven };
-    L.forEach((p, i) => { S.parties[p.id] = { ...(proven ? { lean: Object.fromEntries(KEYS().map(k => [k, p.lean[k] / sum(L, q => q.lean[k])])), stance: stances(S, p) } : made[i]), bias: 0 }; });
-    const first = Object.fromEntries(L.map(p => [p.id, proven ? p.start.share : 1 / L.length])), t = sum(Object.values(first)); S.seats = seats(first); S.support = {};
+    const L = R.PARTIES, proven = ready(S), who = proven && voters(), made = proven ? null : deal(rng(S.reign ?? S.seed), L.length); S.parties = { proven };
+    L.forEach((p, i) => { S.parties[p.id] = { ...(proven ? { lean: Object.fromEntries(KEYS().map(k => [k, who(p, k)])), stance: stances(S, p), ask: {} } : made[i]), bias: 0 }; });
+    const first = Object.fromEntries(L.map(p => [p.id, proven ? p.start.share : 1 / L.length])), t = sum(Object.values(first)); S.seats = seats(first); S.support = {}; S.tale = { laws: [], votes: [], first: { ...S.seats } }; // the tale of the reign, for the last page (R.gov.tell)
     for (const p of ids(S)) S.support[p] = { ...S.parties[p].lean }; S.programme = {}; R.gov.write(S, true);
     // The first push: found so that the first vote gives the seats of day one. Never touched again
     const n = Object.fromEntries(KEYS().map(k => { const m = Math.abs(R.pops.average(S, k, a => R.pops.mood(a, k)) - 50), T = R.VOTETUNE; return [k, sum(S.areas, a => a.pops[k].n) * (T.turnout + T.stirred * Math.min(1, m / T.stirredBy))]; }));
@@ -52,8 +58,10 @@ R.parties = {
   },
   // A party that changed its mind, on the proven date
   january(S) { if (S.parties.proven) for (const p of R.PARTIES) if (S.parties[p.id]) S.parties[p.id].stance = stances(S, p); },
-  proven: S => !!S.parties.proven,
-  name(S, p, long) { if (S.parties.proven) { const q = R.PARTIES.find(x => x.id === p), n = q && valid(S, q.names); if (n) return long ? n.text : n.short || n.text; } return 'Party ' + String.fromCharCode(65 + ids(S).indexOf(p)); },
-  sources(S, p) { const q = R.PARTIES.find(x => x.id === p); return [...q.names.map(n => n.fact), q.start.fact, q.lean.fact, ...Object.values(q.stance).flatMap(l => l.map(x => x.fact))]; }, // the facts to show or prove
+  proven: real,
+  open: (S, p) => { if (!real(S)) return true; const q = R.PARTIES.find(x => x.id === p), n = q && named(S, q); return !n || n.open; }, // its name of today isn't proven: the red stamp
+  name(S, p, long) { if (real(S)) { const q = R.PARTIES.find(x => x.id === p), n = q && named(S, q); if (n) return long ? n.text : n.short; } return 'Party ' + String.fromCharCode(65 + ids(S).indexOf(p)); },
+  // The facts behind the half circle: the count of the first seats, and every name so far
+  sources: S => [...new Set([...R.PARTIES.map(q => q.start.fact), ...R.PARTIES.flatMap(q => { const l = begun(S, q); return (l.length ? l : q.names.slice(0, 1)).map(n => n.fact); })])],
 };
 })();

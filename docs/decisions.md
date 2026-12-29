@@ -32,3 +32,5 @@ Final. They win over the pitch card, the room notes and older plans.
 | 29 Dec 2026 | Should helping and building cost more where more people live? | More, but gently | Prices follow the root of the population |
 | 29 Dec 2026 | How hard should an ignored strike hurt? | Hard: up to 36 trust | 12 at once and 4 a month, until trust is low |
 | 29 Dec 2026 | How fast does a full chest make the state expensive? | Slowly | At most 15 more a month each year; past 200 in debt the habits go |
+| 29 Dec 2026 | When do the real parties come? (open: built on the recommended answer) | Now | Flag `realParties` in `sweden.js` turns it off |
+| 29 Dec 2026 | Where are the true results told? (open: built on the recommended answer) | Headline after your night | Flag `trueResults` in `sweden.js` turns it off |

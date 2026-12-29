@@ -6,6 +6,8 @@ var R = globalThis.R = globalThis.R || {};
 //   R.map.select(id|null)   crown; the camera brings the area and its neighbours into view, and goes back on null
 //   R.map.showPreview(p)    p from R.preview                       R.map.clearPreview()
 //   R.map.silhouette(id, w, h, colour) -> canvas, w x h css px: the outline filled, middle of the box. Kept: don't draw on it
+//   R.map.mini(S, w, h, 'start' | 'now') -> canvas, w x h css px: all of Sweden, ground = mood, a house for so many people, flats where no plot is left. 'start' = the census, all calm. Needs no init
+//   R.map.miniHit(S, w, h, x, y)  -> id of the landskap under css px x, y on that picture, or null
 //   R.map.hitEdge(x, y)     -> id of a wish that waits at the edge because its landskap is off the screen, or null
 //   R.map.view(kind|null)   colours every landskap by that pop's share, in five steps (R.map.STEPS, light = fewer than in the country, middle = the same)
 //                           and puts them there as small figures, more where more live. The camera goes to where most of them are. No wishes, faces or houses meanwhile; null = back
@@ -838,6 +840,52 @@ function silhouette(id, w, h, col = C.ink) {
   return shapes[k] = c;
 }
 
+// ---- all of Sweden, small: two of them stand side by side on the last page ----
+const MINI = { calm: ['#e9dcb4', '#dfd09f'], happy: ['#f5b52c', '#eda51d'], grumpy: ['#a98cc4', '#8d6fac'], sulk: ['#5b4380', '#3d2b5c'] }; // [ground, its pattern]: calm speckles, happy checks, grumpy dashes, sulk stripes
+const MINIS = { cot: ['.ddd.', 'ddddd', 'wrrrw', 'wryrw'], flats: ['.ddd.', 'ddddd', 'wrrrw', 'wyryw', 'wrrrw', 'wyryw', 'wrrrw'] };
+const minis = {}, grounds = {};
+// Outlines, borders and building plots at one size. Cells are whole device pixels
+function ground(E, key, gw, gh) {
+  const k = [key, gw, gh].join(); if (grounds[k]) return grounds[k];
+  const L = E.areas.map(a => ({ id: a.id, path: (R.value(a.shape.fact) || {}).path || '', plots: [] })), pt = L.flatMap(l => rings(l.path, 1, 0, 0).flat()), own = new Uint8Array(gw * gh);
+  if (!pt.length) return grounds[k] = { L, own };
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of pt) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const z = Math.min((gw - 6) / (x1 - x0), (gh - 6) / (y1 - y0)); L.forEach((l, i) => fill(l.path, own, i + 1, gw, gh, z, gw / 2 - (x0 + x1) / 2 * z, gh / 2 - (y0 + y1) / 2 * z));
+  L.forEach((l, i) => {
+    let X = 0, Y = 0, n = 0; for (let p = 0; p < own.length; p++) if (own[p] === i + 1) { X += p % gw; Y += p / gw | 0; n++; } if (!n) return; X /= n; Y /= n;
+    const mine = (x, y) => x >= 0 && y >= 0 && x < gw && y < gh && own[y * gw + x] === i + 1, free = [];
+    for (let y = 0; y < gh - 4; y++) for (let x = 0; x < gw - 5; x++) if ([[0, 0], [4, 0], [0, 3], [4, 3], [2, 2]].every(([dx, dy]) => mine(x + dx, y + dy))) free.push([x, y, Math.hypot(x + 2 - X, (y + 2 - Y) * 0.8) + hash(x + i * 31, y) * 4]);
+    free.sort((p, q) => p[2] - q[2]); for (const f of free) if (!l.plots.some(q => Math.abs(q[0] - f[0]) < 6 && Math.abs(q[1] - f[1]) < 5)) l.plots.push(f);
+    if (!l.plots.length) l.plots.push([Math.round(X) - 2, Math.round(Y) - 2]);
+  });
+  return grounds[k] = { L, own };
+}
+const miniCells = (w, h) => { const d = Math.max(1, Math.min(4, Math.round(window.devicePixelRatio || 1))), q = h < 200 ? Math.max(1, Math.round(d * 0.67)) : d; return [Math.floor(w * d / q), Math.floor(h * d / q), q / d]; };
+function mini(S, w, h, when) {
+  const E = R.eraOf(S), key = S.pack + '/' + S.era, [gw, gh, css] = miniCells(w, h), then = when === 'start', each = h < 200 ? 100000 : 75000; // people per house
+  const at = E.areas.map(e => { const a = S.areas.find(a => a.id === e.id), p = R.value(e.people && e.people.fact), n = typeof p === 'number' ? p : p && !p.placeholder && p.value || 280000;
+    return { mood: then || !a ? 'calm' : moodOf(a), n: Math.max(1, Math.round(n * (then || !a ? 1 : a.size / (a.startSize || 100)) / each)) }; });
+  const k = key + (then ? 1 : 0), sig = [gw, gh, ...at.map(o => o.mood + o.n)].join(); if (minis[k] && minis[k].sig === sig && !minis[k].c.isConnected) return minis[k].c;
+  const { L, own } = ground(E, key, gw, gh), c = can(gw, gh), g = c.getContext('2d'), im = g.createImageData(gw, gh), pen = {}, put = (p, h) => { const q = pen[h] || (pen[h] = rgb(h)); im.data.set([q[0], q[1], q[2], 255], p * 4); };
+  const who = (x, y) => x < 0 || y < 0 || x >= gw || y >= gh ? 0 : own[y * gw + x];
+  for (let y = 0, p = 0; y < gh; y++) for (let x = 0; x < gw; x++, p++) {
+    const v = own[p]; if (!v) { put(p, who(x - 1, y) || who(x + 1, y) || who(x, y - 1) || who(x, y + 1) ? C.foam : who(x - 2, y) || who(x + 2, y) || who(x, y - 2) || who(x, y + 2) ? C.shal : C.sea); continue; }
+    const r = who(x + 1, y), b = who(x, y + 1); if (r !== v || b !== v) { put(p, r && b ? C.line : C.ink); continue; }
+    const m = at[v - 1].mood, [lo, hi] = MINI[m] || MINI.calm; put(p, (m === 'sulk' ? (x + y) % 4 < 2 : m === 'grumpy' ? y % 3 === 0 && (x + (y / 3 | 0) * 2) % 5 < 3 : m === 'happy' ? x % 4 === y % 4 && x % 2 === 0 : hash(x, y) < 0.08) ? hi : lo);
+  }
+  g.putImageData(im, 0, 0);
+  const todo = []; L.forEach((l, i) => { if (!l.plots.length) return; const room = l.plots.length, tall = Math.min(room, Math.max(0, Math.ceil((at[i].n - room) / 2))); // no plots left: flats, worth three houses
+    l.plots.slice(0, Math.min(room, at[i].n)).forEach((q, j) => todo.push([q[0], q[1], j < tall ? 'flats' : 'cot'])); });
+  todo.sort((p, q) => p[1] - q[1]); for (const [x, y, s] of todo) { const a = MINIS[s], up = a.length - 4; a.forEach((r, j) => [...r].forEach((q, i) => { if (q !== '.') { g.fillStyle = PAL[q]; g.fillRect(x + i, y - up + j, 1, 1); } })); }
+  c.style.cssText = `width:${gw * css}px;height:${gh * css}px;image-rendering:pixelated;display:block`; minis[k] = { sig, c }; return c;
+}
+// Which landskap is under a finger on the small map; the nearest one within 14 px
+function miniHit(S, w, h, x, y) {
+  const [gw, gh, css] = miniCells(w, h), { L, own } = ground(R.eraOf(S), S.pack + '/' + S.era, gw, gh), X = x / css, Y = y / css, far = 14 / css; let best = null, d = far * far;
+  for (let j = Math.max(0, Math.floor(Y - far)); j < Math.min(gh, Y + far); j++) for (let i = Math.max(0, Math.floor(X - far)); i < Math.min(gw, X + far); i++) { const v = own[j * gw + i], e = v && (i + 0.5 - X) ** 2 + (j + 0.5 - Y) ** 2; if (v && e < d) { d = e; best = L[v - 1].id; } }
+  return best;
+}
+
 R.map = {
   init(box) {
     el = box; cv = box.tagName === 'CANVAS' ? box : box.querySelector('canvas') || box.appendChild(can(1, 1));
@@ -919,7 +967,7 @@ R.map = {
   hitWave: (x, y) => waves[0] && inBox(waves[0].box, x, y) ? { area: waves[0].id, pop: waves[0].pop } : null,
   waved() { waves.shift(); dirty = true; },
   sides(on) { if (on !== undefined && !!on !== sides) { sides = !!on; dirty = true; } return sides; }, SIDES,
-  silhouette, STEPS, stepOf,
+  silhouette, mini, miniHit, STEPS, stepOf,
   view(k) {
     k = k || null; if (k === view) return; const was = view; view = k; dirty = true; if (k) crowd = k; if (!cam || !geo || sel) return;
     if (k) { if (!was) back = { x: cam.x, top: cam.y - vh / 2 / cam.s }; vel = home = null; goal = most; }

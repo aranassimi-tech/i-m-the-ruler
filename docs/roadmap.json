@@ -93,11 +93,13 @@
   {
     "title": "Pops 5 · The real Sweden",
     "items": [
-      "True start figures for every landskap, as far as sources exist",
-      "Real reforms and headlines on their true dates, each with proof",
-      "The moose takes notes",
-      "At the end: your Sweden beside its start"
-    ]
+      "Nine elections on their true dates",
+      "The five real parties, with their real first seats",
+      "A true headline after your election night, with its source",
+      "At the end: your Sweden beside its start, and a line from the moose"
+    ],
+    "status": "done",
+    "build": 19
   },
   {
     "title": "v0.8 · The Ruler's look",

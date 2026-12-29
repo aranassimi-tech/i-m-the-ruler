@@ -1,6 +1,17 @@
 var R = globalThis.R = globalThis.R || {};
 // What's new, newest first. b = build, d = date.
 R.changes = [
+  { b: 19, d: '2026-12-29', items: [
+    'Added: the last page. In December 1976 you see your Sweden beside its start: people, laws, seats, and a line from the moose. Tap anything to see more.',
+    'Added: the real parties and the real seats of 1950, in every new reign. From then on the elections are your Sweden\'s. A reign you have started keeps Party A to E.',
+    'Added: a true headline after your election night, with its source.',
+    'Added: where no opinion of a party is proven, the wish comes from your people, and you see who asks.',
+    'Changed: elections come on their true dates, nine in a reign. The day in 1964 keeps the red stamp: it has only one source.',
+    'Changed: governing with one party alone earns a little less trust.',
+    'Changed: the more a party has grown, the harder the next vote is to win.',
+    'Changed: Pension, Care, Homes and Children begin as "As it is", until we can prove how things stood in 1950.',
+    'Changed: helping people move works better than before.',
+  ] },
   { b: 18, d: '2026-12-29', items: [
     'Added: helping hands. Open a people in a landskap and teach them, help them move, build homes or listen. Three hands at once, two years each. A button that waits shows how many months.',
     'Added: people turn loyal or angry. Ribbons and scarves show it, and it counts in votes, in laws and in crowds.',

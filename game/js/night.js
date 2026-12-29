@@ -125,13 +125,14 @@ var R = globalThis.R = globalThis.R || {};
   }
   function tap(e) {
     if (!N) return; if (e.target.closest('.ok')) { if (N.t >= N.plan.end) close(); return; } if (e.target.closest('.then')) { if (N.t >= N.plan.end) close(N.res.next); return; } if (e.target.closest('.fast')) return R.night.skip();
+    { const y = e.target.closest('.year'); if (y && y.dataset.fact && N.t >= N.plan.verdict) return R.event.facts([y.dataset.fact]); }
     if (N.t >= N.plan.verdict) { const b = R.$('#map').getBoundingClientRect(), y = e.clientY; pick(y > N.sky && y < N.low && R.map && R.map.hit ? R.map.hit(e.clientX - b.left, y - b.top) : null); return; }
     if (N.speed === 1) N.speed = 2; else R.night.skip(); // a tap doubles the speed, another goes to the end
   }
   function size() { const h = el.clientHeight, t = parseFloat(getComputedStyle(el).paddingTop) || 0; N.top = t; N.low = q('.under').offsetTop; document.body.style.setProperty('--low', h - N.low + 'px'); /* the map ends where the panel begins */ N.sky = Math.min(t + Math.round(h * 0.4), t + el.clientWidth * 0.86); }
   function close(go) {
     const d = N.done, n = N; cancelAnimationFrame(N.raf); removeEventListener('resize', size); N = null; delete S.night; el.classList.add('gone'); document.body.classList.remove('night'); document.body.style.removeProperty('--low'); if (R.map && R.map.dusk) R.map.dusk(false); if (R.$('#bar')) R.$('#bar').inert = false;
-    const e = el; setTimeout(() => e.remove(), 320); game('free', 'night'); game('save'); if (d) d(n.res, go);
+    const e = el; setTimeout(() => e.remove(), 320); game('free', 'night'); game('save'); if (R.vote.truth(S)) game('say', [{ type: 'truth', area: null }]); if (d) d(n.res, go); // your night first, then how it really went
   }
 
   // ---- the campaign: one pledge ----
@@ -151,11 +152,14 @@ var R = globalThis.R = globalThis.R || {};
     show(); R.$('#over').appendChild(d);
   }
 
+  // The day of this election once it is proven, else its month with the red stamp; only the year when the reign votes in a month of its own. A tap after the verdict opens the proof
+  function date() { const d = R.vote.day(S); return `<b class="year"${d ? ` data-fact="${d.fact}"` : ''}>${d ? R.event.day(d.proven ? d.date : d.date.slice(0, 7)) + (d.proven ? '' : `<i role="img" aria-label="Unchecked">${R.icon('stamp', 20)}</i>`) : S.year}</b>`; }
+
   R.night = {
     play(res, done) {
       if (N) return; S = R.game.S; S.night = res; game('hold', 'night'); game('save'); if (R.sheet) R.sheet.close(); if (R.folk && R.folk.close0) R.folk.close0(); if (R.house) R.house.close(true);
       el = document.createElement('section'); el.id = 'night'; el.setAttribute('aria-label', 'Election night'); const own = !(R.map && R.map.dusk);
-      el.innerHTML = `${own ? '<div class="dark"></div>' : ''}<canvas aria-hidden="true"></canvas><b class="year">${S.year}</b>${R.parties.proven(S) ? '' : `<span class="open1" role="img" aria-label="Unchecked">${R.icon('stamp', 26)}</span>`}${yours}<div class="under"><div class="call" aria-live="polite"><span class="tell"><b>Election night</b></span></div><div class="score"></div><div class="because" hidden></div><div class="foot1"><button class="then" hidden></button><button class="fast" aria-label="To the result">${R.icon('play3', 22)}</button><button class="ok go" aria-label="Go on" disabled>${R.icon('check', 24)}</button></div></div>`;
+      el.innerHTML = `${own ? '<div class="dark"></div>' : ''}<canvas aria-hidden="true"></canvas>${date()}${!R.parties.ids(S).some(p => R.parties.open(S, p)) ? '' : `<span class="open1" role="img" aria-label="Unchecked">${R.icon('stamp', 26)}</span>`}${yours}<div class="under"><div class="call" aria-live="polite"><span class="tell"><b>Election night</b></span></div><div class="score"></div><div class="because" hidden></div><div class="foot1"><button class="then" hidden></button><button class="fast" aria-label="To the result">${R.icon('play3', 22)}</button><button class="ok go" aria-label="Go on" disabled>${R.icon('check', 24)}</button></div></div>`;
       R.$('#app').appendChild(el); put(q('.mine i'), R.icon('crown', 12)); document.body.classList.add('night'); if (R.$('#bar')) R.$('#bar').inert = true;
       const P = plan(S, res), cv = q('canvas'); N = { res, done, plan: P, men: P.seats.map(x => ({ ...x, on: false, k: 0 })), t: 0, speed: 1, last: performance.now(), lit: [], signs: !(R.map && R.map.light), cv, g: cv.getContext('2d'), count: { gov: 0, all: 0, by: {} }, calm: matchMedia('(prefers-reduced-motion: reduce)').matches };
       size(); addEventListener('resize', size); el.onclick = tap; if (!own) R.map.dusk(true); if (R.map && R.map.scrollTo) R.map.scrollTo(P.calls[0].id, N.calm); place(); N.raf = requestAnimationFrame(frame);

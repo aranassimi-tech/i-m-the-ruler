@@ -84,7 +84,7 @@ var R = globalThis.R = globalThis.R || {};
   };
 
   const SPEEDS = ['Pause', 'Slow', 'Normal', 'Fast'], IC = ['pause', 'play1', 'play2', 'play3'];
-  let date, chest, trust, box, crown, house, btns, pv = null, level = null, seen = null, open = null, over = false, sure = 0, shut = false;
+  let date, chest, trust, box, crown, house, btns, pv = null, level = null, seen = null, open = null, sure = 0, shut = false;
 
   function totals(S) {
     const B = R.budget, sum = f => S.areas.reduce((s, a) => s + B[f](a), 0);
@@ -110,7 +110,7 @@ var R = globalThis.R = globalThis.R || {};
       date = R.$('#date'); chest = R.$('#chest'); box = R.$('#purse'); trust = R.$('#trust'); crown = R.$('#reign'); house = R.$('#housebtn'); btns = [...document.querySelectorAll('.spd')];
       R.$('#folkbtn').innerHTML = R.figure('workHead', 28) + R.figure('farmHead', 28); R.$('#folkbtn').onclick = () => R.folk.open(R.game.S);
       for (const b of [trust, house]) b.addEventListener('click', () => { if (open) panel(open); if (b === trust && R.house.isOpen()) R.house.why(); else R.house.open(b === trust ? 'why' : 'laws'); }); // the crown also says why it moves
-      btns.forEach((b, i) => b.addEventListener('click', () => over ? i === 0 && R.game.restart() : R.game.speed(i)));
+      btns.forEach((b, i) => b.addEventListener('click', () => R.game.speed(i)));
       chest.addEventListener('click', () => panel(box)); date.addEventListener('click', () => panel(crown));
       box.addEventListener('click', e => { // the nation's tax: pick a level, see who feels it, then the check
         const b = e.target.closest('button'), S = R.game.S; if (!b) return;
@@ -144,12 +144,8 @@ var R = globalThis.R = globalThis.R || {};
         `<div class="three"><button class="fresh" aria-label="New reign">${R.icon('crown', 26)}</button><button id="stamp" class="${R.openFacts.n ? 'on' : ''}" aria-label="Unchecked facts">${R.icon('stamp', 28)}</button><button id="ver" aria-label="What's new">b${R.changes[0].b}</button></div>`);
     },
     speed(i) { btns.forEach((b, k) => { b.classList.toggle('in', k === i); b.setAttribute('aria-pressed', k === i); }); },
-    // After the last month the first button becomes "new game"; the short wait keeps a thumb on pause from restarting.
-    end(on) {
-      over = on; for (const b of document.querySelectorAll('.go2')) b.disabled = on; trust.disabled = on;
-      btns.forEach((b, i) => { b.disabled = on; if (on) { b.classList.remove('in'); b.setAttribute('aria-pressed', false); } if (!i) { b.innerHTML = R.icon(on ? 'crown' : 'pause', on ? 24 : 20); b.setAttribute('aria-label', on ? 'New game' : 'Pause'); b.classList.toggle('new', on); } });
-      if (on) setTimeout(() => { if (over) btns[0].disabled = false; }, 1200);
-    },
+    // After the last month nothing here can be pressed: the last page lies over it (end.js)
+    end(on) { for (const b of [...document.querySelectorAll('.go2'), trust, ...btns]) b.disabled = on; if (on) for (const b of btns) { b.classList.remove('in'); b.setAttribute('aria-pressed', false); } },
     shut: () => shut, // this touch closed a panel, so it does nothing else
     preview(p) { pv = p || null; },
     shake() { chest.classList.remove('shake'); void chest.offsetWidth; chest.classList.add('shake'); },

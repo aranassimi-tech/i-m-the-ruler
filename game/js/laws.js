@@ -28,7 +28,7 @@ const speed = (S, x, t) => t < T().rally.from && low(S, x) ? (0.5 + t / 100) * T
 // One reading is won; the third makes it law
 function through(S, ev) {
   const b = S.bill, back = low(S, b), change = news(S, b); b.p = 0; if (back && b.step < 2 && fair(S)) trust(S, T().rally.read); if (++b.step < 3) return ev.push({ type: 'law-read', area: null, law: b.law });
-  const o = R.gov.feel(S, b.law, b.to), glad = S.gov.filter(p => (S.programme[p] || []).includes(b.law) && R.gov.step(S, p, b.law) === b.to); S.law[b.law] = passed(S, b.law, b.to); S.bill = null; remember(S, k => o[k] * T().glad * (o[k] < 0 ? T().sore : 1)); S.net = R.budget.net(S);
+  const o = R.gov.feel(S, b.law, b.to), glad = S.gov.filter(p => (S.programme[p] || []).includes(b.law) && R.gov.step(S, p, b.law) === b.to); S.law[b.law] = passed(S, b.law, b.to); R.gov.tell(S, 'laws', { law: b.law, to: b.to, y: S.year, m: S.month }); S.bill = null; remember(S, k => o[k] * T().glad * (o[k] < 0 ? T().sore : 1)); S.net = R.budget.net(S);
   ev.push({ type: 'law-pass', area: null, law: b.law, to: b.to, passed: true, pops: change }); if (back && fair(S)) trust(S, T().rally.pass); for (const p in S.since) delete S.since[p][b.law]; R.gov.write(S, false); // what is done gives way at once
   S.owed = S.owed.filter(x => { if (!x.promise) return !glad.includes(x.party); const yes = same(x, b.law, b.to); if (yes) { trust(S, T().kept * (fair(S) ? T().rally.kept : 1)); ev.push({ type: 'promise-kept', area: null, law: x.law, group: x.group }); } return !yes; });
 }
@@ -46,8 +46,8 @@ R.laws = {
   odds(S, law, to) {
     const t = T(), c = R.gov.clout(S), o = R.gov.feel(S, law, to); let f = 0, a = 0;
     for (const p of R.parties.ids(S)) { const s = R.gov.stance(S, p, law, to), w = S.seats[p] * (S.gov.includes(p) ? t.own : 1); if (s > 0) f += w; else if (s < 0) a += w; }
-    const sf = sum(KEYS(), k => c[k] * Math.max(0, o[k])), sa = sum(KEYS(), k => c[k] * Math.max(0, -o[k]));
-    return clamp((t.seats * f / (f + a || 1) + t.clout * sf / (sf + sa || 1) + (S.move && same(S.move, law, to) ? t.street : 0)) * (S.trust < t.trust.low ? t.doubt : 1) + R.hands.odds(S, o, c), 0.02, 0.98);
+    const sf = sum(KEYS(), k => c[k] * Math.max(0, o[k])), sa = sum(KEYS(), k => c[k] * Math.max(0, -o[k])), folk = sf / (sf + sa || 1);
+    return clamp((t.seats * (f + a ? f / (f + a) : folk) /* every party silent: the people decide, silence is not a no */ + t.clout * folk + (S.move && same(S.move, law, to) ? t.street : 0)) * (S.trust < t.trust.low ? t.doubt : 1) + R.hands.odds(S, o, c), 0.02, 0.98);
   },
   // Once, when it is laid: some months of what a new law will cost. Renewing is free, and so is the way back from low trust; if you got there by your own doing it costs what you have, at most its price
   price(S, law, to) {

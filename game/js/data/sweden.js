@@ -17,6 +17,10 @@ R.packs.sweden = (() => {
   return { id: 'sweden', eras: { folkhemmet: {
     start: { year: 1950, month: 1, fact: 'era-start' },
     end: { year: 1976, month: 12, fact: 'era-end' },
+    realParties: true, // false: every new reign has made-up parties
+    trueResults: true, // false: no headline with the true count after your own night
+    // The election days (docs/research-parties.md). The month is used at once; the day shows when its record is checked. seatsFact: the true count, never a part of your Sweden
+    elections: ['1952-09-21', '1956-09-16', '1958-06-01', '1960-09-18', '1964-09-20', '1968-09-15', '1970-09-20', '1973-09-16', '1976-09-19'].map(date => ({ date, fact: 'election-' + date.slice(0, 4), seatsFact: 'seats-' + date.slice(0, 4) })),
     areas: [
       area('skane', 'Skåne', 'gotaland', 'c1', { blazon: 'On gold, a red griffin\'s head torn off at the neck, with a blue crown, beak and tongue.', since: '1939', colours: ['gold', 'red'], art: 'skane' }),
       area('blekinge', 'Blekinge', 'gotaland', 'c3', { blazon: 'On blue, an oak with three crowns threaded on its trunk, all gold.', since: '1944', colours: ['blue', 'gold'], art: 'blekinge' }),

@@ -1,7 +1,7 @@
 var R = globalThis.R = globalThis.R || {};
 // Page start, frame loop and wiring.
 (() => {
-  let S, last = 0, quick = false;
+  let S, last = 0, quick = false, live = false; // live: this reign ends while you watch, so dusk falls before the last page
   const changeOf = f => (R.eraOf(S).changes || []).find(c => c.fact === f);
 
   // Checked people only; the stand-ins never reach the screen.
@@ -24,22 +24,23 @@ var R = globalThis.R = globalThis.R || {};
     fit() { R.map.resize(); },
     // A saved reign goes on in the same month, paused; without one a new reign starts.
     start(saved) {
-      S = saved || R.newGame(R.packs.sweden, 'folkhemmet');
+      R.end.clear(); live = false; S = saved || R.newGame(R.packs.sweden, 'folkhemmet');
       R.sheet.close(); R.folk.close0(); R.house.close(true); R.night.clear(); R.event.clear(); R.clock.reset(); if (document.hidden) R.clock.hold('hidden');
       R.hud.preview(null); R.hud.end(S.over); R.hud.speed(0); R.ticker.reset(); R.map.clearPreview(); R.map.select(null); R.map.draw(S, 0); R.hud.draw(S);
       if (!saved) R.ticker.push([{ type: 'start' }], S);
       next(); // a reign begins with a government
     },
     renew() { R.save.clear(); G.start(); },
-    restart() { if (S.over) G.renew(); },
     step() {
       const was = quick ? null : R.house.before(S), ev = R.tick(S); R.house.after(S, was, ev); if (!quick && ev.some(e => e.type === 'campaign')) S.night = { campaign: true }; // its card waits, also over a reload
       R.crowd.after(S, ev, quick); R.partner.after(S, ev, quick);
-      G.say(ev); G.save(); R.sheet.refresh(S); R.folk.refresh(S); R.house.refresh(S); next();
-      if (S.over) { R.sheet.close(); R.folk.close0(); R.house.close(); R.clock.set(0); R.hud.end(true); }
+      G.say(ev); G.save(); R.sheet.refresh(S); R.folk.refresh(S); R.house.refresh(S);
+      if (S.over) { R.sheet.close(); R.folk.close0(); R.house.close(); R.clock.set(0); R.hud.end(true); live = !quick; }
+      next();
     },
   };
   // A hearing first: no month passes until it is answered. A law that passed or fell. Then real events, one card at a time, what a closed page left open, and elections. They wait in S.cards until they are closed, also over a reload.
+  // After the last month and its cards comes the last page (end.js).
   function next() {
     if (R.event.isOpen()) return; if (S.hearing) return R.event.hearing(S, next); if (S.news) return R.house.moment(S, next); if (R.partner.waits(S)) return R.partner.card(S, next); if (R.crowd.waits(S)) return R.crowd.card(S, next);
     while (S.cards.length && !changeOf(S.cards[0])) R.closeCard(S, S.cards[0]);
@@ -47,6 +48,7 @@ var R = globalThis.R = globalThis.R || {};
   }
   // Election day: the count, the night, then the house, where you may form anew. When the last partner has walked out you need new ones at once
   function election() {
+    if (S.over) return R.end.open(S, live);
     if (R.vote.due(S) !== 'vote') { if (!S.gov.length && !S.over) { if (quick) R.gov.form(S, R.parties.ids(S).slice(0, 3)); else R.house.open('gov'); } return; }
     const r = R.vote.count(S); if (!quick) R.night.play(r, after);
   }

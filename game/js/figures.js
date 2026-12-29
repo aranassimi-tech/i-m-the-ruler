@@ -1,6 +1,7 @@
 var R = globalThis.R = globalThis.R || {};
 // The eight kinds of people. R.figure(kind, h) -> svg string, h css px high; R.figure(kind + 'Head', h) -> only the head.
 //   Kinds: farm, hand, work, desk, staff, shop, home, old. R.figure.cells(name) -> { rows, ink } for a canvas; kind + 'Tiny' is the walker on the map (two steps: Tiny, Tiny2).
+//   R.figure.moose(h) -> the moose, breathing, one blink every seven seconds; h = 48, 60 or 72 for sharp pixels. Still frames: moose, mooseBreath, mooseBlink; parts: mooseBody, mooseHeadUp, mooseLids
 //   + 'Loyal' (a gold ribbon) or 'Angry' (a red scarf) after a kind or kind + 'Tiny' / 'Tiny2': the same figure wearing it. R.figure.wears(pop) -> 'Loyal', 'Angry' or ''.
 //   kind + 'Wave' / 'Wave2': the arm up, two steps (five cells wider on the left).
 // Told apart by hat, hair and what they hold, never by colour alone. Everyone has the same height, the same face and the same
@@ -56,6 +57,13 @@ var R = globalThis.R = globalThis.R || {};
     const t = DO[k][0], ARM = [{ 5: '.k.k.k', 6: 'kfkfkfk', 7: 'kfkfkfk', 8: 'kfffffk', 9: '.kfffk', 10: '..kfk', 11: '.kTTk', 12: '.kTTk', 13: '..kTTk', 14: '..kTTTTkkk', 15: '...kTTTTTTT', 16: '....kkkkkTT' }, { 6: '.kkk.k', 7: 'kffkkfk', 8: '.kkfffk', 9: 'kfffffk', 10: '.kkffk', 11: '..kTTk', 12: '.kTTk', 13: '..kTTk', 14: '..kTTTTkkk', 15: '...kTTTTTTT', 16: '....kkkkkTT' }];
     ARM.forEach((m, i) => { const w = {}; for (const y in m) w[y] = m[y].replace(/T/g, t); G[k + 'Wave' + (i ? 2 : '')] = lay(G[k].map((r, y) => '.....' + (y > 14 && y < 20 ? '......' + r.slice(6) : r)), w); });
   }
+  // The moose: seen from the front, 36 x 36 cells, so 72 px is sharp. Half of him is drawn, the other half is its mirror. He wears nothing
+  const HEADM = ['..k..k..k.........', '.kak.kak.kk.......', '.kakkkakkaak......', '.kaakkaaaaaak.....', '.kaaaaaaaaaak.....', '.kjaaaaaaaaaak....', '..kjaaaaaaaaak....', '..kkjjaaaaaaak....', '....kkjjaaaaakkkkk', '......kkkaaaakuttt', '...kkkk..kkaakuttt', '..kuuttkkk.kkutttt', '..kkuqqttukkuttttt', '....kkuuutkutttttt', '......kkkkkutttttt', '..........kutttttt', '..........kuuuuutt', '..........kkkkkkkt', '..........kwwkkwtt', '..........kuuuuutt', '...........kuuuttt', '...........kuttttt', '...........kuttttt', '...........ktttttt', '..........ktjjjjjj', '..........kjjjjjjj', '.........kjjjeejjj', '.........kjjjeejjj', '.........kjjjjjjjj', '.........kjjjkkkkk', '..........kjjjjjjj', '...........kkjjjjj', '.............kkkkk'], BODYM = ['..........kkkkkkkk', '.......kkkuuuuuuuu', '.....kkuuuuuuuuuuu', '....kuuuuuuuuueeee', '...kuuuuuuuuueeeee', '..kuuuuuuuuuueeeee', '..kuuuuuuuuuuueeee', '.kuuuuuuuuuuuueeee', '.kuuuuuuuuuuuuuuee'];
+  const both = l => l.map(r => r + [...r].reverse().join('')), HM = both(HEADM), BM = both(BODYM), empty = '.'.repeat(36), LID = { 17: '..........kuuuuutt', 18: '..........kuuuuutt', 19: '..........kkkkkkkt' };
+  const over = (lo, hi) => lo.map((r, y) => [...r].map((c, x) => hi[y][x] !== '.' ? hi[y][x] : c).join('')), padTo = (l, top) => [...Array(top).fill(empty), ...l, ...Array(36).fill(empty)].slice(0, 36);
+  const shut = both(HEADM.map((r, y) => LID[y] || r)), lids = shut.map((r, y) => LID[y] ? r : empty);
+  G.mooseBody = padTo(BM, 27); G.mooseHeadUp = padTo(HM, 1); G.mooseLids = padTo(lids, 1);
+  G.moose = over(G.mooseBody, G.mooseHeadUp); G.mooseBlink = over(G.moose, G.mooseLids); G.mooseBreath = over(padTo([...BM, BM[8]], 26), padTo(HM, 0));
   // Same paths as R.icon: one per colour
   R.figure = (name, h) => {
     const rows = G[name]; if (!rows) return ''; h = h || 40;
@@ -63,6 +71,9 @@ var R = globalThis.R = globalThis.R || {};
     const w = rows[0].length;
     return `<svg class="fig fig-${name}" aria-hidden="true" width="${Math.round(h * w / rows.length)}" height="${h}" viewBox="0 0 ${w} ${rows.length}" shape-rendering="crispEdges">${memo[name]}</svg>`;
   };
+  // He breathes, slowly, and blinks once every seven seconds. Still for those who asked for less motion
+  R.figure.moose = (h = 72) => { const part = n => R.figure(n, h).replace(/^<svg[^>]*>|<\/svg>$/g, '');
+    return `<svg class="fig moose" aria-hidden="true" width="${h}" height="${h}" viewBox="0 0 36 36" shape-rendering="crispEdges"><style>@media (prefers-reduced-motion:no-preference){.moose .mb{animation:mooseb 3.5s steps(1) infinite}.moose .mh{animation:mooseb 3.5s steps(1) .25s infinite}.moose .ml{animation:moosel 7s steps(1) infinite}}.moose .ml{opacity:0}@keyframes mooseb{0%{transform:none}45%{transform:translateY(-1px)}90%{transform:none}}@keyframes moosel{0%{opacity:0}62%{opacity:1}65%{opacity:0}}</style><g class="mb">${part('mooseBody')}<path fill="${INK.u}" d="M2 36h32v1h-32z"/></g><g class="mh">${part('mooseHeadUp')}<g class="ml">${part('mooseLids')}</g></g></svg>`; };
   R.figure.kinds = Object.keys(HEAD);
   R.figure.wears = p => { const l = p && p.loyal || 0, a = p && p.angry || 0; return a >= 1 / 3 && a >= l ? 'Angry' : l >= 1 / 3 ? 'Loyal' : ''; };
   R.figure.cells = name => G[name] && { rows: G[name], ink: INK };

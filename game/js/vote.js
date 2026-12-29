@@ -1,21 +1,36 @@
 var R = globalThis.R = globalThis.R || {};
-// Elections: tours, the pledge and the count. Every kind in every landskap votes, with the years behind it. Numbers live in R.VOTETUNE.
+// Elections: tours, the pledge and the count. Every kind in every landskap votes. Numbers live in R.VOTETUNE.
+// The bigger a party has grown since the first month, the harder it is to win one more (`home`), for every party alike. So nobody swallows Parliament, and losing is never made easier or harder.
 // S.nextVote = the month of the next one; S.tour = { party: [area] } from the campaign to the vote; S.pledge = { law, to, like }; S.terms = elections in a row in the government;
 // S.votes = { area: { party: share } }, S.votesWas = the ones before; a.pops[k].vote = { party: share }, what this kind here voted last. All may be missing before the first election.
 (() => {
 const T = () => R.VOTETUNE, sum = (l, f = x => x) => l.reduce((s, x) => s + f(x), 0), KEYS = () => R.pops.KEYS, ids = S => R.parties.ids(S);
-const now = S => S.year * 12 + S.month - 1, next = S => { const d = R.packs[S.pack].eras[S.era].start; return S.nextVote ?? d.year * 12 + d.month - 1 + T().first; };
+const now = S => S.year * 12 + S.month - 1, era = S => R.packs[S.pack].eras[S.era], begin = S => era(S).start.year * 12 + era(S).start.month - 1, next = S => S.nextVote ?? begin(S) + T().first; // every new reign has S.nextVote; one from Build 18 may lack it
+// The election days of the pack -> [{ date, y, m, d, at, fact, proven }]: at = year * 12 + month - 1; d is null until the day is proven
+const dates = S => (era(S).elections || []).map(e => { const [y, m, d] = e.date.split('-').map(Number), proven = R.isChecked(e.fact); return { date: e.date, y, m, d: proven ? d : null, at: y * 12 + m - 1, fact: e.fact, proven, seatsFact: e.seatsFact }; });
+const after = (S, at) => { const l = dates(S), x = l.find(x => x.at > at + T().near); return x ? x.at : at + (l.length || at > begin(S) ? T().term : T().first); }; // the next one, at least `near` months on; after the last listed one the clock has stopped
 const over = (l, w) => { const t = sum(Object.values(l)); return Object.fromEntries(Object.entries(l).map(([p, x]) => [p, x / t * (w ?? 1)])); };
 const came = m => T().turnout + T().stirred * Math.min(1, Math.abs(m - 50) / T().stirredBy); // the part that votes: more, the gladder or angrier
 const last = (S, a, k) => a.pops[k].vote || Object.fromEntries(ids(S).map(p => [p, S.support[p][k]])); // before the first election: how the kind leaned on day one
 
+let grown = null; // while votes are counted: { party: how far its share of this very election is above that of the first month, 0..1 }
+const first = (S, p) => { const f = R.parties.first(S); return f ? f[p] / T().seats : 1 / ids(S).length; }; // a Build 18 reign began with equal parties
+// The size that pulls and the votes it leaves must be the same number: found by going round until they are
+function settle(S) {
+  const s = Object.fromEntries(ids(S).map(p => [p, S.seats[p] / T().seats]));
+  for (let i = 0, off = 1; i < 60 && off > 1e-4; i++) {
+    grown = Object.fromEntries(ids(S).map(p => [p, Math.max(0, s[p] - first(S, p))])); const n = Object.fromEntries(ids(S).map(p => [p, 0]));
+    for (const a of S.areas) { const x = poll(S, a, k => choose(S, a, k)).all; for (const p in n) n[p] += x[p]; }
+    const to = over(n); off = 0; for (const p in s) { off = Math.max(off, Math.abs(to[p] - s[p])); s[p] += (to[p] - s[p]) * 0.3; }
+  }
+}
 // How one kind in one landskap votes -> { party: share }
 // without = one reason left out: 'mood', 'tired', 'pledge', 'law' (the programmes) or 'tour'
 function choose(S, a, k, without) {
-  const on = r => r === without ? 0 : 1, t = T(), m = R.hands.felt(a, k) - 50, was = last(S, a, k), all = ids(S), u = all.map(p => {
+  const on = r => r === without ? 0 : 1, t = T(), m = R.hands.felt(a, k) - 50, all = ids(S), u = all.map(p => {
     const q = S.parties[p], own = S.gov.includes(p);
     return Math.log(Math.max(0.002, q.lean[k])) + q.bias + on('law') * t.law * sum(S.programme[p], l => { const to = R.gov.step(S, p, l); return to === null ? 0 : R.gov.feel(S, l, to)[k]; })
-      + (own ? on('mood') * m / t.inGov - on('tired') * t.tired * ((S.terms || {})[p] || 0) + (S.pledge ? on('pledge') * t.pledge * S.pledge.like[k] : 0) : -on('mood') * m / t.outside) + t.habit * was[p] + (S.tour && S.tour[p].includes(a.id) ? on('tour') * t.tour : 0);
+      + (own ? on('mood') * m / t.inGov - on('tired') * t.tired * ((S.terms || {})[p] || 0) + (S.pledge ? on('pledge') * t.pledge * S.pledge.like[k] : 0) : -on('mood') * m / t.outside) - t.home * grown[p] + (S.tour && S.tour[p].includes(a.id) ? on('tour') * t.tour : 0);
   }), top = Math.max(...u);
   return over(Object.fromEntries(all.map((p, i) => [p, Math.exp(u[i] - top)])));
 }
@@ -46,6 +61,11 @@ function advice(S, held, why) {
 }
 
 R.vote = {
+  dates, after,
+  // The listed day of this month's election, or null when the reign votes in a month of its own (Build 18)
+  day: S => dates(S).find(x => x.at === now(S)) || null,
+  // The true count of this month's election -> its fact id, or null: only when it is proven, with the real parties, and the pack wants it. It never touches your own seats
+  truth(S) { const d = this.day(S); return d && era(S).trueResults && R.parties.proven(S) && R.isChecked(d.seatsFact) ? d.seatsFact : null; },
   next, // the month of the next election, as year * 12 + month - 1
   // What this month asks for: 'campaign', 'vote' or null
   due: S => S.over ? null : now(S) >= next(S) ? 'vote' : now(S) >= next(S) - T().campaign && !S.tour ? 'campaign' : null,
@@ -66,7 +86,7 @@ R.vote = {
   // why: the three biggest reasons for the government's change; next: one thing to do now
   // -> { areas: [{ id, shares, gained, voted }] (the smallest first), seats, seatsWas, held, why: [{ kind, why, seats }], next: { do, .. } }
   count(S) {
-    if (!S.tour) this.campaign(S);
+    if (!S.tour) this.campaign(S); settle(S);
     const all = Object.fromEntries(ids(S).map(p => [p, 0])), votes = {}, was = {}, fresh = new Map(), areas = S.areas.map(a => {
       const v = Object.fromEntries(KEYS().map(k => [k, choose(S, a, k)])), x = poll(S, a, k => v[k]), shares = votes[a.id] = over(x.all), old = was[a.id] = S.votes && S.votes[a.id] || over(poll(S, a, k => last(S, a, k)).all);
       fresh.set(a, v); for (const p in all) all[p] += x.all[p];
@@ -75,8 +95,8 @@ R.vote = {
     for (const [a, v] of fresh) for (const k of KEYS()) a.pops[k].vote = v[k];
     for (const k of KEYS()) for (const p of ids(S)) S.support[p][k] = R.pops.average(S, k, a => a.pops[k].vote[p]);
     const seatsWas = S.seats; S.seats = R.parties.seats(all); S.votesWas = was; S.votes = votes; S.terms = Object.fromEntries(ids(S).map(p => [p, S.gov.includes(p) ? ((S.terms || {})[p] || 0) + 1 : 0]));
-    S.nextVote = next(S) + T().term; S.tour = S.pledge = null; S.govWait = 0; // after an election you may always form anew
-    const held = sum(S.gov, p => S.seats[p]) >= T().seats / 2; return { areas, seats: { ...S.seats }, seatsWas, held, why, next: advice(S, held, why) };
+    S.nextVote = after(S, next(S)); S.tour = S.pledge = null; S.govWait = 0; // after an election you may always form anew
+    const held = sum(S.gov, p => S.seats[p]) >= T().seats / 2; R.gov.tell(S, 'votes', { y: S.year, seats: { ...S.seats }, held }); return { areas, seats: { ...S.seats }, seatsWas, held, why, next: advice(S, held, why) };
   },
 };
 })();

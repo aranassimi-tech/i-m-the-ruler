@@ -13,7 +13,7 @@ var R = globalThis.R = globalThis.R || {};
   // move-turn: the law moved on, so the crowd asks for another step now; e.law is the new wish.
   // Which events may speak. Replies to your own lever and chest lines always; of the rest the best one, one line in 2 months,
   // and no landskap named twice within 6. S.said remembers: { last, areas:{ id: month } }. Passing the result on to push is safe.
-  const REPLY = /^(start$|hand-done$|turn-|tax-|nation-|law-|hearing$|promise|pledge$|campaign$|election$|gov-|trust-|move-|strike|project-start$|chest-|debt-|bank-|ask-yes$|streak$)/, GAP = 2, SAME = 6, MANY = 3;
+  const REPLY = /^(start$|truth$|hand-done$|turn-|tax-|nation-|law-|hearing$|promise|pledge$|campaign$|election$|gov-|trust-|move-|strike|project-start$|chest-|debt-|bank-|ask-yes$|streak$)/, GAP = 2, SAME = 6, MANY = 3;
   const RANK = ['change', 'ask', 'ask-no', 'mood-down', 'mood-up', 'state-grows', 'project-done', 'moving', 'pop', 'ripple', 'grow-many', 'shrink-many', 'grow', 'shrink', 'other', 'idle'];
   const rank = e => { const i = RANK.indexOf(e.type.startsWith('pop-') ? 'pop' : e.type); return i < 0 ? RANK.indexOf('other') : i; }, passed = new WeakSet();
   function filter(events, S) {
@@ -39,6 +39,7 @@ var R = globalThis.R = globalThis.R || {};
           const f = R.fact(e.fact); if (f && f.checked && f.text) add.push({ text: f.date + ': ' + f.text, first: true, fact: e.fact });
           continue;
         }
+        if (e.type === 'truth') { const id = R.vote.truth(S), f = id && R.fact(id); if (f && f.text) add.push({ text: 'The real Sweden. ' + f.text, first: true, fact: id }); continue; } // after your own night, how it really went
         const title = (l, id) => (l.find(x => x.id === id) || { name: '' }).name, name = id => (S.areas.find(x => x.id === id) || { name: '' }).name, line = pick(e.type);
         if (line) add.push({ text: line.replace(/\{area\}/g, name(e.area)).replace(/\{to\}/g, name(e.to)).replace(/\{law\}/g, title(R.LAWS, e.law)).replace(/\{group\}/g, title(R.GROUPS, e.group)).replace(/\{party\}/g, e.party ? R.parties.name(S, e.party) : ''), type: e.type, first: FIRST.test(e.type) });
       }

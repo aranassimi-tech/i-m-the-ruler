@@ -120,17 +120,19 @@ Pops 5 waits for official sources, so this build adds depth without any new hist
 - **Costs:** in the middle. Rules for moving and work, map art for each character, the landskap card, balance.
 
 ### Pops 5 · The real Sweden
-Waits for sources.
+Shipped in Build 19, 29 Dec 2026.
 
-- True start figures for every landskap, as far as sources exist
-- Real reforms and headlines on their true dates, each with proof
-- The moose takes notes
-- At the end: your Sweden beside its start
+- Nine elections on their true dates (1964 is stamped: one source)
+- The five real parties with their real first seats; a wish without a proven stance comes from the people
+- A true headline after your own election night, with its source
+- At the end: your Sweden beside its start, with a line from the moose
+
+Not in it, because the proof is missing: real reforms on their dates (moved to v0.6), party stances (at most 6 of 45 are near proof), the ages and jobs of 1950. For a later build: partners leave 7 to 9 times a reign under some plans, and in some seeds the same party leads at the end whatever you do.
 
 ## v0.6 · Sweden talks back
 **Promise:** History rolls by, the paper teases you and the moose writes it all down.
 
-- About 30 real headlines that appear on their true dates, each with two sources and a second check
+- About 30 real reforms and headlines that appear on their true dates, each with two sources and a second check
 - Tap a real headline to see its source. Jokes come from the moose, so you always know what is real
 - Each lever gets its own family of wry headlines, spoken to "the Ruler"
 - Gentle jokes about your budget when it is very good or very bad

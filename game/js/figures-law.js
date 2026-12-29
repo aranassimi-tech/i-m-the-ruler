@@ -4,6 +4,7 @@ var R = globalThis.R = globalThis.R || {};
 //   R.building(kind, h, going)     homes, school, clinic; going = true while it is being built
 //   R.trustCrown(n, h)             0 broken, 1 worn, 2 plain, 3 with stones, 4 shining
 //   R.partySign(id, h)             p1 ... p5; anything else is the "?" sign. Same board, same ink: only the plain shape differs, and it means nothing
+//   R.lawDots(from, to, h)         three dots for steps 0-2: a ring where the law began, gold where it is; h = 10 or 15
 //   R.handIcon(kind, h)            teach, move, home, listen; 'open' = the small open hand. Drawn on 16 cells: use h = 16, 32 or 48 for sharp pixels
 //   R.lawArt(name, h)              ribbon (a pledge), gavel (a reading)
 //   R.lawArt.cells(name)           { rows, ink } for a canvas; names: law-week, homes, homes-going, crown0, p1, p0 (the "?"), ribbon, gavel
@@ -141,5 +142,9 @@ var R = globalThis.R = globalThis.R || {};
   R.handIcon = (k, h) => svg('hand-' + k, h);
   R.building = (kind, h, going) => svg(kind + (going ? '-going' : ''), h);
   R.trustCrown = (n, h) => svg('crown' + Math.max(0, Math.min(4, n | 0)), h);
+  // A law's three steps: a ring where it began, filled where it is, a speck for the rest. 17 x 5 cells: h = 10 or 15 for sharp pixels
+  const RING = ['.eee.', 'e...e', 'e...e', 'e...e', '.eee.'], FULL = ['.yyy.', 'yyyyo', 'yyyyo', 'yyyoo', '.ooo.'], BOTH = ['.eee.', 'eyyye', 'eyyoe', 'eyooe', '.eee.'], SPECK = ['.....', '..s..', '.sss.', '..s..', '.....'];
+  for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) draw('dots' + a + b, 17, 5, t => { for (let i = 0; i < 3; i++) t.rows(i * 6, 0, i === a && i === b ? BOTH : i === a ? RING : i === b ? FULL : SPECK); }, false);
+  R.lawDots = (from, to, h = 10) => svg('dots' + [from, to].map(n => Math.max(0, Math.min(2, n | 0))).join(''), h);
   R.partySign = (id, h) => svg(/^p[1-5]$/.test(id) ? id : 'p0', h);
 })();

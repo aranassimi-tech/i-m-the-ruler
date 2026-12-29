@@ -1,5 +1,5 @@
 // Politics over whole reigns, on the game's own files: parties, government, trust, laws, hearings. Run: node tools/sim/lawsim.js   (about a minute)
-// EVERY NUMBER IS A GAME NUMBER. The five parties are unnamed slots: who votes for them and what they want is dealt by each seed, and describes no real party.
+// EVERY RESULT IS A GAME RESULT. The parties start with the seats their records prove; what happens after that is played, and describes no real party.
 // More about elections: tools/test/vote.js. The people and the chest: popsim.js.
 'use strict';
 const R = require('../load.js')(), T = R.LAWTUNE, MONTHS = 324, N = 12, { rulers, rule, sets, sum } = require('./rulers.js')(R), PLANS = ['shared', 'light', 'rooted'], CARELESS = ['nothing', 'greedy', 'reckless', 'forcer'];

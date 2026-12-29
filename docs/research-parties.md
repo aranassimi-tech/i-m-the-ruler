@@ -158,3 +158,40 @@ The mover's party was read by eye from the member tables in SCB's 1949-52 electi
 | Who pays tax | Social Democrats (government) | "statliga inkomstskattens grundbelopp skall beräknas enligt två progressiva skiktskalor (s" | government bill 1952:213, https://data.riksdagen.se/dokument/ed30213.text | progressive state income tax | agrees. A two-party government bill (S + Bondeförbundet), not the Social Democrats alone |
 
 Still open: school (no motion matched to a party), children (motion 1952:260 raises child allowance, but the movers' parties are not proven), trade (motion 1951 on a freer economy, Nordenson: party not checked), and every party and law not in the table.
+
+
+## Second reading of the records for Build 19 (Bea, QA, 29 Dec 2026)
+Method: script compared `data/facts.js` and `data/parties.js` with the tables above (137 comparisons, no mismatch: seat numbers, totals, shares, election dates, record names). All sources downloaded again and each record quote searched for. All seat tables, and the 1958 table 3, read by eye on the page image.
+
+| Record group | Result |
+|---|---|
+| election-1952 to 1976 (checked) | agrees: every quote is at its address |
+| election-1964 (open) | agrees: one source |
+| seats-1948 to 1976, numbers and totals | agrees, by eye |
+| seats-1948, 1952, 1956, 1958, 1960 quote | agrees: the sentence says "votes cast and the number of seats obtained" |
+| seats-1968 quote "Mandate (seats)" | agrees: it says the numbers are seats |
+| seats-1970, 1973, 1976 quote | DIFFERS: the quoted words do not say the numbers are seats. The table's row heading does: "Mandates (seats)" (1970/1973), "Seats" (1976); add it to the quote |
+| seats-1970, 1973 page | the quoted sentence is on printed page 5, the table on page 6 (the title says 6) |
+| seats-1964 (open) | agrees: both versions, by eye |
+| party names and changes (checked) | quotes agree; one record text differs, below |
+| party-p1-name-hogerpartiet (open) | agrees: "Högerpartiet (H)", 1957-58 table 3, printed p. 12 |
+
+**Marked checked by Bea, but not read in that form before today:** the nine checked seat quotes (my column above agreed numbers and pages, not these sentences), and some shorter or other quotes taken for election and name records (for example "On September 19th, 1976", "Folkpartiets valmanifest 1948"). All are now found at the source, so the mark can stand, subject to the two points here.
+
+**Record texts that claim more than their sources:**
+- `party-p1-name-1969`: "became ... in 1969". Neither quote gives the year of the change. The history book gives no year; the programme page only shows the new name in use in November 1969. Suggest "by 1969", or add a source for the year.
+- Small: the 1952 and 1956 election texts say "Second Chamber", which their quotes do not (the SCB volumes do elsewhere). `party-p2-name` is dated 1950, but its two quotes are from 1952 and the 1949-52 volume; the 1948 manifesto (table above) would cover 1950.
+
+**Also seen, in `data/parties.js` (not a record):** Högerpartiet is shown from 1957, one year before the first source that has it (1958). The comment there says so.
+
+**After Bea's reading (Penny, 29 Dec 2026).** Seat quotes of 1970, 1973 and 1976 are now the row heading she read. Högerpartiet is shown from 1958, still open: the chamber records of 1952-57 already say "högerpartiet" in debates, but no line about the change was found. New record for 1969, to be read by Bea:
+| Fact | Source A | Source B |
+|---|---|---|
+| Högerpartiet decides in January 1969 to become Moderata samlingspartiet | Second Chamber 5 Feb 1969, Holmberg (m): "I början av januari detta år hade högerpartiet sin partistämma och beslöt då ändra namn till moderata samlingspartiet." https://data.riksdagen.se/dokument/eu9o4.text (scan reads "dä") | First Chamber 5 Feb 1969, Virgin (m): "Det nya namn under vilket mina partikamrater och jag från och med denna riksdags början uppträder — moderata samlingspartiet — har vi antagit i stället för det tidigare namnet högerpartiet." https://data.riksdagen.se/dokument/eu9c4.text |
+
+
+**Bea's reading of the corrected records (29 Dec 2026).**
+- `seats-1970`, `seats-1973`, `seats-1976`: agrees in this form. "Mandates (seats)" (1973 volume, p. 6) and "Seats" (1976 volume, p. 6) read by eye; the numbers under them match. `checked` (Bea) stands.
+- `party-p1-name-1969`: NOT marked. Holmberg spoke on **5** February, not 4: the printed page (Second Chamber 1969 no 4, p. 22) is headed "Onsdagen den 5 februari 1969 fm." (the Riksdag's online data says 4 February, which is where the title's date comes from). Both quotes are right ("då" is what the page prints) and the text claims no more than they say. Fix the source title to "5 February 1969 (1969:4)" and it can be marked.
+
+`party-p1-name-1969`, title corrected to 5 February 1969: agrees in this form, marked checked (Bea, 29 Dec 2026).

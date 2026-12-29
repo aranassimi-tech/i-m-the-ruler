@@ -550,5 +550,61 @@ R.lines = {
     "{area}: a grudge has moved in.",
     "Some in {area} won't forget this soon.",
     "{area}: patience with you has run out."
+  ],
+  'end-people': [
+    "The moose notes new neighbours, and new habits.",
+    "The moose recounts the boots by every door.",
+    "The moose looks for old faces and finds new jobs.",
+    "The moose saw many suitcases. Some stayed shut.",
+    "The moose drew a new map of who does what.",
+    "The moose remembers when the kitchens were elsewhere."
+  ],
+  'end-law-new': [
+    "The moose tried to learn the new rules. Still trying.",
+    "The moose shelves the old law book, gently.",
+    "The moose counts many fresh stamps on old paper.",
+    "The moose asks how things were done before. Nobody says.",
+    "The moose has filled a whole notebook with changes.",
+    "The moose queued at a window that used to be a wall."
+  ],
+  'end-loyal': [
+    "The moose heard your name said warmly. Twice.",
+    "The moose saw a light left on for you.",
+    "The moose was offered a bun in your honour.",
+    "The moose notes: some folk would wave you off.",
+    "The moose spotted your portrait, recently dusted.",
+    "The moose says there is a chair saved for you."
+  ],
+  'end-angry': [
+    "The moose notes a great many folded arms.",
+    "The moose saw your portrait turned to the wall.",
+    "The moose heard doors close, rather firmly.",
+    "The moose suggests leaving by the back path.",
+    "The moose counted the sighs and lost track.",
+    "The moose saved you a bun. Nobody else did."
+  ],
+  'end-debt': [
+    "The moose found only paper in the chest.",
+    "The moose notes a long bill, neatly folded.",
+    "The moose is counting what is owed. Still counting.",
+    "The moose saw the bank's lamp burning late.",
+    "The moose lends the chest a sympathetic ear.",
+    "The moose sends regards to the next treasurer."
+  ],
+  'end-parties': [
+    "The moose drew a new seating plan. In pencil.",
+    "The moose watched many chairs change owners.",
+    "The moose learned the new faces, then newer ones.",
+    "The moose finds the half circle quite rearranged.",
+    "The moose moved all the coat hooks around. Again.",
+    "The moose greets the benches. The benches have changed."
+  ],
+  'end-calm': [
+    "The moose checked twice. Very much as before.",
+    "The moose napped through the years. So did the map.",
+    "The moose finds the same stump, same moss.",
+    "The moose notes little to note. A fine page.",
+    "The moose saw quiet years and kept them.",
+    "The moose came home and knew where everything was."
   ]
 };

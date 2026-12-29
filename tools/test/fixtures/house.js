@@ -20,7 +20,7 @@
   R.PARTIES = ['circle', 'square', 'triangle', 'diamond', 'cross'].map((sign, i) => { const id = 'p' + (i + 1); return { id, sign, names: [{ text: null, short: null, from: null, to: null, fact: `party-${id}-name` }], start: { share: null, fact: `party-${id}-seats-1950` }, lean: none(`party-${id}-lean`), stance: Object.fromEntries(R.LAWS.map(l => [l.id, [{ step: null, how: null, from: null, to: null, fact: `party-${id}-${l.id}` }]])) }; });
   const ids = () => R.PARTIES.map(p => p.id);
   R.parties = {
-    ids, name: (S, p) => S.parties.names && S.parties.names[p] || 'Party ' + 'ABCDE'[ids().indexOf(p)], proven: S => S.parties.proven, sources: (S, p) => R.PARTIES.find(x => x.id === p).names.map(n => n.fact),
+    ids, name: (S, p) => S.parties.names && S.parties.names[p] || 'Party ' + 'ABCDE'[ids().indexOf(p)], proven: S => S.parties.proven, open: (S, p) => !S.parties.proven || p === S.parties.openName, sources: () => R.PARTIES.flatMap(x => x.names.map(n => n.fact)),
     start(S) {
       let x = S.seed * 7919 + 1; const r = () => (x = (x * 1664525 + 1013904223) >>> 0) / 4294967296, w = Object.fromEntries(P.map(k => [k, ids().map(() => 0.2 + r() * r() * 2)])), t = k => sum(w[k], v => v); for (let i = 0; i < 5; i++) r();
       S.parties = { proven: false }; ids().forEach((p, i) => { S.parties[p] = { bias: 0, lean: by(P.map(k => w[k][i] / t(k))), stance: Object.fromEntries(R.LAWS.map(l => { const a = r(), b = r(), c = r(); return [l.id, a < .22 ? null : { step: l.start ? (b < .5 ? 0 : 2) : b < .3 ? 0 : b < .6 ? 1 : 2, how: c < .3 ? 2 : 1 }]; })) }; });
@@ -38,7 +38,7 @@
   R.pops = { nation: (S, k) => ({ share: n[k] / 96, face: ['sulk', 'grumpy', 'calm', 'happy'][S.fake.mood[k] < 25 ? 0 : S.fake.mood[k] < 42 ? 1 : S.fake.mood[k] < 65 ? 2 : 3] }) };
   R.gov = {
     groups: S => ({ clout: Object.fromEntries(R.GROUPS.map(g => [g.id, weigh(g, () => 1)])), approval: Object.fromEntries(R.GROUPS.map(g => [g.id, weigh(g, k => S.fake.mood[k]) / weigh(g, () => 1)])) }),
-    stance, step,
+    stance, step, asker: (S, p, l) => (S.parties[p].ask || {})[l] || null,
     write(S) { const taken = []; S.programme = {}; for (const p of ids()) { const l = R.LAWS.map(l => l.id).filter(l => step(S, p, l) !== null).map(l => [S.parties[p].stance[l].how - (taken.includes(l + step(S, p, l)) ? 5 : 0) + sum(P, k => S.support[p][k] * n[k] * diff(S, l, step(S, p, l), 'like')[k]) / 40, l]).sort((a, b) => b[0] - a[0]).slice(0, 2).map(x => x[1]); S.programme[p] = l; for (const x of l) taken.push(x + step(S, p, x)); } },
     worth(S, set) {
       const g = this.groups(S), seats = sum(set, p => S.seats[p]) / 100, c = sum(set, p => sum(P, k => clout[k] * S.support[p][k])), ap = sum(R.GROUPS, x => g.approval[x.id] * g.clout[x.id]), pairs = set.flatMap(a => set.filter(b => b !== a).map(b => sum(R.LAWS, l => { const x = S.parties[a].stance[l.id], y = S.parties[b].stance[l.id]; return x && y ? 1 - Math.abs(x.step - y.step) : 0; }) / 5)), agree = pairs.length ? clip(.5 + .5 * sum(pairs, x => x) / pairs.length, 0, 1) : 1, big = ids().reduce((m, p) => S.seats[p] > S.seats[m] ? p : m);

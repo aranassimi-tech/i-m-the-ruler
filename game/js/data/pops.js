@@ -45,7 +45,7 @@ R.HANDTUNE = {
   glad: 66, sour: 44, span: 20, up: 0.03, fade: 0.012, turn: 0.03, // above glad people grow loyal, below sour angry, at most `up` a month; both fade; how fast good years cool the angry, and bad ones the loyal
   cost: { teach: 30, move: 20, home: 40, listen: 15 }, arrows: [2, 3.5], // two arrows from this much living, three from that
   teach: { gift: 1, more: 4, per: 25, a: 0.012, to: { farm: 'work', hand: 'work', work: 'desk', shop: 'desk', home: 'staff', desk: 'staff', staff: 'desk' } },
-  move: { gift: 1, more: 6, per: 25, a: 0.010, who: ['hand', 'work', 'desk', 'staff', 'home'] },
+  move: { gift: 1.5, more: 6, per: 15, a: 0.010, who: ['hand', 'work', 'desk', 'staff', 'home'] },
   home: { gift: 1, more: 3.5, per: 60 },
   listen: { calm: 0.08, mem: 0.2, more: 1.8 },
   loudMin: 0.4, loudMax: 1.5, // thanks and odds weigh with the root of how many live there, within these

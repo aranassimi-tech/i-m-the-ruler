@@ -13,24 +13,38 @@ function clout(S) { const c = Object.fromEntries(KEYS().map(k => [k, sum(S.areas
 const ofGroup = (g, c, f) => sum(Object.keys(g.of), k => g.of[k] * c[k] * f(k));
 const heard = (S, g, x, c = clout(S)) => { const o = feel(S, x.law, x.to); return ofGroup(g, c, k => o[k]) / ofGroup(g, c, () => 1); }; // how a group likes a step
 // Where a party stands on a step: closer to what it wanted (+) or further off (-), its main things double. No stance: 0
-const stance = (S, p, law, to) => { const w = S.parties[p].stance[law]; return !w ? 0 : to === S.law[law].at ? (w.step === to ? T().noise * w.how : 0) : w.how * (Math.abs(S.law[law].at - w.step) - Math.abs(to - w.step)); };
+// What its voters ask for (S.parties[p].ask) it stands behind, as a small thing; it is never against anything it has no proven stance on
+const asked = (S, p, law) => { const q = S.parties[p]; return !q.stance[law] && q.ask && q.ask[law] || null; };
+const stance = (S, p, law, to) => { const w = S.parties[p].stance[law]; return !w ? (asked(S, p, law) && step(S, p, law) === to ? 1 : 0) : to === S.law[law].at ? (w.step === to ? T().noise * w.how : 0) : w.how * (Math.abs(S.law[law].at - w.step) - Math.abs(to - w.step)); };
 // The next step towards what it wanted; when it is there, the same one again once the law is old; else null, as when it is silent
-const step = (S, p, law) => { const w = S.parties[p].stance[law], at = S.law[law].at; return !w || (w.step === at && !worn(S, law)) ? null : at + Math.sign(w.step - at); };
+const step = (S, p, law) => { const w = S.parties[p].stance[law] || asked(S, p, law), at = S.law[law].at; return !w || (w.step === at && !worn(S, law)) ? null : at + Math.sign(w.step - at); };
 
 // Programmes: the laws its voters want most now, of those it has a stance on. Nobody takes what another already pulls the same way, if there is another.
 // The smallest party writes first; equal ones by who they are, never by where they stand in a list. anew = before an election; else what is done is replaced, and so is what got nowhere for `patience` months: that rests as long, unless there is nothing else
 function write(S, anew) {
   const c = clout(S), had = S.programme || {}, all = ids(S), m = S.year * 12 + S.month, wait = T().patience, since = S.since = !anew && S.since || Object.fromEntries(all.map(p => [p, {}])); // since: when a party took up a law
   const stale = (p, l) => m - (since[p][l] ??= m) >= wait && !(S.bill && S.bill.law === l), rests = (p, l) => m - since[p][l] < 2 * wait ? 1 : 0, key = p => sum(KEYS(), (k, i) => S.parties[p].lean[k] * c[k] * (1 + KEYS().indexOf(k)));
+  if (anew) for (const p of all) if (S.parties[p].ask) S.parties[p].ask = {};
   S.programme = Object.fromEntries(all.map(p => [p, anew ? [] : (had[p] || []).filter(l => step(S, p, l) !== null && !stale(p, l))]));
-  for (const p of all.slice().sort((x, y) => S.seats[x] - S.seats[y] || key(x) - key(y))) while (S.programme[p].length < T().topics) {
+  const order = all.slice().sort((x, y) => S.seats[x] - S.seats[y] || key(x) - key(y)); for (const p of order) while (S.programme[p].length < T().topics) {
     const best = R.LAWS.map(l => l.id).filter(l => !S.programme[p].includes(l) && step(S, p, l) !== null).map(l => {
       const to = step(S, p, l), o = feel(S, l, to), w = sum(KEYS(), k => S.support[p][k] * c[k]), taken = all.some(q => q !== p && S.programme[q].includes(l) && step(S, q, l) === to);
       return [stance(S, p, l, to) + sum(KEYS(), k => o[k] * S.support[p][k] * c[k]) / w - (taken ? 4 : 0), l, rests(p, l)]; }).sort((a, b) => a[2] - b[2] || b[0] - a[0])[0];
     if (!best) break; S.programme[p].push(best[1]); since[p][best[1]] = m;
   }
+  wishes(S, order.filter(p => S.parties[p].ask), c, (p, l) => { S.programme[p].push(l); since[p][l] = m; }, rests);
 }
-const united = (S, x, set = S.gov) => set.length > 0 && set.every(p => stance(S, p, x.law, x.to) > 0); // the whole government wants it
+// Room in the programme of a real party with fewer than two proven stances: what its voters here want most and nobody else carries. One each in turn, so that the last one gets something too
+function wishes(S, order, c, take, rests) {
+  for (const p of order) for (const l in S.parties[p].ask) if (!S.programme[p].includes(l)) delete S.parties[p].ask[l];
+  for (let i = 0; i < T().topics; i++) for (const p of order) {
+    const q = S.parties[p]; if (S.programme[p].length > i || Object.values(q.stance).filter(Boolean).length >= 2) continue;
+    const best = moves(S).filter(x => !q.stance[x.law] && !ids(S).some(o => S.programme[o].includes(x.law))).map(x => { const o = feel(S, x.law, x.to), by = KEYS().map(k => [o[k] * S.support[p][k] * c[k], k]); return [sum(by, b => b[0]), x, by.sort((a, b) => b[0] - a[0])[0][1], rests(p, x.law)]; }).filter(x => x[0] > 0).sort((a, b) => a[3] - b[3] || b[0] - a[0])[0];
+    if (best) { q.ask[best[1].law] = { step: best[1].to, pop: best[2] }; take(p, best[1].law); }
+  }
+}
+// The whole government wants it. A real party with no proven stance on the law doesn't stand in the way, as long as somebody wants it
+const united = (S, x, set = S.gov) => { const want = set.map(p => stance(S, p, x.law, x.to)); return want.some(w => w > 0) && want.every((w, i) => w > 0 || w === 0 && !!S.parties[set[i]].ask && !S.parties[set[i]].stance[x.law]); };
 // Every step there is, the one the people want most first
 const wanted = S => { const c = clout(S); return moves(S).map(x => { const o = feel(S, x.law, x.to); return [sum(KEYS(), k => o[k] * c[k]), x]; }).sort((a, b) => b[0] - a[0]).map(x => x[1]); };
 // The way back from low trust: the step people want most of those the whole government wants; else that no partner is against; else of all. So there always is one
@@ -61,10 +75,10 @@ function expect(S) {
   for (const p of S.gov) { const l = (S.programme[p] || []).find(l => step(S, p, l) !== null); let o = S.owed.find(o => o.party === p); if (!l) { S.owed = S.owed.filter(x => x !== o); continue; }
     if (!o) S.owed.push(o = { party: p, group: null, law: l, to: 0, left: T().partner, promise: false }); if (!S.programme[p].includes(o.law) || step(S, p, o.law) === null) o.law = l; o.to = step(S, p, o.law); }
 }
-// How close the partners' stances are, 0..1; main things weigh more. Alone: 1
+// How close the partners' stances are, 0..1; main things weigh more. null: nothing to compare, one party alone or all of them silent. That is worth `alone`: silence is no quarrel
 function agree(S, set) {
   let s = 0, n = 0; set.forEach((a, i) => set.slice(i + 1).forEach(b => { for (const l of R.LAWS) { const x = S.parties[a].stance[l.id], y = S.parties[b].stance[l.id]; if (x && y) { const w = x.how * y.how; s += w * (1 - Math.abs(x.step - y.step) / 2); n += w; } } }));
-  return n ? s / n : set.length > 1 ? 0.5 : 1;
+  return n ? s / n : null;
 }
 const moods = S => Object.fromEntries(KEYS().map(k => [k, R.pops.average(S, k, a => R.pops.mood(a, k))]));
 function groups(S) {
@@ -75,7 +89,7 @@ function groups(S) {
 function worth(S, set) {
   if (!set.length) return { trust: T().trust.min, parts: [{ icon: 'seat', points: T().trust.min }], opens: [] };
   const t = T().trust, N = R.VOTETUNE.seats, s = sum(set, p => S.seats[p]) / N, c = clout(S), m = moods(S), loud = sum(set, p => sum(KEYS(), k => S.support[p][k] * c[k])), like = sum(KEYS(), k => c[k] * m[k]), top = Math.max(...ids(S).map(p => S.seats[p]));
-  const parts = [{ icon: 'seat', points: t.seats * Math.min(1, s / 0.5) }, { icon: 'horn', points: t.clout * Math.min(1, loud / 0.5) }, { icon: 'shake', points: t.agree * clamp((agree(S, set) - t.agreeFrom) / (1 - t.agreeFrom), 0, 1) }, { icon: 'heart', points: like < t.from ? -Math.min(t.sourMax, (t.from - like) * t.sour) : t.approval * Math.min(1, (like - t.from) / t.span) },
+  const one = agree(S, set), unity = one === null ? t.alone : t.agree * clamp((one - t.agreeFrom) / (1 - t.agreeFrom), 0, 1), parts = [{ icon: 'seat', points: t.seats * Math.min(1, s / 0.5) }, { icon: 'horn', points: t.clout * Math.min(1, loud / 0.5) }, { icon: 'shake', points: unity }, { icon: 'heart', points: like < t.from ? -Math.min(t.sourMax, (t.from - like) * t.sour) : t.approval * Math.min(1, (like - t.from) / t.span) },
     { icon: 'cup', points: set.some(p => S.seats[p] === top) ? 0 : -t.big }, { icon: 'people', points: -t.spare * set.filter(p => s - S.seats[p] / N >= 0.5).length }, { icon: 'chest', points: -Math.min(t.debtMax, Math.max(0, -S.coins) / t.debtPer) }];
   const raw = sum(parts, p => p.points), trust = clamp(raw, t.min, t.max); if (trust !== raw) parts.reduce((a, b) => Math.abs(b.points) > Math.abs(a.points) ? b : a).points += trust - raw; // past the ends the biggest part gives way
   return { trust, parts, opens: opens(S, set) };
@@ -84,6 +98,10 @@ function worth(S, set) {
 R.gov = {
   feel, moves, worn, united, wanted, back, thrift, expect,
   waits: S => (S.owed || []).filter(o => !o.promise).map(o => ({ party: o.party, law: o.law, to: o.to, left: o.left, warned: o.left <= T().warn })).sort((a, b) => a.left - b.left), // what each partner waits for, the most impatient first
+  // The people behind a law in a party's programme that isn't its own opinion -> the kind, or null
+  asker: (S, p, law) => { const x = asked(S, p, law); return x ? x.pop : null; },
+  // The tale of the reign, for the last page: S.tale = { laws: [{ law, to, y, m }], votes: [{ y, seats, held }], first: { party: seats } }. A reign from Build 18 has none of the start, so no `first`
+  tell(S, what, x) { const t = S.tale = S.tale || { laws: [], votes: [] }; t[what].push(x); },
   clout, heard, stance, step, write, opens, agree, groups, worth,
   // Before the first month, after R.pops.start. laws.js may set S.law itself first
   start(S) { S.trust = T().trust.start; S.law = S.law || Object.fromEntries(R.LAWS.map(l => [l.id, { at: l.start, age: 0, times: 0 }])); S.bill = null; S.hearing = null; S.gov = []; S.govWait = 0; R.parties.start(S); },

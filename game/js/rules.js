@@ -61,6 +61,7 @@ R.newGame = function (pack, era, seed) {
   R.pops.start(S, E.areas);
   for (const a of S.areas) a.mood = R.mood.of(a);
   R.gov.start(S); // laws, parties, seats, programmes; no government yet
+  if (R.vote) S.nextVote = R.vote.after(S, S.year * 12 + S.month - 1);
   S.wealth = R.budget.wealth(S);
   S.links = linksNow(S);
   S.net = R.budget.net(S);

@@ -10,7 +10,7 @@ var R = globalThis.R = globalThis.R || {};
   // A reign of version 4 goes on: it only lacks elections, what partners wait for, and may hold a building that is no more
   const later = S => {
     if (!S || S.v !== 4) return S; S.v = V; for (const a of S.areas) a.projects = (a.projects || []).filter(p => R.POPRULES.project[p.kind]); if (!fits(S)) return null;
-    if (R.vote) { let at = R.vote.next(S); while (at <= S.year * 12 + S.month - 1 + R.VOTETUNE.campaign) at += R.VOTETUNE.term; S.nextVote = at; } R.gov.expect(S); return S;
+    if (R.vote) { S.nextVote = R.vote.after(S, S.year * 12 + S.month - 1); } R.gov.expect(S); return S;
   };
   R.save = {
     write(S) { // -> did it work
