@@ -3,11 +3,14 @@ var R = globalThis.R = globalThis.R || {};
 // The proof behind the history. A fact counts only with two sources and a second person's check.
 R.fact = id => (R.facts || []).find(f => f.id === id) || null;
 
+// Two sources, or one official count (a number from the state's own book, see facts data)
+R.enough = f => !!f.sources && (f.sources.filter(s => !s.lead).length >= 2 || f.kind === 'number' && f.sources.some(s => s.official && s.primary));
+
 // Why a fact can't be shown as history yet: 'missing', 'sources' or 'check'; null = checked
 R.factWhy = function (id) {
   const f = R.fact(id);
   if (!f) return 'missing';
-  if (!f.sources || f.sources.filter(s => !s.lead).length < 2) return 'sources'; // a lead only shows where something was read
+  if (!R.enough(f)) return 'sources'; // a lead only shows where something was read
   return f.checked && f.checked.by && f.checked.on ? null : 'check';
 };
 R.isChecked = id => R.factWhy(id) === null;

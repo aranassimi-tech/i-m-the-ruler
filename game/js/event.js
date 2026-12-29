@@ -59,7 +59,8 @@ var R = globalThis.R = globalThis.R || {};
     },
     isOpen: () => busy || !!R.$('.hear, .camp, .moment, .mob0, .part0', box()) || R.night.isOpen(), day,
     hearing: (S, done) => R.house.hearing(S, done), // somebody stands up against a law (house.js)
-    facts(list) { paper(R.icon('stamp', 26), `<ul class="facts">${list.map(factRow).join('')}</ul>`, 'Facts'); },
+    facts(list) { paper(R.icon(list.some(f => isOpenFact(f.id || f)) ? 'stamp' : 'source', 26), // the stamp only over what is still open
+       `<ul class="facts">${list.map(factRow).join('')}</ul>`, 'Facts'); },
     changes() {
       paper(R.icon('crown', 22), R.changes.map(c => `<h2>b${c.b}<time>${day(c.d)}</time></h2><ul class="news-list">${c.items.map(i => `<li>${R.esc(i)}</li>`).join('')}</ul>`).join(''), "What's new");
     },

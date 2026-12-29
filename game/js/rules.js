@@ -4,13 +4,13 @@ var R = globalThis.R = globalThis.R || {};
 R.packs = R.packs || {};
 R.TUNE = {
   startCoins: 120, cap: 999, low: 30, pace: 0.10, cooldown: 12,
-  stateCost: 98, stateGrow: 1.3, stateFollow: 0.6, greed: { over: 200, per: 14, max: 45 }, // the state's bill a month at the start; each January adds stateFollow of the country's growth, stateGrow, and 1 per 14 coins over 200, 45 at most: a rich chest is an expensive one
-  credit: -200, interest: 0.015, interestMax: 10, belt: 10, stateMin: 40, // the bank's line; past it the bill shrinks by belt each January, down to stateMin
+  stateCost: 98, stateGrow: 1.3, stateFollow: 0.6, greed: { over: 200, per: 20, max: 15 }, // the state's bill a month at the start; each January adds stateFollow of the country's growth, stateGrow, and 1 per 20 coins over 200, 15 at most: a rich chest is an expensive one
+  credit: -200, interest: 0.015, interestMax: 10, belt: 10, trim: 1, stateMin: 40, // the bank's line; past it the bill shrinks by belt each January, or back to what it was at the start when that is more (trim: how much of that at once), down to stateMin
   floor: -500, floorTrust: 1, // the debt never gets deeper (-Infinity: no floor); trust lost each month down there
   upkeep: 0.5, basics: 6, // a month: a standing building; what an average landskap costs, laws or not
   tax: { inc: 10, rise: 0.6, nation: 0.16, step: 0.10, marks: 5 }, // income of an average landskap; one level up or down for all, or for one landskap; how many may differ from the nation at once
   project: { cost: 60, more: 30, build: 9, max: 4 }, // more: for each that stands there
-  priceFloor: 0.5, // the lowest weight a price counts with
+  priceFloor: 0.2, priceBig: 0.5, // the lowest part of a price; and how it grows with the people: 0.5 = with the root, so four times the people cost twice as much
   history: 24, growStep: 20, ripple: 2, idle: 8, ahead: 24, // ahead: how many months a preview looks
   mood: { fade: 0.04, sticky: 1, debtPer: 50, debtMax: 6, hoard: { over: 200, per: 30, max: 22 }, // a debt weighs on everybody; so does a full chest that nobody sees anything of
    
@@ -74,6 +74,7 @@ R.target = (S, id) => { const a = R.area(S, id); return a.size + a.trend * R.TUN
 // Levers: 'tax' (the whole nation, id is null) and 'step' (one landskap against it), both -1, 0 or 1; 'project': 'homes', 'school' or 'clinic'
 // why: 'over', 'unknown', 'same', 'wait' (changed less than a year ago), 'marks' (five landskap differ already), 'building', 'slots' (four already) or 'coins' (past the bank's line)
 R.can = function (S, id, lever, choice) {
+  if (lever === 'hand') { const q = R.asks.at(S, id); return q && q.lever === 'hand' ? R.hands.can(S, id, q.pop, choice) : { ok: false, why: 'unknown' }; } // a wish for a hand: the kind that asked
   const a = lever === 'tax' ? null : R.area(S, id), T = R.TUNE, no = why => ({ ok: false, why });
   if ((lever !== 'tax' && !a) || !(lever === 'project' ? KINDS : lever === 'tax' || lever === 'step' ? [-1, 0, 1] : []).includes(choice)) return no('unknown');
   if (S.over) return no('over');
@@ -105,6 +106,7 @@ function apply(S, id, lever, choice) {
 R.pull = function (S, id, lever, choice) {
   const c = R.can(S, id, lever, choice);
   if (!c.ok) return { ok: false, why: c.why, cost: 0, events: c.why === 'coins' ? [{ type: 'bank-no', area: null }] : [] };
+  if (lever === 'hand') { const r = R.hands.give(S, id, R.asks.at(S, id).pop, choice); return { ok: true, why: null, ...r }; }
   const { cost, granted, longer } = apply(S, id, lever, choice), events = [lever === 'tax' ? { type: NATION[choice + 1], area: null } : { type: lever === 'project' ? 'project-start' : STEP[choice + 1], area: id }];
   if (granted) events.push({ type: 'ask-yes', area: id });
   if (longer && (S.streak === 2 || S.streak % 5 === 0)) events.push({ type: 'streak', area: null }); // not at every step
@@ -127,12 +129,12 @@ function pay(S, C, id, lever, choice) {
   if (lever === 'project') R.area(C, id).projects.at(-1).left = 0;
   return { cost, perMonth: R.budget.net(C) - before, granted };
 }
-R.quote = (S, id, lever, choice) => pay(S, copy(S), id, lever, choice);
+R.quote = (S, id, lever, choice) => lever === 'hand' ? { cost: R.hands.preview(S, id, R.asks.at(S, id).pop, choice).cost, perMonth: 0, granted: true } : pay(S, copy(S), id, lever, choice);
 // What R.pull would do, without doing it. A building shows its finished effect. Works when coins are short too (ask R.can for that).
 // It plays the game's own months on two copies, with and without: mood is what it makes of the mood in a year, sizes are those in two years.
 // For the nation's tax (id null) pops and mood are the whole country's, and own is null.
 R.preview = function (S, id, lever, choice) {
-  if (lever === 'tax') id = null;
+  if (lever === 'hand') return null; if (lever === 'tax') id = null;
   if (R.can(S, id, lever, choice).why === 'unknown') return null;
   const C = copy(S), O = copy(S), money = pay(S, C, id, lever, choice), pops = {}, goal = (S, k) => id === null ? R.pops.average(S, k, a => R.pops.goal(S, a, k)) : R.pops.goal(S, R.area(S, id), k);
   for (const k of R.pops.KEYS) { const from = goal(S, k), to = goal(C, k); if (Math.abs(to - from) > 1e-9) pops[k] = { from, to }; }
@@ -193,7 +195,7 @@ R.tick = function (S) {
     if (a.stepWait) a.stepWait--;
     for (const p of a.projects) if (p.left > 0) { if (!--p.left) { ev.push({ type: 'project-done', area: a.id, pop: p.pop }); if (p.pop) R.asks.feel(a, p.pop, T.ask.opens); } }
   }
-  ev.push(...R.pops.tick(S));
+  ev.push(...R.pops.tick(S), ...R.hands.tick(S));
   for (const a of S.areas) {
     const was = a.size; a.size = R.pops.size(a);
     a.trend += (a.size - was - a.trend) * T.pace;

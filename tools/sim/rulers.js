@@ -25,11 +25,12 @@ module.exports = R => {
     return { land, hearing, crowd: S => crowd(S, m => far(S, m) <= 0), bill: (S, can) => top(can.filter(x => pays(S, x)).map(x => [(far(S, x) < 0 ? 1 : again(S, x) && x.to === goal[x.law] ? 0.8 : due(S, x) ? 0.5 : -9) + (far(S, x) > 0 ? 0 : soon(S, x)) + odds(S, x), x]).filter(x => x[0] > 0.5)),
       govern: S => best(S, g => R.gov.worth(S, g).trust + 6 * Math.min(4, R.gov.opens(S, g).filter(x => far(S, x) < 0 || x.to === goal[x.law]).length)) };
   }
-  const GOAL = { week: 2, pension: 2, school: 2, care: 2, homes: 2, land: 1, child: 2, share: 2, trade: 1 }, big = S => [...S.areas].sort((a, b) => b.size - a.size), share = k => (a, b) => R.pops.share(b, k) - R.pops.share(a, k);
+  const down = S => { const a = sad(S).find(a => a.step > 0 && !a.stepWait); return !!a && pull(S, a.id, 'step', 0); }; // an extra tax an earlier ruler left there: the saddest first
+  const GOAL = { week: 2, pension: 2, school: 2, care: 2, homes: 2, land: 1, child: 2, share: 2, trade: 1 }, big = S => [...S.areas].sort((a, b) => R.pops.people(b) - R.pops.people(a)), share = k => (a, b) => R.pops.share(b, k) - R.pops.share(a, k);
   const careful = {
     // short of trust it lays what the whole government wants, and makes up for it when somebody stands up
     govern: S => best(S, g => R.gov.worth(S, g).trust + 2 * Math.min(4, R.gov.opens(S, g).length)), hearing: S => S.trust < T.rally.from && S.coins - T.mend >= 0 ? 'mend' : hear(S), bill: (S, can) => (S.trust < T.rally.from && top(can.filter(x => R.gov.united(S, x) && S.coins > -100).map(x => [odds(S, x), x]))) || top(can.filter(x => pays(S, x)).map(x => [odds(S, x) + (due(S, x) ? 0.4 : 0) + soon(S, x), x]).filter(x => x[0] > 0.5)),
-    land: S => wishes(S) || tax(S, 0) || (S.coins > 220 && build(S, sad(S), need, 100)),
+    land: S => wishes(S) || (S.coins > 0 && down(S)) || tax(S, 0) || (S.coins > 220 && build(S, sad(S), need, 100)),
   };
   const once = f => S => S.gov.length ? S.gov : f(S), trusted = once(S => best(S, g => R.gov.worth(S, g).trust));
   const reckless = { govern: once(S => best(S, g => R.gov.opens(S, g).length)), hearing: S => S.coins - T.mend >= R.TUNE.credit ? 'mend' : 'force', bill: (S, can) => can.slice().sort((x, y) => price(S, x) - price(S, y))[0], land: S => (S.tax > -1 && pull(S, null, 'tax', -1)) || marks(S, sad(S), a => a.step || -1) || wishes(S, -1e9, -1e9) || build(S, sad(S), need, R.TUNE.credit) };

@@ -9,7 +9,7 @@ R.budget = {
   lawCost(S) { return R.laws.sum(S, 'cost') * this.lawUnit(S); },
   lawUnit: S => R.LAWTUNE.cost * S.areas.reduce((s, a) => s + a.weight * a.size, 0) / 100 / S.areas.reduce((s, a) => s + a.weight, 0), // all laws a month; they follow the people too
   wealth(S) { return S.areas.reduce((s, a) => s + this.earns(a), 0) * this.rise(S); },
-  heavy: a => Math.max(R.TUNE.priceFloor, a.weight),
+  heavy: a => Math.max(R.TUNE.priceFloor, a.weight ** R.TUNE.priceBig), // what things cost here: more where many live, but not quite as much more
   upkeep(a) { return a.projects.reduce((s, p) => s + (p.left > 0 ? 0 : R.TUNE.upkeep * this.heavy(a)), 0); }, // one area's standing buildings a month
   interest: S => Math.min(R.TUNE.interestMax, Math.max(0, -S.coins) * R.TUNE.interest),
   income(S) { return S.areas.reduce((s, a) => s + this.taxOf(S, a), 0); },
@@ -31,7 +31,7 @@ R.budget = {
   // What next January would do to the state's bill with the chest and the people as they are now: it grows with the country, faster over a full chest; stands still in debt; shrinks past the bank's line, and what was cut comes back once the debt is paid.
   stateStep(S) {
     const T = R.TUNE;
-    if (S.coins < T.credit) return Math.max(T.stateMin, S.state - T.belt) - S.state;
+    if (S.coins < T.credit) return Math.max(T.stateMin, S.state - Math.max(T.belt, (S.state - T.stateCost) * T.trim)) - S.state;
     return S.coins < 0 ? 0 : Math.min(T.belt, Math.max(0, T.stateCost - S.state)) + S.state * T.stateFollow * Math.max(0, this.wealth(S) / S.wealth - 1) + T.stateGrow + Math.min(T.greed.max, Math.max(0, S.coins - T.greed.over) / T.greed.per);
   },
   // A year ahead at today's course, played on a copy, so January's bill counts: { months: until the chest is empty, why: the row that weighs most } or null. Nothing to tell when it lasts, or is empty already

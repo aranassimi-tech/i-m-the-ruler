@@ -13,7 +13,7 @@ var R = globalThis.R = globalThis.R || {};
   // move-turn: the law moved on, so the crowd asks for another step now; e.law is the new wish.
   // Which events may speak. Replies to your own lever and chest lines always; of the rest the best one, one line in 2 months,
   // and no landskap named twice within 6. S.said remembers: { last, areas:{ id: month } }. Passing the result on to push is safe.
-  const REPLY = /^(start$|tax-|nation-|law-|hearing$|promise|pledge$|campaign$|election$|gov-|trust-|move-|strike|project-start$|chest-|debt-|bank-|ask-yes$|streak$)/, GAP = 2, SAME = 6, MANY = 3;
+  const REPLY = /^(start$|hand-done$|turn-|tax-|nation-|law-|hearing$|promise|pledge$|campaign$|election$|gov-|trust-|move-|strike|project-start$|chest-|debt-|bank-|ask-yes$|streak$)/, GAP = 2, SAME = 6, MANY = 3;
   const RANK = ['change', 'ask', 'ask-no', 'mood-down', 'mood-up', 'state-grows', 'project-done', 'moving', 'pop', 'ripple', 'grow-many', 'shrink-many', 'grow', 'shrink', 'other', 'idle'];
   const rank = e => { const i = RANK.indexOf(e.type.startsWith('pop-') ? 'pop' : e.type); return i < 0 ? RANK.indexOf('other') : i; }, passed = new WeakSet();
   function filter(events, S) {

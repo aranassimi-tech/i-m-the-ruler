@@ -71,45 +71,90 @@ Addresses: https://share.scb.se/ov9993/data/historisk%20statistik/SOS%201911-%2F
 ### What each party wrote about our nine laws, 1944-1952
 Every row is the party's own text (Swedish National Data Service, SND): one primary source, so all are **open** until a second source (a riksdag motion) or a second reader accepts them. Which of the game's steps a quote means is a game decision, not made here. Address: https://snd.se/sv/vivill/party/<party>/<type>/<year> as given.
 
-| Law | Party | Quote | Where |
-|---|---|---|---|
-| Work week | Social Democrats | "Arbetstidslagstiftning som på grundval av åttatimmarsdag reglerar arbetstiden för olika yrken" | s/p/1944 |
-| Work week | Social Democrats | "ytterligare förkortning av arbetstiden för de i tunga arbeten sysselsatta" | s/v/1948 |
-| Work week | Communists | "Förkortning av arbetstider." | v/v/1952 |
-| Work week (holiday only) | Farmers | "Möjlighet till semesterledighet bör beredas alla förvärvsarbetande på likvärdiga grunder." | c/h/1951 |
-| Pension | Right | "Folkpensioneringen skall ge trygghet på ålderdomen samt erhålla en sådan utformning att den icke motverkar viljan till eget sparande" | m/h/1946 |
-| Pension | Liberals | "till påbörjande av en allmän pensionsförsäkring för alla folkgrupper" | fp/v/1952 |
-| Pension | Social Democrats | "En förbättring av folkpensioneringen ... står på dagordningen." | s/v/1952 |
-| Pension | Farmers | "Fortsatta överväganden bör göras beträffande omfattningen och finansieringen av en allmän pensionsförsäkring." | c/v/1952 |
-| Pension | Communists | "Folkpensionerna höjes." | v/v/1952 |
-| School | Social Democrats | "Den nioåriga enhetsskolan kommer" (sentence on the school reform) | s/v/1952 |
-| School | Farmers | "Vid genomförandet av den nioåriga enhetsskolan bör största möjliga hänsyn tas till de resultat som den nu pågående försöksverksamheten kommer att ge." | c/v/1952 |
-| School | Liberals | "till fortsatta strävanden att omsätta skolreformens principer i praktiska resultat" | fp/v/1952 |
-| School | Communists | "demokratisering av skolväsendet" | v/v/1948 |
-| Care | Social Democrats | "Den obligatoriska sjukförsäkringen, omfattande alla medborgare, skall genomföras snarast möjligt." | s/v/1952 |
-| Care | Right | "Den statsunderstödda frivilliga sjukförsäkringen ombildas till allmän och obligatorisk" | m/h/1946 |
-| Care | Communists | "Tidigare beslutade sociala reformer, främst den fria sjukvården, ,genomföres." | v/v/1952 |
-| Care | Liberals | "till effektiv sjuk-, olycksfalls- och arbetslöshetsförsäkring" | fp/v/1952 |
-| Homes | Right | "Högern avvisar ett allmänt överförande i kommunal ägo av bo stadsfastigheterna och en socialisering av bostadsproduktionen" (scan spacing) | m/h/1946 |
-| Homes | Communists | "Befolkningens bostadsförsörjning tryggas genom samhälleliga åtgärder" | v/v/1948 |
-| Homes | Farmers | "Bostadsstödet bör i främsta rummet inriktas spå egnahemsbyggelse för barnfamiljerna." (typo in source) | c/h/1951 |
-| Homes | Social Democrats | "Genom sociala bostadsbidrag skall även de barnrika familjerna ges möjlighet att erhålla en ... fullgod bostad." | s/v/1952 |
-| Land | Social Democrats | "att påskynda rationaliseringsverksamheten och skapa bärkraftiga brukningsdelar" | s/v/1952 |
-| Land | Farmers | "bör småbruket stödjas genom pristillägg" | c/h/1951 |
-| Land | Right | "främjar näringens fria rationalisering" | m/v/1952 |
-| Land | Liberals | "Nej till en sådan utformning av de jordbrukspolitiska åtgärderna, att flertalet mindre jordbrukare missgynnas" | fp/v/1952 |
-| Children | Right | "ett system för kontanta barnbidrag införas utan individuell behovsprövning" | m/h/1946 |
-| Children | Social Democrats | "En förstärkning av barnbidragen framstår också som erforderlig." | s/v/1952 |
-| Children | Home allowance / nurseries, all parties | nothing found by word search | | 
-| Who pays tax | Social Democrats | "Progressiv beskattning." | s/p/1944 |
-| Who pays tax | Communists | "sänkning av skatterna för små och medelstora inkomsttagare." | v/v/1952 |
-| Who pays tax | Right | "en skattepolitik som bryter de höga skatternas välde" | m/v/1952 |
-| Who pays tax | Farmers | "Indirekt beskattning bör icke tillämpas ifråga om oumbärliga konsumtionsvaror." | c/h/1951 |
-| Who pays tax | Liberals | "En skattepolitik, som rättvist fördelar bördorna samt befrämjar sparande och företagsamhet" | fp/v/1948 |
-| Trade (in the sources: controls and rationing, not only foreign trade) | Right | "en fri hushållning utan ransoneringar och regleringar" | m/v/1952 |
-| Trade | Liberals | "Snarast möjliga avveckling av krisregleringar, ransoneringar" | fp/v/1948 |
-| Trade | Farmers | "Krisregleringarna böra snarast möjligt avvecklas." | c/v/1948 |
-| Trade | Social Democrats | "men så länge varubristen består, äro ransoneringar och regleringar medel att tillförsäkra ... en rimlig andel" | s/v/1948 |
-| Trade | Communists | nothing found by word search | |
+| Law | Party | Quote | Where | Second reader (Bea, 29 Dec 2026) |
+|---|---|---|---|---|
+| Work week | Social Democrats | "Arbetstidslagstiftning som på grundval av åttatimmarsdag reglerar arbetstiden för olika yrken" | s/p/1944 | agrees |
+| Work week | Social Democrats | "ytterligare förkortning av arbetstiden för de i tunga arbeten sysselsatta" | s/v/1948 | agrees |
+| Work week | Communists | "Förkortning av arbetstider." | v/v/1952 | agrees |
+| Work week (holiday only) | Farmers | "Möjlighet till semesterledighet bör beredas alla förvärvsarbetande på likvärdiga grunder." | c/h/1951 | agrees |
+| Pension | Right | "Folkpensioneringen skall ge trygghet på ålderdomen samt erhålla en sådan utformning att den icke motverkar viljan till eget sparande" | m/h/1946 | agrees |
+| Pension | Liberals | "till påbörjande av en allmän pensionsförsäkring för alla folkgrupper" | fp/v/1952 | agrees |
+| Pension | Social Democrats | "En förbättring av folkpensioneringen ... står på dagordningen." | s/v/1952 | agrees |
+| Pension | Farmers | "Fortsatta överväganden bör göras beträffande omfattningen och finansieringen av en allmän pensionsförsäkring." | c/v/1952 | agrees |
+| Pension | Communists | "Folkpensionerna höjes." | v/v/1952 | agrees |
+| School | Social Democrats | "Den nioåriga enhetsskolan kommer" (sentence on the school reform) | s/v/1952 | DIFFERS: words are there but cut mid-sentence. It reads "Den nioåriga enhetsskolan kommer bl.a. att innebära en allmän höjning ...": "kommer" means "will (mean)", not "is coming" |
+| School | Farmers | "Vid genomförandet av den nioåriga enhetsskolan bör största möjliga hänsyn tas till de resultat som den nu pågående försöksverksamheten kommer att ge." | c/v/1952 | agrees |
+| School | Liberals | "till fortsatta strävanden att omsätta skolreformens principer i praktiska resultat" | fp/v/1952 | agrees |
+| School | Communists | "demokratisering av skolväsendet" | v/v/1948 | agrees |
+| Care | Social Democrats | "Den obligatoriska sjukförsäkringen, omfattande alla medborgare, skall genomföras snarast möjligt." | s/v/1952 | agrees |
+| Care | Right | "Den statsunderstödda frivilliga sjukförsäkringen ombildas till allmän och obligatorisk" | m/h/1946 | agrees |
+| Care | Communists | "Tidigare beslutade sociala reformer, främst den fria sjukvården, ,genomföres." | v/v/1952 | agrees |
+| Care | Liberals | "till effektiv sjuk-, olycksfalls- och arbetslöshetsförsäkring" | fp/v/1952 | agrees |
+| Homes | Right | "Högern avvisar ett allmänt överförande i kommunal ägo av bo stadsfastigheterna och en socialisering av bostadsproduktionen" (scan spacing) | m/h/1946 | agrees |
+| Homes | Communists | "Befolkningens bostadsförsörjning tryggas genom samhälleliga åtgärder" | v/v/1948 | agrees |
+| Homes | Farmers | "Bostadsstödet bör i främsta rummet inriktas spå egnahemsbyggelse för barnfamiljerna." (typo in source) | c/h/1951 | agrees |
+| Homes | Social Democrats | "Genom sociala bostadsbidrag skall även de barnrika familjerna ges möjlighet att erhålla en ... fullgod bostad." | s/v/1952 | agrees |
+| Land | Social Democrats | "att påskynda rationaliseringsverksamheten och skapa bärkraftiga brukningsdelar" | s/v/1952 | agrees |
+| Land | Farmers | "bör småbruket stödjas genom pristillägg" | c/h/1951 | agrees |
+| Land | Right | "främjar näringens fria rationalisering" | m/v/1952 | agrees |
+| Land | Liberals | "Nej till en sådan utformning av de jordbrukspolitiska åtgärderna, att flertalet mindre jordbrukare missgynnas" | fp/v/1952 | agrees |
+| Children | Right | "ett system för kontanta barnbidrag införas utan individuell behovsprövning" | m/h/1946 | agrees |
+| Children | Social Democrats | "En förstärkning av barnbidragen framstår också som erforderlig." | s/v/1952 | agrees |
+| Children | Home allowance / nurseries, all parties | nothing found by word search | |  not checked (an absence, no quote) |
+| Who pays tax | Social Democrats | "Progressiv beskattning." | s/p/1944 | agrees |
+| Who pays tax | Communists | "sänkning av skatterna för små och medelstora inkomsttagare." | v/v/1952 | agrees |
+| Who pays tax | Right | "en skattepolitik som bryter de höga skatternas välde" | m/v/1952 | agrees |
+| Who pays tax | Farmers | "Indirekt beskattning bör icke tillämpas ifråga om oumbärliga konsumtionsvaror." | c/h/1951 | agrees |
+| Who pays tax | Liberals | "En skattepolitik, som rättvist fördelar bördorna samt befrämjar sparande och företagsamhet" | fp/v/1948 | agrees |
+| Trade (in the sources: controls and rationing, not only foreign trade) | Right | "en fri hushållning utan ransoneringar och regleringar" | m/v/1952 | agrees |
+| Trade | Liberals | "Snarast möjliga avveckling av krisregleringar, ransoneringar" | fp/v/1948 | agrees |
+| Trade | Farmers | "Krisregleringarna böra snarast möjligt avvecklas." | c/v/1948 | agrees |
+| Trade | Social Democrats | "men så länge varubristen består, äro ransoneringar och regleringar medel att tillförsäkra ... en rimlig andel" | s/v/1948 | agrees ("Men" with a capital in the source) |
+| Trade | Communists | nothing found by word search | | not checked (an absence, no quote) |
 
 Not reachable: the SND bulk download (researchdata.se, blocked by this session's network settings). Riksdag records 1950 (motions) are readable at data.riksdagen.se and were not yet searched for stances.
+
+
+## Round two, 29 Dec 2026 (Dex). NOT yet checked by a second person
+Replaces the rows above where they differ. Official election numbers may now stand on one official source after a second reading (history-rules.md, rule 2), so the seat rows above need no second source. The 1964 split still contradicts.
+
+### Election days (a day is not a count: two sources)
+| Date | Source A | Source B | Status | Second reader (Bea, 29 Dec 2026) |
+|---|---|---|---|---|
+| 19 Sep 1948 | "Vid andrakammarvalet söndagen den 19 september avgöres om den demokratisering a" snd.se/sv/vivill/party/s/v/1948 | "och kvinnor: Rösta med Landsbygdspartiet Bondeförbundet den 19 september 1948" snd.se/sv/vivill/party/c/v/1948 | two sources (two parties' own papers) | agrees |
+| 21 Sep 1952 | SCB 1949-52 (above) | Liberals 1952 (above) | two sources | DIFFERS: "Vi går till val den 21 september" is in the SOCIAL DEMOCRATS' manifesto (s/v/1952), not the Liberals'. The Liberals' (fp/v/1952/txt) says "RÖSTA DEN 21 SEPTEMBER MED FOLKPARTIET". SCB text agrees. Date stands on two sources |
+| 16 Sep 1956 | Riksdag record 20 Nov 1956: "en valrörelse, som slutade så sent som den 16 september" https://data.riksdagen.se/dokument/eh9d30.text | "rösta med landsbygdspartiet Bondeförbundet den 16 september 1956" snd.se/sv/vivill/party/c/v/1956 | two sources | agrees |
+| 1 Jun 1958 | SCB 1957-58 (above): "1st of June 1958" | "lprogram vid nyvalet till riksdagens andra kammare 1958 Den 1 juni 1958 går svenska folket till nyval av" snd.se/sv/vivill/party/c/v/1958 | two sources | agrees |
+| 18 Sep 1960 | "ll: Centerpartiet Centerpartiets valprogram inför valet den 18 september 1960 c Centerpartiet Valmanifest" snd.se/sv/vivill/party/c/v/1960 | "för 60-talet Välj Hur ska vi rösta vid andrakammarvalet den 18 september" snd.se/sv/vivill/party/s/v/1960 | two sources | agrees |
+| 20 Sep 1964 | "isa Bygg vidare på Centerlinjen Rösta med Centerpartiet den 20 september 1964" snd.se/sv/vivill/party/c/v/1964 | none found (SCB 1961-64 gives no day in the pages read) | **open (one source)** | agrees (still one source) |
+| 15 Sep 1968 | SCB 1965-68 (above) | "Pdf Text ﻿Riksdagsmannavalet den 15 september blir avgörande för vårt lands fo" snd.se/sv/vivill/party/s/v/1968 | two sources | agrees |
+| 20 Sep 1970 | The election law's own title, as cited: "lagen om de allmänna valen den 20 september 1970 (SFS 1969:825)" https://data.riksdagen.se/dokument/fu042.text | "Centerpartiet vill inför valet den 20 september särskilt betona vikten av att 1" snd.se/sv/vivill/party/c/v/1970 | two sources | agrees |
+| 16 Sep 1973 | SCB 1973 text (above) | "Pdf Text ﻿Valet den 16 september är av avgörande betydelse för vå" snd.se/sv/vivill/party/s/v/1973 | two sources (SCB web list still says 26) | agrees |
+| 19 Sep 1976 | SCB 1976 (above) | "Därför krävs en socialdemokratisk valseger den 19 september" snd.se/sv/vivill/party/s/v/1976 | two sources | agrees |
+
+### Party names
+| Fact | Source A | Source B | Status | Second reader (Bea, 29 Dec 2026) |
+|---|---|---|---|---|
+| 1950: "Sveriges socialdemokratiska arbetareparti" | Riksdag committee report 1950: "tillhörande Sveriges socialdemokratiska arbetareparti" https://data.riksdagen.se/dokument/eb10l1u21.text | SAP programme 1944, heading "PROGRAM FÖR SVERIGES SOCIALDEMOKRATISKA ARBETAREPARTI" snd.se/sv/vivill/party/s/p/1944 (the list title there spells it "Sverges") | two sources | agrees |
+| 1950: "Högerns riksorganisation" | Riksdag record 1950: "Inom högerns riksorganisation ha vi" https://data.riksdagen.se/dokument/eb9o23.text | Right party manifesto 1948, signed "HÖGERNS RIKSORGANISATION" snd.se/sv/vivill/party/m/v/1948 | two sources | agrees (the 1950 record writes it "högerns riksorganisation") |
+| Bondeförbundet became Centerpartiet, 1957 | Riksdag record, volume 22 Oct-7 Nov 1957: "bondeförbundet — numera centerpartiet —" https://data.riksdagen.se/dokument/ei9d24.text ; a second record that autumn: "f. d. bondeförbundet och centerpartiet" https://data.riksdagen.se/dokument/ei9p24.text | Riksdag history book (above): "redan 1957" | two sources | agrees |
+
+### Stances seen in Riksdag papers 1950-1952
+The mover's party was read by eye from the member tables in SCB's 1949-52 election volume (Tab. 1 and Tab. 5). "Government bill" counts as the Social Democrats' line; from 1951 it was a two-party government with Bondeförbundet (Riksdag record 1957: "en tvåpartiregering upplöses efter sex år", https://data.riksdagen.se/dokument/ei9d24.text).
+
+| Law | Party | Words in the paper | Paper | What it shows | Second reader (Bea, 29 Dec 2026) |
+|---|---|---|---|---|---|
+| Pension | Liberals | "Enligt vår uppfattning bör snarare eftersträvas att folkpensionen, liksom andra samhälleliga trygghetsåtgärder, skall utgöra en tillräcklig grund för uppehället, så konstruera" | motion 1950, Ohlin m.fl., https://data.riksdagen.se/dokument/eb2o389.text | basic state pension high enough to live on, with room for work and private pensions above it | agrees. Ohlin F (SCB 1945-48 and 1949-52 lists) |
+| Pension | Social Democrats (government) | "I propositionen föreslås främst vissa ändringar i 1946 års lag om folkpensionering i syfte att bättre än f" | government bill 1952:215, https://data.riksdagen.se/dokument/ed30215.text | eases the means test: improves the state pension | DIFFERS: quote is word for word but cut before the point; it does not show the means test (the paper says it next: "lagens avdragsregler mildras"). A two-party government bill (S + Bondeförbundet) |
+| Care | Communists | "Maj:t hemställa om förslag till innevarande års riksdag i syfte att genomföra fria läkemedel från och med den 1 januari 1952" | motion 1951, Öhman and H. Persson, https://data.riksdagen.se/dokument/ec2c284.text | same direction as "fria sjukvården" (free medicines) | agrees. Öhman K (1945-48 list, p. 1; NOT in the 1949-52 tables); H. Persson K (1949-52 Tab. C, p. 9) |
+| Care | Social Democrats (government) | "I propositionen förordas anstånd med ikraftträdande av lagen om allmän sjukförsäkring till tidpunkt, som framdeles bestämmes av Konungen med riksdagen" | government bill 1950:252, https://data.riksdagen.se/dokument/eb31252.text | POSTPONES compulsory sickness insurance; the 1952 manifesto says "snarast möjligt" | agrees. Bill signed Gustav Möller, 1950 (Social Democrats alone) |
+| Care | Right | "Maj:ts proposition nr 252 måtte hemställa om sådan omprövning av lagen den 3 januari 1947 om allmän sjukförsäkring, att förutsättningar för en samordning med andra socialf" | motion 1950, Hagård and Skoglund, https://data.riksdagen.se/dokument/eb2p630.text | asks to reconsider the 1947 law: does NOT by itself show the 1946 programme line | agrees. Hagård H, Martin Skoglund H (1949-52 Tab. 5) |
+| Care | Liberals | "Behovet härav skulle minskas, om man i stället gör hela försäkringen obligatorisk med fasta sjukpenningklasser liksom i den obligatoriska olycksfallsförsäkringen" | motion 1950 (same as Ohlin's in the second chamber), https://data.riksdagen.se/dokument/eb2d539.text | asks to reconsider the sickness-money design; raises making all of it compulsory | agrees. Ohlon F, Lindblom F (1949-52 Tab. 1). "Same as Ohlin's" not checked |
+| Work week | Communists | "om införande av fem dagars arbetsvecka" | motion 1950, Senander m.fl., https://data.riksdagen.se/dokument/eb2o7.text | five-day week | agrees. Senander K, H. (Hilding) Hagberg K (Tab. 5); G. Dahlgren K (1945-48 volume, p. 135) |
+| Work week | Communists | "r om skyndsamt förslag till sådan ändring, som innebär, att lördagen blir fridag och att alltså arbetsveckan skall bestå av fem dagar" | motion 1952, Dahlgren m.fl., https://data.riksdagen.se/dokument/ed2o149.text | five-day week | agrees. Same three, K (Dahlgren only in the 1945-48 volume, p. 135) |
+| Work week | Communists | "tälla om förslag till innevarande års riksdag till lag, som garanterar arbetstagare som arbetat hela året tre veckors semester" | motion 1950, Norling and H. Persson, https://data.riksdagen.se/dokument/eb2c63.text | three weeks holiday | agrees. Norling K (Tab. 1), H. Persson K (Tab. C) |
+| Homes | Right | "l överkomliga priser åt hela det svenska folket anse vi det nödvändigt att på allt sätt söka tillgodogöra sig det enskilda initiativet" | motion 1951, Hjalmarson m.fl., https://data.riksdagen.se/dokument/ec2o600.text | private building; also against the advantage for municipal companies | agrees. Hjalmarson H (Tab. 5). The municipal-company point is elsewhere in the paper, not in this quote |
+| Land | Liberals | "Särskilt för det mindre jordbruket är det av vikt att produktionsvolymen inte behöver minskas" | motion 1952, Ohlin m.fl., https://data.riksdagen.se/dokument/ed2o665.text | protects output support for small farms | DIFFERS: word for word, but the sentence is about a cheaper fodder price so that small farms need not cut production; it does not show "output support". Ohlin F |
+| Who pays tax | Social Democrats (government) | "statliga inkomstskattens grundbelopp skall beräknas enligt två progressiva skiktskalor (s" | government bill 1952:213, https://data.riksdagen.se/dokument/ed30213.text | progressive state income tax | agrees. A two-party government bill (S + Bondeförbundet), not the Social Democrats alone |
+
+Still open: school (no motion matched to a party), children (motion 1952:260 raises child allowance, but the movers' parties are not proven), trade (motion 1951 on a freer economy, Nordenson: party not checked), and every party and law not in the table.

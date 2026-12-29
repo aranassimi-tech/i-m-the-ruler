@@ -12,7 +12,7 @@ const last = (S, a, k) => a.pops[k].vote || Object.fromEntries(ids(S).map(p => [
 // How one kind in one landskap votes -> { party: share }
 // without = one reason left out: 'mood', 'tired', 'pledge', 'law' (the programmes) or 'tour'
 function choose(S, a, k, without) {
-  const on = r => r === without ? 0 : 1, t = T(), m = R.pops.mood(a, k) - 50, was = last(S, a, k), all = ids(S), u = all.map(p => {
+  const on = r => r === without ? 0 : 1, t = T(), m = R.hands.felt(a, k) - 50, was = last(S, a, k), all = ids(S), u = all.map(p => {
     const q = S.parties[p], own = S.gov.includes(p);
     return Math.log(Math.max(0.002, q.lean[k])) + q.bias + on('law') * t.law * sum(S.programme[p], l => { const to = R.gov.step(S, p, l); return to === null ? 0 : R.gov.feel(S, l, to)[k]; })
       + (own ? on('mood') * m / t.inGov - on('tired') * t.tired * ((S.terms || {})[p] || 0) + (S.pledge ? on('pledge') * t.pledge * S.pledge.like[k] : 0) : -on('mood') * m / t.outside) + t.habit * was[p] + (S.tour && S.tour[p].includes(a.id) ? on('tour') * t.tour : 0);
@@ -22,14 +22,14 @@ function choose(S, a, k, without) {
 // Adds up one landskap -> { all: { party: votes }, voted: the part of the grown-ups who came }
 function poll(S, a, how) {
   const all = Object.fromEntries(ids(S).map(p => [p, 0])); let n = 0;
-  for (const k of KEYS()) { const x = a.pops[k].n * came(R.pops.mood(a, k)), v = how(k); n += x; for (const p in all) all[p] += x * v[p]; }
+  for (const k of KEYS()) { const x = a.pops[k].n * came(R.hands.felt(a, k)), v = how(k); n += x; for (const p in all) all[p] += x * v[p]; }
   return { all, voted: n / R.pops.adults(a) };
 }
 
 // What each reason gave every party on this election day, kind by kind, in seats: { party: { 'kind reason': seats } }
 const WHY = ['mood', 'tired', 'pledge', 'law', 'tour'];
 function weigh(S, v) {
-  const out = Object.fromEntries(ids(S).map(p => [p, {}])), n = {}; let all = 0; for (const a of S.areas) for (const k of KEYS()) { const x = a.pops[k].n * came(R.pops.mood(a, k)); n[a.id + k] = x; all += x; }
+  const out = Object.fromEntries(ids(S).map(p => [p, {}])), n = {}; let all = 0; for (const a of S.areas) for (const k of KEYS()) { const x = a.pops[k].n * came(R.hands.felt(a, k)); n[a.id + k] = x; all += x; }
   for (const r of WHY) for (const a of S.areas) for (const k of KEYS()) { const w = choose(S, a, k, r); for (const p in out) out[p][k + ' ' + r] = (out[p][k + ' ' + r] || 0) + (v.get(a)[k][p] - w[p]) * n[a.id + k] / all * T().seats; }
   for (const p in out) for (const x in out[p]) out[p][x] = +out[p][x].toFixed(2); return out;
 }
@@ -41,7 +41,7 @@ function moved(S, now, then) {
 // One thing to do after it -> { do: 'form', set } | { do: 'law', law, to, kind } (kind: whom it wins back) | { do: 'people', kind }
 function advice(S, held, why) {
   if (!held) { const l = ids(S), sets = Array.from({ length: 2 ** l.length - 1 }, (_, i) => l.filter((_, q) => (i + 1) >> q & 1)).filter(g => sum(g, p => S.seats[p]) >= T().seats / 2), best = sets.map(g => [R.gov.worth(S, g).trust, g]).sort((a, b) => b[0] - a[0])[0]; return { do: 'form', set: best[1] }; }
-  const k = (why.find(x => x.seats < 0 && x.why !== 'tour') || {}).kind || KEYS().map(k => [R.pops.average(S, k, a => R.pops.mood(a, k)), k]).sort((a, b) => a[0] - b[0])[0][1];
+  const k = (why.find(x => x.seats < 0 && x.why !== 'tour') || {}).kind || KEYS().map(k => [R.pops.average(S, k, a => R.hands.felt(a, k)), k]).sort((a, b) => a[0] - b[0])[0][1];
   const x = R.laws.open(S).filter(x => !S.bill && !R.laws.why(S, x.law, x.to)).map(x => [R.gov.feel(S, x.law, x.to)[k], x]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0])[0]; return x ? { do: 'law', law: x[1].law, to: x[1].to, kind: k } : { do: 'people', kind: k };
 }
 

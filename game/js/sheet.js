@@ -57,12 +57,12 @@ var R = globalThis.R = globalThis.R || {};
   function turn(to, k = null) { side = to; pop = k; why(false); R.sheet.refresh(S); }
   function build() {
     el = R.$('#sheet');
-    el.innerHTML = `<button class="back"></button><div class="band"><span class="land"></span><h1></h1><div class="nums"><span class="ppl"></span><span class="chg"></span><button class="face"></button></div><button class="x" aria-label="Close">${R.icon('close', 16)}</button></div><button class="flip"></button><div class="why" aria-hidden="true"></div><span class="hook"></span><div class="in"><div class="side men"><div class="tiles"></div><div class="near"></div></div><div class="side levers">` +
+    el.innerHTML = `<button class="back"></button><div class="band"><span class="land"></span><h1></h1><button class="src0"></button><div class="nums"><span class="ppl"></span><span class="chg"></span><button class="face"></button></div><button class="x" aria-label="Close">${R.icon('close', 16)}</button></div><button class="flip"></button><div class="why" aria-hidden="true"></div><span class="hook"></span><div class="in"><div class="side men"><div class="tiles"></div><div class="near"></div></div><div class="side levers">` +
       `<div class="row step" role="group" aria-label="Tax here"><span class="lev">${R.icon('sack', 30)}<span class="r"></span></span>${STEP.map((n, i) => `<button data-l="step" data-c="${i - 1}" data-wish="" data-name="${n}" aria-label="${n}"><span class="cs"></span></button>`).join('')}</div><div class="marks" role="img"></div>` +
       `<div class="row project" role="group" aria-label="Build"><span class="lev">${R.icon('hammer', 30)}<span class="r"></span></span>${KINDS.map(([k, n]) => `<button data-l="project" data-c="${k}" data-wish="" data-name="${n}" aria-label="${n}">${R.building(k, 42)}<em>${n}</em></button>`).join('')}<span class="plots" role="img"></span></div>` +
       `<div class="felt" role="img"></div><div class="last"><span class="graph" role="img"></span><span class="sum"></span><button class="ok" aria-label="Confirm">${R.icon('check', 24)}</button></div></div></div>`;
     el.addEventListener('click', e => {
-      if (el._slid) return; const b = e.target.closest('button'), face = !!b && b.classList.contains('face'); why(face && !el.classList.contains('asked')); if (!b || id === null || face) return;
+      if (el._slid) return; const b = e.target.closest('button'), face = !!b && b.classList.contains('face'), asked = el.classList.contains('asked'); why(face && !asked); if (id !== null && (b ? b.classList.contains('src0') : e.target.closest('h1, .ppl'))) { const d = areaOf(id); return asked || R.event.facts([d.nameFact, d.people && d.people.fact].filter(Boolean)); /* the first tap only closes the reasons */ } if (!b || id === null || face) return;
       if (b.classList.contains('x')) R.sheet.close(); else if (b.classList.contains('back')) R.game.speed(R.clock.speed); else if (b.classList.contains('crest')) R.sheet.emblem(id); else if (b.classList.contains('ok')) confirm(); else if (b.classList.contains('flip')) turn(side === 'men' ? 'levers' : 'men'); else if (b.classList.contains('ret')) turn('men'); else if (b.dataset.hand || b.dataset.hands) R.handrow.tap(S, id, pop, b); else if (b.dataset.area) R.sheet.open(S, b.dataset.area, pop); else if (b.dataset.pop) turn('men', b.dataset.pop); else tap(b.dataset.l, val(b.dataset.c));
     });
     // Down closes, left shows the levers, right goes back to the people.
@@ -117,14 +117,15 @@ var R = globalThis.R = globalThis.R || {};
       if (id === null) return; S = s;
       const a = R.area(S, id); if (!a) return this.close(); // the area joined another one
       const T = R.TUNE, q = x => R.$(x, el), ppl = R.people(id);
-      put(q('h1'), R.esc(a.name));
+      const named = areaOf(id).nameFact || 'name-' + id, named0 = R.isChecked(named); put(q('h1'), R.esc(a.name) + (named0 ? '' : `<i class="un1">${R.icon('stamp', 16)}</i>`));
+      q('.src0').setAttribute('aria-label', `Sources: ${a.name}, ${ppl === null ? 'people' : ppl.toLocaleString('en-GB') + ' people'}${named0 ? '' : ', not checked yet'}`);
       put(q('.ppl'), R.icon('people', 18) + (ppl === null ? '\u2013' : ppl.toLocaleString('en-GB')));
       const pct = Math.round((a.size / a.startSize - 1) * 100);
       put(q('.chg'), R.icon('house', 17) + `<b class="${pct < 0 ? 'down' : pct ? 'up' : ''}">${pct > 0 ? '+' : pct < 0 ? '\u2212' : ''}${Math.abs(pct)}%</b>`);
       const v = pick && seen, dear = !!pick && R.can(S, id, ...pick).why === 'coins', wish = R.asks.at(S, id), next = v && v.mood.face !== a.face ? v.mood.face : null;
-      put(q('.face'), R.icon(a.face, 28) + (next ? `<i>\u203a</i>${R.icon(next, 28)}` : '')); q('.face').setAttribute('aria-label', 'Mood: ' + a.face + (next ? ', then ' + next : ''));
+      put(q('.face'), R.icon(a.face, 28) + (next ? `<i>\u203a</i>${R.icon(next, 28)}` : '')); q('.face').toggleAttribute('data-two', !!next); q('.face').setAttribute('aria-label', 'Mood: ' + a.face + (next ? ', then ' + next : ''));
       el.dataset.side = side; el.classList.toggle('single', !!pop); q('.men').inert = side !== 'men'; q('.levers').inert = side === 'men'; q('.tiles').inert = !!pop;
-      put(q('.flip'), side === 'men' ? R.icon('hammer', 26) + (wish && wish.lever !== 'hand' ? `<span class="wish">${R.icon('ask', 18)}</span>` : '') : R.folk.head('work', 26) + R.folk.head('farm', 26)); q('.flip').setAttribute('aria-label', side === 'men' ? 'Levers' + (wish ? ', a wish waits' : '') : 'People');
+      put(q('.flip'), side === 'men' ? R.icon('hammer', 26) + (wish && wish.lever !== 'hand' ? `<span class="wish">${R.icon('ask', 18)}</span>` : '') : R.folk.head('work', 26) + R.folk.head('farm', 26)); q('.flip').setAttribute('aria-label', side === 'men' ? 'Levers' + (wish && wish.lever !== 'hand' ? ', a wish waits' : '') : 'People');
       put(q('.tiles'), R.folk.tiles(S, a, v && v.pops, wish)); put(q('.near'), pop ? R.folk.close(S, a, pop) : '');
       put(q('.felt'), R.pops.KEYS.map(k => { const x = v && R.folk.pull(v.pops[k]); return `<span class="${v && !x ? 'off' : ''}" data-pop="${k}">${R.folk.head(k, 28)}${x || (v ? '' : R.icon(R.pops.face(a, k), 16))}</span>`; }).join('')); q('.felt').setAttribute('aria-label', v ? 'Gain: ' + names(v, 1) + '. Lose: ' + names(v, -1) : 'People');
       for (const b of el.querySelectorAll('.row button')) {

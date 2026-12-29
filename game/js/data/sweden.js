@@ -2,12 +2,14 @@ var R = globalThis.R = globalThis.R || {};
 // Sweden, Folkhemmet: the 25 landskap. Every entry points to a record in facts.js; a value stays null until its record is checked.
 // The stand-ins the draft build runs on are in placeholders.js, never here.
 R.packs = R.packs || {};
+// People per landskap on 31 December 1950, from the census (proof in facts.js)
+R.census1950 = { skane: 841231, blekinge: 146135, smaland: 640130, oland: 25905, gotland: 58993, halland: 163496, bohuslan: 157836, dalsland: 63085, vastergotland: 944026, ostergotland: 347079, narke: 151773, varmland: 321002, sodermanland: 686349, uppland: 812000, vastmanland: 231669, dalarna: 268853, gastrikland: 129419, halsingland: 156233, harjedalen: 14432, jamtland: 127207, medelpad: 111021, angermanland: 192165, vasterbotten: 152203, norrbotten: 171533, lappland: 130264 };
 R.packs.sweden = (() => {
   // part: the map's colour family, and the card's band while the emblem is open. tint: only a colour of the ground (map.js). No claims
   // emblem: what was valid in 1950, drawn before it is checked but then stamped (the Director, 29 Dec 2026; docs/research-emblems.md): blazon (our wording), since (null = no source names a year), colours [band, accent] ('gold', 'silver', 'red', 'blue', 'black', 'green') and art (emblems.js). later: what changed inside the era.
   // none: no emblem in the years of this era, so the shield stays empty for good (the Director, 28 Dec 2026)
   const area = (id, name, part, tint, more) => ({ id, name, part, tint, nameFact: 'name-' + id,
-    people: { value: null, fact: 'people-1950-' + id },
+    people: { value: R.census1950[id], fact: 'people-1950-' + id },
     shape: { path: null, labelAt: null, fact: 'border-' + id },
     emblem: { blazon: null, since: null, colours: null, art: null, ...more, fact: 'emblem-' + id } });
   const link = (a, b, more) => ({ a, b, from: null, to: null, ...more, fact: 'link-' + a + '-' + b });

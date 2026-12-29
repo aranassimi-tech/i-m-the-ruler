@@ -1,25 +1,26 @@
 var R = globalThis.R = globalThis.R || {};
 // Movements: a group nobody in the government speaks for gathers behind the law it wants most. Answer it, or sit it out and get a strike.
 // The game's own crowds: no movement, union or strike of history is meant or named. One at a time.
-// S.move = { group, law, to, left, size, areas: { area: 0..3 }, home, told, calm }: left = months until the strike, size = 0..1, home = where most of them live, told = how many warnings were given
+// S.move = { group, law, to, left, size, areas: { area: 0..3 }, home, told, calm, first, heard }: left = months until the strike, size = 0..1, home = where most of them live, told = how many warnings were given, first = where it gathered, heard = months its clock stood still
 // S.strike = { group, left, areas }; S.moveWait = months until the next may start; S.talked = { group: how often it was talked down }; S.moved = { group: the month it last gathered, counted from the start }. All may be missing in an older reign.
 // Read elsewhere: R.gov.opens opens S.move's law, R.laws.odds adds to its odds.
 (() => {
 R.MOVETUNE = {
   first: 18, rest: 18, soon: 4,           // months without one: at the start; after an answer or a strike; after talking it down
-  below: 47, year: 3, home: 9,            // a group gathers below this approval, and a bit sooner for each year since it last did (or since the start); it goes home when approval is up by `home`
+  below: 47, year: 4, home: 9,            // a group gathers below this approval, and a bit sooner for each year since it last did (or since the start); it goes home when approval is up by `home`
   mine: 0.5, yearMine: 0.02,              // a group with this part of its voters behind the government is not left out; also a bit more each year
-  pause: 72, back: 12,                    // months until the same group can gather again; sooner if it was only talked down
+  pause: 84, back: 12,                    // months until the same group can gather again; sooner if it was only talked down
   months: 30, warn: [20, 10, 4],          // on the clock; the warnings, months before the strike
   crowds: 9,                              // landskap with a crowd when it is at its biggest
   won: 9, talk: 50, more: 80, again: 1.5, // trust when the law passes; coins to talk it down, and more the bigger it is; this much more on top each time for the same group
   word: 5, wordMax: 10,                            // trust instead of coins when the bank says no; dearer each time too, up to wordMax: a strike must stay worse
-  strike: 6, trust: 8, drain: 2.5, tax: 0.5, mem: 8,  // months; trust at once, and each month of it; the part of the tax that stays away where the crowd is biggest; how much they hold it against you
+  sour: 4, sad: 0.06, many: 0.1,          // where a crowd gathers: an angry one counts for this many more, and each point of mood below `below` for this part more; how much the number of people there counts, 0..1
+  strike: 6, trust: 12, drain: 4, tax: 0.35, mem: 10,  // months; trust at once, and each month of it; the part of the tax that stays away where the crowd is biggest; how much they hold it against you
 };
 const T = () => R.MOVETUNE, sum = (l, f = x => x) => l.reduce((s, x) => s + f(x), 0), G = id => R.GROUPS.find(g => g.id === id), key = x => x.law + x.to;
 const trust = (S, x) => { S.trust = Math.max(R.LAWTUNE.trust.min, Math.min(R.LAWTUNE.trust.max, S.trust + x)); };
 const start = S => { const d = R.packs[S.pack].eras[S.era].start; return S.year * 12 + S.month - d.year * 12 - d.month; }; // months since the first
-const live = (a, g) => sum(Object.keys(g.of), k => g.of[k] * a.pops[k].n) / R.pops.adults(a) * R.pops.adults(a) ** 0.5; // many of them, and many among the others
+const live = (a, g) => sum(Object.keys(g.of), k => g.of[k] * a.pops[k].n * (1 + T().sour * (a.pops[k].angry || 0)) * Math.max(0.2, 1 + (T().below - R.hands.felt(a, k)) * T().sad)) / R.pops.adults(a) ** (1 - T().many); // many among the others, the sad and the angry first; how many live there counts too, but not so much that it is always the same place
 const homes = (S, g) => S.areas.map(a => [live(a, g), a.id]).sort((x, y) => y[0] - x[0]).map(x => x[1]);
 // How much of a group's voters stands behind the government, 0..1
 function behind(S, g) { const c = R.gov.clout(S), t = sum(Object.keys(g.of), k => g.of[k] * c[k]); return sum(Object.keys(g.of), k => g.of[k] * c[k] * sum(S.gov, p => S.support[p][k])) / t; }
@@ -35,7 +36,7 @@ const waited = (S, g) => (start(S) - ((S.moved || {})[g.id] ?? 0)) / 12, rests =
 const limit = (S, g) => T().below + T().year * waited(S, g), out = (S, g) => behind(S, g) < T().mine + T().yearMine * waited(S, g);
 function gather(S) {
   const now = R.gov.groups(S).approval, l = R.GROUPS.filter(g => !rests(S, g) && now[g.id] < limit(S, g) && out(S, g)).sort((x, y) => now[x.id] - limit(S, x) - now[y.id] + limit(S, y));
-  for (const g of l) { const x = wish(S, g); if (x) { S.move = { group: g.id, ...x, left: T().months, size: 0, home: homes(S, g)[0], told: 0, calm: now[g.id] + T().home, areas: crowds(S, g, 0) }; S.moved = { ...S.moved, [g.id]: start(S) }; return { type: 'move-start', area: S.move.home, group: g.id, law: x.law, to: x.to }; } }
+  for (const g of l) { const x = wish(S, g); if (x) { S.move = { group: g.id, ...x, left: T().months, size: 0, home: homes(S, g)[0], first: homes(S, g)[0], heard: 0, told: 0, calm: now[g.id] + T().home, areas: crowds(S, g, 0) }; S.moved = { ...S.moved, [g.id]: start(S) }; return { type: 'move-start', area: S.move.home, group: g.id, law: x.law, to: x.to }; } }
   return null;
 }
 const end = (S, wait) => { S.move = null; S.moveWait = wait; };
@@ -81,12 +82,13 @@ R.move = {
     if (S.moveWait === undefined) S.moveWait = Math.max(6, T().first - start(S) + 1);
     const m = S.move;
     if (!m) { if (S.moveWait > 0) S.moveWait--; if (S.moveWait <= 0 && !S.strike && !S.tour && !busy && S.gov.length) { const e = gather(S); if (e) ev.push(e); } return ev; }
-    const g = G(m.group), done = S.law[m.law].at === m.to && S.law[m.law].age <= 1;
+    m.first = m.first || m.home; const g = G(m.group), done = S.law[m.law].at === m.to && S.law[m.law].age <= 1;
     if (done) { trust(S, T().won); ev.push(say(S, 'move-won')); end(S, T().rest); return ev; }
     if (R.gov.groups(S).approval[m.group] > Math.max(m.calm, T().below + T().home)) { ev.push(say(S, 'move-home', { how: 'glad' })); end(S, T().rest); return ev; } // life got better: nothing left to shout about
     if (!R.gov.moves(S).some(x => key(x) === key(m))) { const x = wish(S, g); if (!x) { ev.push(say(S, 'move-home', { how: 'none' })); end(S, T().rest); return ev; } Object.assign(m, x); ev.push(say(S, 'move-turn')); } // the law moved: they want the next one
     if (tabled(S)) return ev; // on the table: they wait and see
     if (busy && m.left <= 1) return ev;
+    if (R.hands.listens(S)) { m.heard = (m.heard || 0) + 1; return ev; } // somebody listens: the clock stands still
     m.left--; m.size = 1 - m.left / T().months; m.areas = crowds(S, g, m.size); m.home = homes(S, g)[0];
     if (m.left <= 0) { S.strike = { group: m.group, left: T().strike, areas: { ...m.areas } }; trust(S, -T().trust); for (const a of S.areas) { for (const k in g.of) R.pops.remember(a, k, -T().mem * g.of[k]); a.mood = R.mood.of(a); } ev.push(say(S, 'strike')); end(S, T().rest); }
     else if (m.told < T().warn.length && m.left <= T().warn[m.told]) { m.told++; ev.push(say(S, 'move-grow', { left: m.left })); }

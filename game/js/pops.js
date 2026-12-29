@@ -85,6 +85,7 @@ function draw(S, a) {
   for (const k of KEYS) { let x = taxed(S, a, k, rate); for (const p of done) x += gives(p.kind, k); life += a.pops[k].n * x; }
   return D.drawTown * town / t + D.drawLife * life / t + standing(a, x => D.drawProject[x]) + D.drawMood * (a.mood - 50) - D.drawCrowd * size(a);
 }
+const room = (from, to) => Math.min(1, P().room * to / from); // a small landskap can't take in everybody from a big one next door
 const pace = (from, to) => { const D = P(); return clamp((to - from) * D.move, 0, D.moveMax); }; // share of a kind that goes, a month
 
 // How the chest weighs on every mood: a debt, or coins heaped up over people's heads
@@ -110,7 +111,7 @@ function move(S) {
   const D = P(), by = {}, plan = []; for (const a of S.areas) by[a.id] = { a, d: draw(S, a), t: adults(a) };
   for (const l of S.links) for (const [x, y] of [[by[l[0]], by[l[1]]], [by[l[1]], by[l[0]]]]) {
     const r = pace(x.d, y.d); if (!r) continue;
-    for (const k of D.movers) plan.push([x.a, y.a, k, x.a.pops[k].n * r, x.a.young * x.a.pops[k].n / x.t * r]); // their children go along
+    for (const k of D.movers) plan.push([x.a, y.a, k, x.a.pops[k].n * r * room(x.t, y.t), x.a.young * x.a.pops[k].n / x.t * r * room(x.t, y.t)]); // their children go along
   }
   for (const a of S.areas) a.moved = 0;
   for (const [x, y, k, n, c] of plan) { x.pops[k].n -= n; y.pops[k].n += n; x.young -= c; y.young += c; x.moved -= n + c; y.moved += n + c; }
@@ -140,7 +141,7 @@ function tick(S) {
 const average = (S, k, f) => { let s = 0, t = 0; for (const a of S.areas) { const n = a.pops[k].n; s += n * f(a); t += n; } return s / t; };
 
 R.pops = {
-  KEYS, start, tick, turn, mixOf, adults, people, size, goal, parts, mood, why, remember, cheer, average,
+  KEYS, room, start, tick, turn, mixOf, adults, people, size, goal, parts, mood, why, remember, cheer, average,
   share: (a, k) => a.pops[k].n / adults(a),                 // 0..1 of the grown-ups here
   face: (a, k) => a.pops[k].face,                           // 'sulk', 'grumpy', 'calm', 'happy'
   trend(a, k) { const p = a.pops[k], y = p.flow / this.share(a, k); return y > 0.01 ? 1 : y < -0.01 ? -1 : 0; }, // its share grows or shrinks by 1 in 100 a year
@@ -155,14 +156,14 @@ R.pops = {
   nation: (S, k) => ({ share: share(S, k), start: S.folk.line[k][0], living: average(S, k, a => a.pops[k].living), used: average(S, k, a => a.pops[k].used), face: S.folk.face[k], line: S.folk.line[k] }),
   // The neighbour most people go to (or, where more come than go, come from)
   partner(S, a) {
-    const me = draw(S, a), l = R.neighbours(S, a.id).map(id => { const b = R.area(S, id), d = draw(S, b); return [id, a.drift < 0 ? pace(me, d) * adults(a) : pace(d, me) * adults(b)]; }).sort((x, y) => y[1] - x[1])[0];
+    const me = draw(S, a), l = R.neighbours(S, a.id).map(id => { const b = R.area(S, id), d = draw(S, b); return [id, a.drift < 0 ? pace(me, d) * adults(a) * room(adults(a), adults(b)) : pace(d, me) * adults(b) * room(adults(b), adults(a))]; }).sort((x, y) => y[1] - x[1])[0];
     return l && l[1] > 0 ? l[0] : null;
   },
   january(S) { for (const k of KEYS) S.folk.line[k].push(share(S, k)); },
   // Two areas become one (rules.js merge)
   merge(k, c) {
     const h = people(k), g = people(c); k.hope = (k.hope * h + c.hope * g) / (h + g);
-    for (const id of KEYS) { const p = k.pops[id], q = c.pops[id], t = p.n + q.n; for (const f of ['living', 'used', 'mem', 'flow']) p[f] = (p[f] * p.n + q[f] * q.n) / t; p.n = t; p.face = R.mood.faceAt(p, mood(k, id)).id; }
+    for (const id of KEYS) { const p = k.pops[id], q = c.pops[id], t = p.n + q.n; for (const f of ['living', 'used', 'mem', 'flow']) p[f] = (p[f] * p.n + q[f] * q.n) / t; for (const f of ['loyal', 'angry']) if (p[f] || q[f]) p[f] = ((p[f] || 0) * (t - q.n) + (q[f] || 0) * q.n) / t; if (!p.hand && (q.hand || !p.handRest) || q.hand && q.n > t / 2) for (const f of ['hand', 'handLeft', 'handRest', 'handFace']) if (q[f] !== undefined) p[f] = q[f]; p.n = t; p.face = R.mood.faceAt(p, mood(k, id)).id; }
     k.young += c.young; k.start += c.start;
   },
   copy: a => ({ ...a, history: a.history.slice(), projects: a.projects.map(p => ({ ...p })), pops: Object.fromEntries(KEYS.map(k => [k, { ...a.pops[k] }])) }),

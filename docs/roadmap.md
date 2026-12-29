@@ -88,7 +88,19 @@ Shipped in Build 16, 29 Dec 2026.
 - Crowds and wagons on the map
 - A strike costs trust and tax for half a year
 
-### Next build: waits for the Director's pick
+### Up close
+Shipped in Build 18, 29 Dec 2026.
+
+- Give a kind of people in a landskap a hand: teach, move, homes or listen. Three at once
+- People turn loyal or angry over the years, and it counts in votes, laws and crowds
+- The real population of 1950 on every landskap, and prices that follow it
+- 24 of 25 landskap names proven by two sources (Norrbotten is open)
+
+Seen in the play-test and the simulations, for a later build: helping people move is the weakest hand (best in 8% of cases), and 1976 ends without a summary of the reign.
+
+### Ideas for later
+The Director picked A on 29 Dec 2026 (built, see above); B and C stay as ideas.
+
 Pops 5 waits for official sources, so this build adds depth without any new historical claim. All numbers are first guesses, not simulated yet.
 
 **A. Up close (recommended).** Today you read the pops; here you manage them.

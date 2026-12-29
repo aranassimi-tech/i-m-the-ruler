@@ -1,6 +1,19 @@
 var R = globalThis.R = globalThis.R || {};
 // What's new, newest first. b = build, d = date.
 R.changes = [
+  { b: 18, d: '2026-12-29', items: [
+    'Added: helping hands. Open a people in a landskap and teach them, help them move, build homes or listen. Three hands at once, two years each. A button that waits shows how many months.',
+    'Added: people turn loyal or angry. Ribbons and scarves show it, and it counts in votes, in laws and in crowds.',
+    'Added: people wish for a helping hand too.',
+    'Added: the real population of every landskap, from the census of 31 December 1950. A landskap now counts for as many as really lived there.',
+    'Added: the names of 24 landskap now have two checked sources. Norrbotten is still open.',
+    'Added: tap the name or the population of a landskap to read its sources.',
+    'Added: a movement\'s card shows where it began. Only a hand that listens there stops its clock.',
+    'Changed: prices follow the people. Building costs more where many live and less where few do.',
+    'Changed: a strike hurts more. It costs more trust, and people hold it against you longer.',
+    'Changed: a full chest adds less to the costs of the state than before.',
+    'Fixed: two faces fit on the landskap card when a choice changes the mood.',
+  ] },
   { b: 17, d: '2026-12-29', items: [
     'Added: emblems for 24 landskap, drawn the way they looked in your years. The red stamp stays until each is checked against the official register.',
     'Added: a warning at the chest when it is running dry: months left and the biggest reason. Tap it to see what you can do.',

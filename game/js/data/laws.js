@@ -55,7 +55,7 @@ R.LAWTUNE = {
   rally: { from: 35, pace: 2.5, read: 6, pass: 8, kept: 2 }, // below this trust a law the whole government wants (or else what most people want) is always open, costs nothing up front and goes faster; each reading won and its passing give trust, and a kept promise counts double
 };
 R.VOTETUNE = {
-  seats: 100, law: 0.18, pledge: 0.25, inGov: 14, outside: 28, tired: 0.75, habit: 1, tour: 1.1, tours: 6, term: 48, first: 30, campaign: 6,
+  seats: 100, law: 0.18, pledge: 0.25, inGov: 14, outside: 28, tired: 0.85, habit: 1, tour: 1.1, tours: 6, term: 48, first: 30, campaign: 6,
   turnout: 0.7, stirred: 0.25, stirredBy: 20, // 70% vote, up to 95% the further a mood is from 50
 };
 })();

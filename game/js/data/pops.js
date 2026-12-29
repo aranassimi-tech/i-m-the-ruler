@@ -33,9 +33,23 @@ R.POPRULES = {
   firstLaw: { land: [by(0.07, 0, 0, 0, 0, 0, 0, 0), by(0, 0, 0, 0, 0, 0, 0, 0), by(-0.04, 0, 0, 0, 0, 0, 0, 0)], school: [by(0, 0, 0, 0, 0, 0, 0, 0), by(0, 0, -0.04, 0.05, 0.01, 0, -0.02, 0), by(0, 0, -0.08, 0.10, 0.02, 0, -0.04, 0)], child: [by(0, 0, 0, 0, 0, 0, 0.03, 0), by(0, 0, 0, 0, 0, 0, 0, 0), by(0, 0, 0, 0.03, 0.03, 0, -0.07, 0)] },
   // ---- moving to a neighbour, a month
   movers: ['hand', 'work', 'desk', 'staff', 'home'], town: ['work', 'desk', 'staff'],
-  drawTown: 100, drawLife: 0.9, drawMood: 0.3, drawProject: { homes: 5, school: 3, clinic: 3 }, drawCrowd: 0.3, move: 0.00018, moveMax: 0.004,
+  drawTown: 100, drawLife: 0.9, drawMood: 0.3, drawProject: { homes: 5, school: 3, clinic: 3 }, drawCrowd: 0.3, move: 0.00018, moveMax: 0.004, room: 1, // room: a landskap smaller than the one next door takes in fewer of its people
   // ---- the start: the same mix everywhere (the Director, 28 Dec 2026), in shares that needn't add up to 100
   start: by(17, 9, 21, 7, 5, 5, 18, 14),
+};
+// Helping hands, and the loyal and the angry (hands.js). Living in points, memory in points of mood, a = share a month
+R.HANDTUNE = {
+  max: 3, months: 24, rest: 24, near: 0.5, // at once; how long; before the same people may have one again; how much of it reaches the same people next door
+  envy: -6, gap: 8, thanks: 6, // memory of the saddest kind there, when it is this much sadder than the one you help; trust when a hand is done and their face is better than when you gave it
+  heart: 14, odds: 0.24, word: 0.06, mend: 0.5, quiet: 12, // mood points a wholly loyal kind is worth in a vote or a crowd; a law's odds when all who lose by it are loyal, and for each hand among them; the price to make up for it when the group has a hand; months a crowd's clock stands still while you listen, once
+  glad: 66, sour: 44, span: 20, up: 0.03, fade: 0.012, turn: 0.03, // above glad people grow loyal, below sour angry, at most `up` a month; both fade; how fast good years cool the angry, and bad ones the loyal
+  cost: { teach: 30, move: 20, home: 40, listen: 15 }, arrows: [2, 3.5], // two arrows from this much living, three from that
+  teach: { gift: 1, more: 4, per: 25, a: 0.012, to: { farm: 'work', hand: 'work', work: 'desk', shop: 'desk', home: 'staff', desk: 'staff', staff: 'desk' } },
+  move: { gift: 1, more: 6, per: 25, a: 0.010, who: ['hand', 'work', 'desk', 'staff', 'home'] },
+  home: { gift: 1, more: 3.5, per: 60 },
+  listen: { calm: 0.08, mem: 0.2, more: 1.8 },
+  loudMin: 0.4, loudMax: 1.5, // thanks and odds weigh with the root of how many live there, within these
+  wish: 4, // one wish in so many is for a hand, and so is the first one
 };
 // Each landskap points to its open record. A checked one ({ value: { farm: 20, ... } }, any scale) replaces the common start, landskap by landskap.
 for (const p of Object.values(R.packs || {})) for (const e of Object.values(p.eras)) for (const a of e.areas) a.mix = a.mix || { value: null, fact: 'mix-1950-' + a.id };

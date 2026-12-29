@@ -29,3 +29,6 @@ Final. They win over the pitch card, the room notes and older plans.
 | 29 Dec 2026 | What should the next build add? | Up close | Helping hands for pops, loyal and angry people. Three more laws and twenty-five characters stay as ideas |
 | 29 Dec 2026 | Should debt have a bottom? | Bottom at 500 | The bank stops the debt at 500; each month there costs 1 trust. Still no game over |
 | 29 Dec 2026 | May an official count stand alone? | Yes, for official counts | Census and election numbers from the state's own books, after a second person has read the page. Everything else needs two sources |
+| 29 Dec 2026 | Should helping and building cost more where more people live? | More, but gently | Prices follow the root of the population |
+| 29 Dec 2026 | How hard should an ignored strike hurt? | Hard: up to 36 trust | 12 at once and 4 a month, until trust is low |
+| 29 Dec 2026 | How fast does a full chest make the state expensive? | Slowly | At most 15 more a month each year; past 200 in debt the habits go |

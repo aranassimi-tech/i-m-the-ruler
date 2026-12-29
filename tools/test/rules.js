@@ -16,7 +16,7 @@ const check = (no, f) => { const b = bad; f(); console.log((bad > b ? 'FAIL ' : 
 check('new game', () => {
   const S = game();
   ok(S.year === E.start.year && S.month === E.start.month && S.coins === T.startCoins && !S.over, 'start');
-  ok(S.areas.length === E.areas.length && S.links.length === E.links.length, 'areas and links');
+  ok(S.areas.length === E.areas.length && S.links.length === E.links.length, 'areas and links'); const W = id => R.area(S, id).weight; ok(near(W('skane') / W('harjedalen'), 841231 / 14432) && W('vastergotland') === Math.max(...S.areas.map(a => a.weight)), 'as many people as the census of 1950 counted');
   ok(S.areas.length === 25 && S.links.length === 46 && E.links.filter(l => l.sea).length === 3, '25 landskap, 46 links, 3 over the sea');
   ok(near(S.areas.reduce((s, a) => s + a.weight, 0), 25), 'weights add up to 25'); ok(Math.abs(S.net - 2) < 1e-6, 'two coins a month at the start');
   ok([['gotaland', 10], ['svealand', 6], ['norrland', 9]].every(([p, n]) => E.areas.filter(a => a.part === p).length === n), 'three parts');
@@ -49,7 +49,7 @@ const thumb = seed => { let s = seed; const rnd = () => (s = (s * 1664525 + 1013
 
 check('P1 the start: the same people everywhere', () => {
   ok(KEYS.join() === 'farm,hand,work,desk,staff,shop,home,old' && R.POPS.every(p => p.name), 'eight kinds');
-  for (const seed of [1, 77]) { const S = game(seed), one = JSON.stringify([S.areas[0].pops, S.areas[0].young]); ok(S.areas.every(a => JSON.stringify([a.pops, a.young]) === one), 'all alike'); ok(near(KEYS.reduce((s, k) => s + R.pops.share(S.areas[3], k), 0), 1), 'shares add up'); }
+  for (const seed of [1, 77]) { const S = game(seed), mix = a => KEYS.map(k => [a.pops[k].n / a.weight, a.pops[k].living, a.pops[k].mem]).concat([[a.young / a.weight]]).flat(), one = mix(S.areas[0]); ok(S.areas.every(a => mix(a).every((x, i) => near(x, one[i]))), 'all alike, person for person'); ok(near(KEYS.reduce((s, k) => s + R.pops.share(S.areas[3], k), 0), 1), 'shares add up'); }
   ok(JSON.stringify(game(1).areas) === JSON.stringify(game(2).areas), 'the seed does not decide who lives where');
   const real = R.value; R.value = id => id === 'mix-1950-skane' ? { value: { farm: 50, hand: 0, work: 30, desk: 5, staff: 5, shop: 5, home: 3, old: 2 }, placeholder: false } : real(id);
   const S = game(); R.value = real; ok(near(R.pops.share(R.area(S, 'skane'), 'farm'), 0.5) && near(R.pops.share(R.area(S, 'narke'), 'farm'), R.pops.share(game().areas[0], 'farm')), 'a checked figure replaces the start, one landskap at a time'); ok(close(S.net, 2, 0.5), 'and the chest starts the same');
@@ -120,7 +120,7 @@ check('5 preview equals what happens', () => {
     ok(close(p.own.from, R.area(O, id).size) && close(p.own.to, a.size), what + ': size after two years'); ok(p.neighbours.length === R.neighbours(S, id).length && p.neighbours.every(x => close(x.points, R.area(S, x.id).size - R.area(O, x.id).size)), what + ': neighbours');
   }
   ok(grants > 100 && far > 250, `tried: ${grants} requests, ${far} pulls`);
-  const F = game(), gold = R.area(F, 'gotland'); gold.weight = 0.1; ok(R.budget.price(F, 'gotland') === 30, 'price floor at half'); gold.weight = 2; gold.projects = [{ kind: 'homes', left: 0 }]; ok(R.budget.price(F, 'gotland') === 180, 'above it the price follows the weight, and each building makes the next one dearer');
+  const F = game(), gold = R.area(F, 'gotland'); gold.weight = 0.01; ok(R.budget.price(F, 'gotland') === Math.round(60 * T.priceFloor), 'the lowest price'); gold.weight = 2; gold.projects = [{ kind: 'homes', left: 0 }]; ok(R.budget.price(F, 'gotland') === Math.round(90 * 2 ** T.priceBig), 'above it the price follows the people, and each building makes the next one dearer');
   const S = game(); ok(R.preview(S, 'nowhere', 'step', 1) === null && R.preview(S, 'uppland', 'step', 'toString') === null && R.preview(S, 'uppland', 'project', 'castle') === null && R.preview(S, null, 'services', 1) === null, 'unknown: null');
 });
 
@@ -143,12 +143,12 @@ check('7 the nation and five marks, buildings, coins', noAsks(() => {
   S.coins = 900; ok(R.pull(S, id, 'project', 'homes').events[0].type === 'project-start', 'start'); refuse('project', 'school', 'building');
   run(S, T.project.build); ok(a.projects[0].left === 0, 'built in 9'); for (const c of ['school', 'clinic', 'homes']) { S.coins = 900; ok(R.pull(S, id, 'project', c).ok, 'another one'); run(S, 9); }
   refuse('project', 'clinic', 'slots'); ok(near(R.pops.parts(S, a, 'work')[3].points, 12), 'all four count'); run(S, 150); ok(a.projects.length === 4, 'and they stay');
-  const G = game(); G.coins = -140.1; ok(R.can(G, id, 'project', 'homes').why === 'coins', 'a hair past the line of the bank'); G.coins = -140; ok(R.can(G, id, 'project', 'homes').ok, 'exactly on it');
+  const G = game(); R.area(G, id).weight = 1; G.coins = -140.1; ok(R.can(G, id, 'project', 'homes').why === 'coins', 'a hair past the line of the bank'); G.coins = -140; ok(R.can(G, id, 'project', 'homes').ok, 'exactly on it');
 }));
 
 // P2a's check 6
 check('a tax nobody touched is never asked for', () => {
-  for (let g = 1; g <= 8; g++) { const S = game(g), was = []; for (let i = 0; i < 90; i++) for (const e of R.tick(S)) if (e.type === 'ask') was.push(R.asks.at(S, e.area).lever); ok(was.length > 9 && was.every(l => l === 'project'), 'only buildings are asked for'); }
+  for (let g = 1; g <= 8; g++) { const S = game(g), was = []; for (let i = 0; i < 90; i++) for (const e of R.tick(S)) if (e.type === 'ask') was.push(R.asks.at(S, e.area).lever); ok(was.length > 9 && was.every(l => l === 'project' || l === 'hand') && was[0] === 'hand', 'only buildings and hands are asked for, a hand first'); }
   let seen = 0; for (let g = 1; g <= 12; g++) { const S = game(g); for (const a of S.areas.slice(0, 5)) R.pull(S, a.id, 'step', 1); for (let i = 0; i < 200; i++) for (const e of R.tick(S)) if (e.type === 'ask') { const q = R.asks.at(S, e.area); if (q.lever === 'step') { seen++; ok(q.choice === 0 && R.area(S, e.area).step === 1 && [null, 'coins'].includes(R.can(S, e.area, 'step', 0).why), 'only an end to one you raised'); } } } ok(seen > 3, 'and that is asked for: ' + seen);
 });
 
@@ -165,13 +165,13 @@ check('8 debt: nothing is cut for you, and the line of the bank', () => {
   const at = (coins, state = 98) => { const G = game(); G.coins = coins; G.state = state; G.wealth = R.budget.wealth(G); return [R.budget.interest(G), R.budget.stateStep(G)]; }, B0 = T.belt, g = T.greed;
   ok(at(100)[0] === 0 && near(at(-100)[0], 1.5) && at(-5000)[0] === 10, 'interest, ten at most');
   ok(near(at(0)[1], T.stateGrow) && near(at(320)[1], T.stateGrow + 120 / g.per) && near(at(998)[1], T.stateGrow + g.max) && at(-1)[1] === 0 && at(-200)[1] === 0 && at(-201)[1] === -B0 && at(-201, T.stateMin + 2)[1] === -2 && at(-201, T.stateMin)[1] === 0 && near(at(0, 60)[1], T.stateGrow + B0) && near(at(0, 95)[1], T.stateGrow + 3), 'the step of the state in January');
-  const J = game(); run(J, 11); J.coins = 498; const w0 = J.wealth, s0 = J.state; R.tick(J); ok(close(J.state, s0 * (1 + T.stateFollow * (J.wealth / w0 - 1)) + T.stateGrow + (J.coins - g.over) / g.per) && J.wealth > w0 && J.month === 1, 'January does it, and follows the country'); R.tick(J); const st = J.state; run(J, 10); ok(J.state === st, 'and only January');
-  const U = game(); U.areas[0].projects = [{ kind: 'homes', left: 0 }, { kind: 'clinic', left: 3 }]; ok(near(R.budget.net(game()) - R.budget.net(U), T.upkeep), 'upkeep for what stands'); U.areas[0].projects[1].left = 0; U.areas[0].weight = 0.1; ok(near(R.budget.upkeep(U.areas[0]), T.upkeep), 'half at least');
+  const J = game(); run(J, 11); J.coins = 398; const w0 = J.wealth, s0 = J.state; R.tick(J); ok(close(J.state, s0 * (1 + T.stateFollow * (J.wealth / w0 - 1)) + T.stateGrow + (J.coins - g.over) / g.per) && J.wealth > w0 && J.month === 1, 'January does it, and follows the country'); R.tick(J); const st = J.state; run(J, 10); ok(J.state === st, 'and only January');
+  const U = game(); U.areas[0].weight = 1; U.areas[0].projects = [{ kind: 'homes', left: 0 }, { kind: 'clinic', left: 3 }]; { const V = JSON.parse(JSON.stringify(U)); V.areas[0].projects = []; ok(near(R.budget.net(V) - R.budget.net(U), T.upkeep), 'upkeep for what stands'); } U.areas[0].projects[1].left = 0; U.areas[0].weight = 0.01; ok(near(R.budget.upkeep(U.areas[0]), 2 * T.upkeep * T.priceFloor), 'a little at least');
   const B = game(); B.coins = 1; B.state = 105; const e1 = run(B, 1); ok(B.coins < 0 && e1.some(e => e.type === 'debt-start'), 'into debt'); B.state = 80; ok(run(B, 2).some(e => e.type === 'debt-out') && B.coins >= 0, 'and out');
 });
 
 check('a debt has a floor and a way out, and the chest looks ahead', () => {
-  const { rulers, rule } = require('../sim/rulers.js')(R), T = R.TUNE, big = S => [...S.areas].sort((a, b) => b.size - a.size), saves = (S, x) => R.laws.coins(S, x.law, x.to);
+  const { rulers, rule } = require('../sim/rulers.js')(R), T = R.TUNE, big = S => [...S.areas].sort((a, b) => R.pops.people(b) - R.pops.people(a)), saves = (S, x) => R.laws.coins(S, x.law, x.to);
   // Restraint: high tax, five landskap above it, nothing built, only laws that cost nothing
   const strict = { ...rulers.careful, hearing: () => 'wait', crowd: () => null, bill: (S, can) => can.filter(x => saves(S, x) >= 0).sort((x, y) => saves(S, y) - saves(S, x))[0], land: S => (S.tax < 1 && R.pull(S, null, 'tax', 1).ok) || big(S).some(a => !a.step && R.pull(S, a.id, 'step', 1).ok) };
   const months = []; for (let g = 1; g <= 6; g++) for (const year of [1954, 1960]) {
@@ -363,7 +363,7 @@ check('10 the end', () => {
 
 check('events and history', () => {
   const types = new Set(['project-start', 'project-done', 'grow', 'shrink', 'moving', ...KEYS.flatMap(k => ['up', 'down', 'more', 'less'].map(x => `pop-${x}-${k}`)), 'chest-low', 'chest-full', 'debt-start', 'debt-out', 'bank-no', 'state-grows', 'streak', 'open-new', 'ask', 'ask-yes', 'ask-no', 'mood-up', 'mood-down', 'idle', 'change']);
-  const fresh = ['nation-low', 'nation-normal', 'nation-high', 'law-lay', 'law-read', 'law-pass', 'law-fell', 'law-dropped', 'hearing', 'promise', 'promise-kept', 'promise-broken', 'gov-new', 'gov-walk', 'gov-warn', 'campaign', 'pledge', 'election', 'move-start', 'move-grow', 'move-turn', 'move-won', 'move-home', 'strike', 'strike-over', 'trust-low', 'trust-lost', 'trust-back']; for (const t of ['tax-low', 'tax-normal', 'tax-high', ...fresh]) types.add(t);
+  const fresh = ['nation-low', 'nation-normal', 'nation-high', 'law-lay', 'law-read', 'law-pass', 'law-fell', 'law-dropped', 'hearing', 'promise', 'promise-kept', 'promise-broken', 'gov-new', 'gov-walk', 'gov-warn', 'campaign', 'pledge', 'election', 'move-start', 'move-grow', 'move-turn', 'move-won', 'move-home', 'strike', 'strike-over', 'trust-low', 'trust-lost', 'trust-back', 'hand-done', 'turn-loyal', 'turn-angry']; for (const t of ['tax-low', 'tax-normal', 'tax-high', ...fresh]) types.add(t);
   let s = 7; const r = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296, seen = new Set();
   for (let g = 0; g < 40; g++) {
     const S = game(g);
@@ -371,6 +371,7 @@ check('events and history', () => {
       const [l, c] = CHOICES[Math.floor(r() * 9)], a = S.areas[Math.floor(r() * S.areas.length)], ev = g ? R.pull(S, l === 'tax' ? null : a.id, l, c).events : [];
       if (g > 1) { if (!S.gov.length || r() < 0.02) ev.push(...R.gov.form(S, IDS.filter(() => r() < 0.5)).events); if (S.hearing) { const how = ['mend', 'promise', 'force', 'wait'][Math.floor(r() * 4)]; ev.push(...(R.laws.answer(S, how) || R.laws.answer(S, 'wait')).events); } const can = R.laws.open(S), x = can[Math.floor(r() * can.length)]; if (x) { const d = R.laws.lay(S, x.law, x.to); if (d) ev.push(...d.events); } }
       if (g > 1 && S.tour && !S.pledge && r() < 0.2 && R.laws.open(S).length) { const x = R.laws.open(S)[0]; ev.push(...R.vote.pledge(S, x.law, x.to).events); }
+      if (g > 1 && r() < 0.05) R.hands.give(S, a.id, KEYS[Math.floor(r() * 8)], ['teach', 'move', 'home', 'listen'][Math.floor(r() * 4)]);
       ev.push(...R.tick(S));
       for (const e of ev) { seen.add(e.type); ok(types.has(e.type), 'type ' + e.type); ok(!e.area || E.areas.some(x => x.id === e.area), 'area'); }
       for (const x of S.areas) ok(x.history.length <= T.history && x.size > 10 && x.size < 400, 'size ' + x.size);
@@ -403,7 +404,7 @@ check('the ticker filter', () => {
         const a = S.areas[Math.floor(rnd() * 25)], [l, c] = CHOICES[Math.floor(rnd() * 9)], ev = R.pull(S, l === 'tax' ? null : a.id, l, c).events;
         ok(F(ev, S).length === ev.length, 'replies pass'); if (ev[0] && ev[0].area) named[a.id] = S.year * 12 + S.month;
       }
-      const ev = R.tick(S), now = S.year * 12 + S.month, out = F(ev, S).filter(x => !/^(chest|debt|trust|campaign|election|move|strike)/.test(x.type));
+      const ev = R.tick(S), now = S.year * 12 + S.month, out = F(ev, S).filter(x => !/^(chest|debt|trust|campaign|election|move|strike|turn|hand-done)/.test(x.type));
       if (!out.length) continue;
       ok(out.length === 1 && now - last >= 2, 'one unasked line in two months'); last = now; if (/many/.test(out[0].type)) many++;
       if (out[0].area) { ok(!(now - named[out[0].area] < 6), 'not named twice within six'); named[out[0].area] = now; }

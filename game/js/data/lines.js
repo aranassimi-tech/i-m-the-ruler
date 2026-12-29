@@ -526,5 +526,29 @@ R.lines = {
     "{group} are back at work.",
     "The strike is over. Kettles back on.",
     "{group} clocked in again. Be nice."
+  ],
+  'hand-done': [
+    "The helping hand in {area} is done.",
+    "{area}: your good deed has run its course.",
+    "Sleeves roll down again in {area}.",
+    "That took years. {area} kept count.",
+    "{area}: all done. You may stop hovering.",
+    "Your project with people in {area} is over."
+  ],
+  'turn-loyal': [
+    "In {area}, some now swear by you.",
+    "{area} has people firmly on your side.",
+    "A loyal crowd in {area}. Act natural.",
+    "Someone in {area} framed your portrait.",
+    "{area}: they'd vouch for you now. Gosh.",
+    "You've won hearts in {area}. Hold gently."
+  ],
+  'turn-angry': [
+    "In {area}, some have had enough of you.",
+    "{area} has people properly cross, Ruler.",
+    "Your portrait in {area} faces the wall.",
+    "{area}: a grudge has moved in.",
+    "Some in {area} won't forget this soon.",
+    "{area}: patience with you has run out."
   ]
 };

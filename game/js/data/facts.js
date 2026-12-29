@@ -1,8 +1,9 @@
 var R = globalThis.R = globalThis.R || {};
-// One record per historical claim (docs/history-rules.md). All are open: nobody has checked them yet.
+// One record per historical claim (docs/history-rules.md). Open until a second person has checked it.
 //   kind: 'name' | 'border' | 'number' | 'change' | 'era' | 'emblem'      date: only as exact as the sources
 //   text: our own short line      writer: who wrote it      checked: { by, on }, never the writer
 //   sources: at least two, one of them primary: { title, url, quote, primary: true }
+//   official: true = a census or election number from the state's own printed book: that one source is enough, once a second person has read the page (the Director, 29 Dec 2026)
 //   lead: true = where an emblem was read (Wikipedia); it never counts towards the two
 R.facts = (() => {
   const open = (id, date, kind) => ({ id, date, text: null, kind, writer: null, sources: [], checked: null });
@@ -57,11 +58,46 @@ R.facts = (() => {
     lappland: ['Lapplands_landskapsvapen_(Sverige)', 'I fält av silver en stående röd vildman med grön björklövskrans på huvudet och kring länderna, hållande i höger hand en på axeln vilande klubba av guld.'],
   };
   const emblem = id => ({ ...open('emblem-' + id, '1950', 'emblem'), writer: 'Penny', sources: [{ title: 'Swedish Wikipedia: ' + blazons[id][0].replace(/_/g, ' '), url: 'https://sv.wikipedia.org/wiki/' + encodeURI(blazons[id][0]), quote: blazons[id][1], lead: true }] });
+  // People on 31 December 1950: the census, part I, table 8, printed page 153. Read by Dex, read again by Bea; the 25 rows add up to the printed 7 044 039.
+  const census = 'https://share.scb.se/ov9993/data/historisk%20statistik//SOS%201911-/Folk-%20och%20bostadsr%C3%A4kningarna/Folkr%C3%A4kningen%201910-1960/Folkr%C3%A4kningen%201950%20(SOS)/Folkrakningen-1950_1.pdf';
+  const count = id => ({ ...open('people-1950-' + id, '1950-12-31', 'number'), text: 'People on 31 December 1950: ' + R.census1950[id], writer: 'Dex', checked: { by: 'Bea', on: '2026-12-29' },
+    sources: [{ title: 'Statistics Sweden, Folkräkningen den 31 december 1950, part I, table 8, page 153', url: census, quote: 'Areal, folkmängd och folkmängdstäthet i landskapen den 31 december 1950: ' + R.census1950[id], primary: true, official: true }] });
+  // The names: the census, and one line each from the Riksdag's own papers where the word means the landskap (docs/research-landskap.md). Read by Dex and Penny,
+  // read again by Bea. Norrbotten stays open: no line was found that can only mean the landskap and not the county.
+  const said = {
+    skane: ['ec301b1', 'the budget bill of 1951', 'sydvästra Skåne'],
+    smaland: ['e99p34', 'paper e99p34', 'landskapet Småland'],
+    oland: ['e910ju10', 'paper e910ju10', 'landskapet Öland'],
+    gotland: ['ec301b1', 'the budget bill of 1951', 'jämväl på Gotland'],
+    ostergotland: ['ec301b1', 'the budget bill of 1951', 'Smalspåriga järnvägar i östra Småland och Östergötland'],
+    dalsland: ['eb9o24', 'paper eb9o24', 'delar av landskapet Dalsland'],
+    bohuslan: ['ec301b1', 'the budget bill of 1951', 'inomskärsfarleden i Bohuslän'],
+    uppland: ['ea9o17', 'paper ea9o17', 'landskapet Uppland'],
+    narke: ['ed2o366', 'paper ed2o366', 'Bygderna i södra Närke'],
+    dalarna: ['ec301b1', 'the budget bill of 1951', 'odlingsvägar i Norrland och Dalarna'],
+    gastrikland: ['ed2o627', 'paper ed2o627', 'inom Norrland utom Gästrikland'],
+    harjedalen: ['ea2o337', 'paper ea2o337', 'inom Lappland och Härjedalen'],
+    lappland: ['ea2o337', 'paper ea2o337', 'inom Lappland och Härjedalen'],
+    jamtland: ['ec301b1', 'the budget bill of 1951', 'angränsande delar av Jämtland'],
+    sodermanland: ['eg9p32', 'Second Chamber, 17 December 1955', 'En jämförelse mellan jordbrukarnas inkomst i Skåne och i Södermanland visar'],
+    vastmanland: ['ee9c21', 'First Chamber, 20 May 1953', 'också i norra Västmanland, på gränsen mot Uppland, ett stort område'],
+    halland: ['ee9o11', 'Second Chamber, 25 March 1953', 'både i Halland och i Västergötland'],
+    vastergotland: ['ee9o11', 'Second Chamber, 25 March 1953', 'både i Halland och i Västergötland'],
+    blekinge: ['eh9o18', 'Second Chamber, 15 May 1956', 'både i Skåne och i Blekinge'],
+    varmland: ['eh9d29', 'First Chamber, 13 November 1956', 'kommunikationerna i norra Värmland'],
+    vasterbotten: ['e640rber', 'a report to the Riksdag of 1945', 'De sakkunniga ha vidare bedrivit studier i Skåne, Östergötland, Närke, Medelpad, Ångermanland och Västerbotten.'],
+    medelpad: ['ef9o12', 'Second Chamber, 31 March 1954', 'landsbygdspolisen i Medelpad var placerad i 15 lönegraden medan polisen på landsbygden söder därom, alltså i Hälsingland, befann sig i 14 och polisen i Ångermanland alltså norr om Medelpad'],
+    halsingland: ['ef9o12', 'Second Chamber, 31 March 1954', 'landsbygdspolisen i Medelpad var placerad i 15 lönegraden medan polisen på landsbygden söder därom, alltså i Hälsingland, befann sig i 14 och polisen i Ångermanland alltså norr om Medelpad'],
+    angermanland: ['ef9o12', 'Second Chamber, 31 March 1954', 'landsbygdspolisen i Medelpad var placerad i 15 lönegraden medan polisen på landsbygden söder därom, alltså i Hälsingland, befann sig i 14 och polisen i Ångermanland alltså norr om Medelpad'],
+  };
+  const name = id => !said[id] ? open('name-' + id, '1950', 'name') : { ...open('name-' + id, '1950', 'name'), text: 'The name of the landskap', writer: 'Dex and Penny', checked: { by: 'Bea', on: '2026-12-29' },
+    sources: [{ title: 'Statistics Sweden, Folkräkningen den 31 december 1950, part I, table 8, page 153', url: census, quote: 'Areal, folkmängd och folkmängdstäthet i landskapen den 31 december 1950', primary: true },
+      { title: 'The Riksdag: ' + said[id][1], url: 'https://data.riksdagen.se/dokument/' + said[id][0] + '.text', quote: said[id][2], primary: true }] };
   return [
     open('era-start', '1950', 'era'),
     open('era-end', '1976', 'era'),
-    ...areas.map(id => open('name-' + id, '1950', 'name')),
-    ...areas.map(id => open('people-1950-' + id, '1950', 'number')),
+    ...areas.map(name),
+    ...areas.map(count),
     ...areas.map(id => open('mix-1950-' + id, '1950', 'number')), // how many of each kind of work, children and old: until then all start alike
     ...areas.map(id => open('border-' + id, '1950', 'border')),
     ...areas.map(emblem), // what was valid in 1950; the pack's since says from when

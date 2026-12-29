@@ -8,6 +8,9 @@ var R = globalThis.R = globalThis.R || {};
   const glass = (n, h) => `${R.icon('glass', h)}<b>${n}</b>`, cost = (S, v) => { const c = Math.round(R.laws.price(S, v.law, v.to)); return c ? `${R.icon('chest', 18)}<b class="down">${R.signed(-c)}</b>` : R.laws.coins && R.laws.coins(S, v.law, v.to) < 0 ? '<b class="up">Free</b>' : ''; };
   const lost = S => Math.round(R.move.loss(S, S.strike.areas)), when = (S, d) => { const m = S.year * 12 + S.month - 1 + d; return `${R.MONTHS[m % 12]} ${Math.floor(m / 12)}`; };
   const quiet = S => R.handrow && R.handrow.listens(S) ? `<i class="quiet0">${R.handIcon('listen', 24)}</i>` : ''; // somebody listens: the clock stands still
+  // Where it first gathered, and who leads it there: only an ear for them stops the clock
+  const at = S => S.move && R.area(S, S.move.first || S.move.home), leads = (S, a, k) => !!S.move && at(S) === a && !!G(S.move.group).of[k] && (a.pops[k].hand === 'listen' || !R.hands.listens(S));
+  const leader = S => { const a = at(S), K = kinds(S, S.move.group).sort((x, y) => R.pops.share(a, y) - R.pops.share(a, x)); return K.find(k => a.pops[k].hand === 'listen') || K.find(k => R.hands.can(S, a.id, k, 'listen').ok) || K[0]; };
   let el = null, el0 = '';
 
   // The banner: who, for which law, how big, how long. Inside a button of its own on the map, or in the house
@@ -41,16 +44,16 @@ var R = globalThis.R = globalThis.R || {};
     } else {
       const a = v.answers, p = v.price, s = v.strike, law = L(v.law);
       d.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="${label(S)}">${head}<h2>${esc(G(id).name)}</h2><div class="why3">${R.folk.reasons(v.why)}</div>` +
-        `<div class="want">${R.lawIcon(v.law, 40)}<span><b>${esc(law.name)}</b><em>${esc(law.steps[v.to].name)}</em></span></div><div class="clock0">${way(v.left)}${pic('fist', 26)}<span>${v.tabled ? R.lawArt('gavel', 26) : quiet(S) + glass(v.left, 20)}</span></div><div class="answers">` +
+        `<div class="want">${R.lawIcon(v.law, 40)}<span><b>${esc(law.name)}</b><em>${esc(law.steps[v.to].name)}</em></span>${R.handrow && at(S) ? `<button class="at0" data-at="1" aria-label="${esc(at(S).name)}, ${esc(R.folk.nameOf(leader(S)))}">${R.figure(leader(S) + 'Head', 28)}<em>${esc(at(S).name)}</em></button>` : ''}</div><div class="clock0">${way(v.left)}${pic('fist', 26)}<span>${v.tabled ? R.lawArt('gavel', 26) : quiet(S) + glass(v.left, 20)}</span></div><div class="answers">` +
         ans('law', 'Lay the law', R.lawArt('gavel', 36), a.law ? `<b>${no(v.tabled ? 'tabled' : a.law)}</b>` : `${cost(S, v)}<small>${Math.round(v.odds * 100)}%</small>`, a.law) +
         ans('promise', 'Promise', R.lawArt('ribbon', 38), a.promise === 'against' ? v.against.map(q => R.partySign(q, 22)).join('') + R.icon('sulk', 18) : a.promise ? `<b>${no(a.promise)}</b>` : `${glass(R.LAWTUNE.promise, 16)}${R.icon('close', 11)}${crown(S, 18)}<b class="down">${R.signed(-(v.broken && (v.broken.trust || +v.broken) || R.LAWTUNE.broken))}</b>`, a.promise) +
         ans('talk', 'Talk down', pic('shake', 26), p.coins ? `${R.icon('chest', 18)}<b class="down">${R.signed(-p.coins)}</b>` : `${crown(S, 18)}<b class="down">${R.signed(-p.trust)}</b>`, a.talk) +
         ans('wait', 'Wait', pic('fist', 24), `${crown(S, 18)}<b class="down">${R.signed(-s.trust)}</b>${R.icon('coin', 18)}<b class="down">${R.signed(-s.coins * s.months)}</b>`) + '</div></div>';
     }
     R.$('#over').appendChild(d); draw(S); const born = performance.now(); let sent = false;
-    const shut = () => { sent = true; c.card = null; d.classList.add('gone'); setTimeout(() => { d.remove(); R.game.free('crowd'); R.game.save(); R.sheet.refresh(S); R.folk.refresh(S); R.house.refresh(S); draw(S); if (done) done(); }, 260); };
+    const shut = then => { sent = true; c.card = null; d.classList.add('gone'); setTimeout(() => { d.remove(); R.game.free('crowd'); R.game.save(); R.sheet.refresh(S); R.folk.refresh(S); R.house.refresh(S); draw(S); if (done) done(); if (then) then(); }, 260); };
     d.onclick = e => {
-      const b = e.target.closest('button'); if (!b || b.disabled || sent || performance.now() - born < 500) return; const w = b.dataset.a;
+      const b = e.target.closest('button'); if (!b || b.disabled || sent || performance.now() - born < 500) return; if (b.dataset.at) { const a = at(S).id, k = leader(S); b.classList.add('in'); return shut(() => { if (R.event.isOpen()) return; R.house.close(true); R.folk.close0(); R.sheet.open(S, a, k); }); } const w = b.dataset.a;
       if (w && w !== 'wait') { const x = R.move.answer(S, w); if (!x) { b.classList.remove('nope'); void b.offsetWidth; return b.classList.add('nope'); } R.game.say(x.events || []); }
       b.classList.add('in'); shut();
     };
@@ -63,7 +66,7 @@ var R = globalThis.R = globalThis.R || {};
   }
 
   R.crowd = {
-    card, draw,
+    card, draw, leads,
     // What a month brought: a card at the start, at the last warning and when they strike; the warnings between only call from the banner
     after(S, ev, quick) {
       for (const e of ev) { const set = card => { S.crowd = { seen: 0, ...(e.type === 'move-start' ? {} : S.crowd), card: quick ? null : card }; };

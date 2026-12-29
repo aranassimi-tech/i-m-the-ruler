@@ -149,7 +149,7 @@ function bubble(q, open) {
     const turn = (Math.atan2(dx, -dy) / Math.PI / 2 + 1) % 1; // from the top, clockwise: the empty part grows that way
     g.fillStyle = d > RB - 1 ? C.ink : d > RB - 3.2 ? (turn >= 1 - n ? (late ? '#a63a2b' : '#e3b341') : '#cbbd9c') : d > RB - 4.1 ? C.ink : '#fffaf0'; g.fillRect(x, y, 1, 1);
   }
-  const coin = q.lever === 'step' || q.lever === 'tax', what = coin ? 'less' : ART[q.choice + 'T'] ? q.choice + 'T' : 'smallC', th = spr(what); // a building, or a coin less
+  const coin = q.lever === 'step' || q.lever === 'tax', what = coin ? 'less' : ART[q.choice + 'T'] ? q.choice + 'T' : 'smallC', th = q.lever === 'hand' ? cells('L', 'hand-open', R.lawArt) : spr(what); // a building, a coin less, or a helping hand
   if (pop) {
     const w = th.width + 4, h = th.height + 4, x = RB * 2 - w, y = RB * 2 - h;
     g.drawImage(figure(q.pop + 'Head'), RB - 8, 4);

@@ -1,5 +1,5 @@
 // The people and the chest over whole reigns, on the game's own files. Run: node tools/sim/popsim.js   (about a minute)
-// Every number is a GAME number, not history. The rulers are in rulers.js; the politics are in lawsim.js. The first table sets all weights to 1.
+// Every number is a GAME number, not history. The rulers are in rulers.js; the politics are in lawsim.js. The first table is the real country, the second one of made-up sizes.
 'use strict';
 const R = require('../load.js')(), T = R.TUNE, MONTHS = 324, { rulers, rule, after } = require('./rulers.js')(R);
 const PACK = R.packs.sweden, ERA = 'folkhemmet', IDS = PACK.eras[ERA].areas.map(a => a.id), KEYS = R.pops.KEYS, RANK = T.mood.faces.map(f => f.id);
@@ -9,7 +9,7 @@ const folk = S => { const n = Object.fromEntries(KEYS.map(k => [k, R.pops.nation
 const NEW = /^(ask|hearing|law-pass|law-fell|law-dropped|trust-low|trust-lost)$/; // something new to decide
 function reign(name, seed, uneven) {
   const r = rng(seed * 7919 + 1), w = IDS.map(() => uneven ? 0.1 + 3.4 * r() ** 2 : 1), tot = w.reduce((x, y) => x + y);
-  const real = R.value; R.value = id => { const i = IDS.indexOf(String(id).replace('people-1950-', '')); return i < 0 ? real(id) : { placeholder: true, weight: w[i] * IDS.length / tot }; };
+  const real = R.value; if (uneven) R.value = id => { const i = IDS.indexOf(String(id).replace('people-1950-', '')); return i < 0 ? real(id) : { placeholder: true, weight: w[i] * IDS.length / tot }; };
   const S = R.newGame(PACK, ERA, seed); R.value = real;
   const tally = () => ({ happy: 0, sour: 0, n: 0 }), all = tally(), first = tally(), last3 = tally(), wait = [], face = (id, k) => R.pops.face(R.area(S, id), k); // faces of all kinds in all landskap; granted wishes and opened buildings
   const o = { ...Object.fromEntries(KEYS.map(k => ['m_' + k, 0])), thanks: 0, thanked: 0, min: 1e9, max: 0, full: 0, mood: 0, trust: 0, debt: 0, worst: 0, bad: 0, asks: 0, yes: 0, news: 0, gap: 0, idle: 0, broke: 0, lines: 0, cards: 0, peak: 0, y4: 0, sign: 99, laws: 0 }; let last = 0, out = 0, free = 0, top = 0;

@@ -81,7 +81,7 @@ for (const f of R.facts) {
     if (f.writer && f.writer === f.checked.by) fail(f.id, 'the writer is also the checker');
     if (!f.checked.by || !f.checked.on) fail(f.id, 'the check lacks a name or a date');
     if (!f.text) fail(f.id, 'is checked but has no text');
-    if (f.sources.filter(s => !s.lead).length < 2) fail(f.id, 'is checked with fewer than 2 sources');
+    if (!R.enough(f)) fail(f.id, 'is checked with fewer than 2 sources');
     if (!f.sources.some(s => s.primary)) fail(f.id, 'is checked without a primary source');
   }
 }

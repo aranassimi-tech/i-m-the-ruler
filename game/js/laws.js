@@ -47,7 +47,7 @@ R.laws = {
     const t = T(), c = R.gov.clout(S), o = R.gov.feel(S, law, to); let f = 0, a = 0;
     for (const p of R.parties.ids(S)) { const s = R.gov.stance(S, p, law, to), w = S.seats[p] * (S.gov.includes(p) ? t.own : 1); if (s > 0) f += w; else if (s < 0) a += w; }
     const sf = sum(KEYS(), k => c[k] * Math.max(0, o[k])), sa = sum(KEYS(), k => c[k] * Math.max(0, -o[k]));
-    return clamp((t.seats * f / (f + a || 1) + t.clout * sf / (sf + sa || 1) + (S.move && same(S.move, law, to) ? t.street : 0)) * (S.trust < t.trust.low ? t.doubt : 1), 0.02, 0.98);
+    return clamp((t.seats * f / (f + a || 1) + t.clout * sf / (sf + sa || 1) + (S.move && same(S.move, law, to) ? t.street : 0)) * (S.trust < t.trust.low ? t.doubt : 1) + R.hands.odds(S, o, c), 0.02, 0.98);
   },
   // Once, when it is laid: some months of what a new law will cost. Renewing is free, and so is the way back from low trust; if you got there by your own doing it costs what you have, at most its price
   price(S, law, to) {
@@ -70,9 +70,9 @@ R.laws = {
   },
   // The answer to a hearing: 'mend', 'promise', 'force' or 'wait' -> { events }, or false when it can't be done
   answer(S, how) {
-    const t = T(), b = S.bill, h = S.hearing, ev = []; if (!b || !h || !['mend', 'promise', 'force', 'wait'].includes(how) || (how === 'mend' && S.coins - t.mend < R.TUNE.credit) || (how === 'promise' && !h.promise)) return false;
+    const t = T(), b = S.bill, h = S.hearing, ev = [], mend = h ? R.hands.mend(S, h.group) : 0; if (!b || !h || !['mend', 'promise', 'force', 'wait'].includes(how) || (how === 'mend' && S.coins - mend < R.TUNE.credit) || (how === 'promise' && !h.promise)) return false;
     S.hearing = null; S.quiet = 0;
-    if (how === 'mend') S.coins -= t.mend;
+    if (how === 'mend') S.coins -= mend;
     if (how === 'promise') { S.owed.push({ party: null, group: h.group, ...h.promise, left: t.promise, promise: true }); ev.push({ type: 'promise', area: null, law: h.promise.law, group: h.group }); }
     if (how === 'force') { const o = R.gov.feel(S, b.law, b.to); blame(S, t.force); remember(S, k => Math.min(0, o[k]) * t.forced); }
     if (how !== 'wait') through(S, ev); else { b.p = 0; if (++b.stuck >= t.stuck) { S.bill = null; ev.push({ type: 'law-fell', area: null, law: b.law, to: b.to, passed: false, pops: news(S, b) }); } }

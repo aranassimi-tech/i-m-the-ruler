@@ -68,7 +68,7 @@ function agree(S, set) {
 }
 const moods = S => Object.fromEntries(KEYS().map(k => [k, R.pops.average(S, k, a => R.pops.mood(a, k))]));
 function groups(S) {
-  const c = clout(S), m = moods(S), by = f => Object.fromEntries(R.GROUPS.map(g => [g.id, f(g)]));
+  const c = clout(S), m = Object.fromEntries(KEYS().map(k => [k, R.pops.average(S, k, a => R.hands.felt(a, k))])), by = f => Object.fromEntries(R.GROUPS.map(g => [g.id, f(g)]));
   return { clout: by(g => ofGroup(g, c, () => 1)), approval: by(g => ofGroup(g, c, k => m[k]) / ofGroup(g, c, () => 1)) };
 }
 // What trust would head for with these parties -> { trust, parts, opens }. The parts add up to the number

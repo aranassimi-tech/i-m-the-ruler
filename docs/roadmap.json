@@ -80,13 +80,15 @@
     "build": 16
   },
   {
-    "title": "Next build · waits for your pick",
+    "title": "Up close · A helping hand",
     "items": [
-      "A. Up close: help a people in a landskap, and see who is loyal and who is angry (recommended)",
-      "B. Three more laws that change the rules of the game",
-      "C. Twenty-five characters: landskap become different through what you do"
+      "Give a kind of people in a landskap a hand: teach, move, homes or listen",
+      "Three hands at once, so you must choose",
+      "People turn loyal or angry over the years, and it counts",
+      "The real population of 1950, and prices that follow it"
     ],
-    "status": "next"
+    "status": "done",
+    "build": 18
   },
   {
     "title": "Pops 5 · The real Sweden",
