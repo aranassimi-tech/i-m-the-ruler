@@ -1,30 +1,25 @@
 var R = globalThis.R = globalThis.R || {};
-// Requests: now and then the unhappiest kind of people somewhere asks for something. Grant it with its lever, or let it run out. Numbers live in R.TUNE.ask.
+// Requests: now and then the unhappiest kind of people somewhere asks for something. Grant it, or let it run out. Mostly buildings; now and then an end to a tax above the nation's. Numbers live in R.TUNE.ask.
 (() => {
-  const RANK = { tax: ['high', 'normal', 'low'], services: ['lean', 'normal', 'generous'], project: ['small', 'big'] }; // kinder to the right
-  const NEVER = ['same', 'wait', 'building', 'slots', 'over', 'unknown'];
-  const ALL = [['tax', 'normal'], ['tax', 'low'], ['services', 'normal'], ['services', 'generous'], ['project', 'small'], ['project', 'big']];
-  // What a kind of people may want: anything kinder that helps it. The more it helps, the more tickets in the draw; a big project counts half, it is dear.
+  const NEVER = ['same', 'wait', 'marks', 'building', 'slots', 'over', 'unknown'];
+  // What a kind of people may want: something you can do now that helps it. The more it helps, the more tickets in the draw; a building they have counts half.
+  // Never a tax below the nation's: what you never touched is never asked for.
   function wants(S, a, k) {
     const D = R.POPRULES, out = [];
-    for (const [l, c] of ALL) {
-      if (!R.asks.kind(a, l, c) || NEVER.includes(R.can(S, a.id, l, c).why)) continue;
-      const gain = l === 'project' ? D.project[c][k] * (c === 'big' ? 0.5 : 1) : D[l][c][k] - D[l][a[l]][k];
-      if (gain > 0.5) out.push([gain, l, c]);
-    }
+    if (!NEVER.includes(R.can(S, a.id, 'project', 'homes').why)) for (const c in D.project) out.push([D.project[c][k] / (a.projects.some(p => p.kind === c) ? 2 : 1), 'project', c]);
+    if (a.step > 0 && !NEVER.includes(R.can(S, a.id, 'step', 0).why)) out.push([-D.tax.high[k] * R.TUNE.tax.step / D.tax.full, 'step', 0]);
     return out;
   }
-  // All luck of a reign comes from S.seed, so a saved reign goes on the same way
-  const luck = S => (S.seed = (S.seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const luck = S => R.luck(S);
   R.asks = {
     at: (S, id) => S.asks.find(q => q.area === id) || null, // { area, pop, lever, choice, left }
-    // Would this choice grant what the area asks for? The same lever, that choice or a kinder one.
+    // Would this choice grant what the area asks for? That building, or that tax or a lower one.
     granted(S, id, lever, choice) {
       const q = this.at(S, id);
-      return !!q && q.lever === lever && RANK[lever].indexOf(choice) >= RANK[lever].indexOf(q.choice);
+      return !!q && q.lever === lever && (lever === 'project' ? choice === q.choice : choice <= q.choice);
     },
-    kind: (a, lever, choice) => lever === 'project' || RANK[lever].indexOf(choice) > RANK[lever].indexOf(a[lever]),
-    feel(a, pop, x) { for (const k of R.pops.KEYS) R.pops[x > 0 && k === pop ? 'cheer' : 'remember'](a, k, k === pop ? x : x * R.TUNE.ask.others); a.mood = R.mood.of(a); }, // those who asked remember most
+    kind: (S, a, lever, choice) => lever === 'project' || choice < (lever === 'tax' ? S.tax : a.step), // does it do people good?
+    feel(a, pop, x) { for (const k of R.pops.KEYS) R.pops[x > 0 && k === pop ? 'cheer' : 'remember'](a, k, k === pop ? x : x * (x > 0 ? R.TUNE.ask.others : R.TUNE.ask.othersNo)); a.mood = R.mood.of(a); }, // those who asked remember most
     // One month. -> events ask, ask-no
     tick(S) {
       const T = R.TUNE.ask, ev = [], now = S.year * 12 + S.month - 1;

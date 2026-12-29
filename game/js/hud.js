@@ -84,53 +84,59 @@ var R = globalThis.R = globalThis.R || {};
   };
 
   const SPEEDS = ['Pause', 'Slow', 'Normal', 'Fast'], IC = ['pause', 'play1', 'play2', 'play3'];
-  let date, chest, streak, box, crown, best, btns, pv = null, open = null, over = false, sure = 0, shut = false;
+  let date, chest, trust, box, crown, house, btns, pv = null, level = null, seen = null, open = null, over = false, sure = 0, shut = false;
 
   function totals(S) {
     const B = R.budget, sum = f => S.areas.reduce((s, a) => s + B[f](a), 0);
-    return { inc: B.income(S), care: sum('costOf'), works: sum('upkeep'), state: S.state, step: B.stateStep(S), interest: B.interest(S), net: B.net(S) };
+    return { inc: B.income(S), care: sum('costOf'), works: sum('upkeep'), laws: B.lawCost(S), state: S.state, step: B.stateStep(S), interest: B.interest(S), net: B.net(S) };
   }
-  // One small panel at a time under the top row: the chest, the crown (new reign) or the streak. A tap elsewhere closes it.
-  function panel(p) { open = open === p ? null : p; sure = 0; for (const q of [box, crown, best]) { q.classList.toggle('on', q === open); q.setAttribute('aria-hidden', q !== open); } }
+  // One small panel at a time under the top row: the chest (with the nation's tax) or the date (streak, new reign, version, open facts). A tap elsewhere closes it.
+  function panel(p) { open = open === p ? null : p; sure = 0; level = seen = null; H.preview(null); R.game[open === box ? 'hold' : 'free']('purse'); for (const q of [box, crown]) { q.classList.toggle('on', q === open); q.setAttribute('aria-hidden', q !== open); } }
+  const crownOf = (t, h) => R.trustCrown(t < 20 ? 0 : t < 35 ? 1 : t < 60 ? 2 : t < 80 ? 3 : 4, h);
   const H = R.hud = {
+    crown: crownOf,
     init() {
-      R.$('#hud').innerHTML = '<button id="date" aria-label="Date"></button><button id="streak"></button><button id="chest"></button><div id="purse" class="drop" aria-hidden="true"></div><div id="reign" class="drop" aria-hidden="true"></div><div id="best" class="drop" aria-hidden="true"></div>';
-      R.$('#bar').innerHTML = SPEEDS.map((n, i) => `<button class="spd" data-i="${i}" aria-label="${n}">${R.icon(IC[i], 20)}</button>`).join('') +
-        `<div id="corner"><button id="ver" aria-label="What's new"></button><button id="stamp" aria-label="Unchecked facts">${R.icon('stamp', 30)}</button></div>`;
-      date = R.$('#date'); chest = R.$('#chest'); box = R.$('#purse'); streak = R.$('#streak'); crown = R.$('#reign'); best = R.$('#best'); btns = [...document.querySelectorAll('.spd')];
-      R.$('#stamp').classList.toggle('on', R.openFacts().length > 0);
-      R.$('#ver').textContent = 'b' + R.changes[0].b;
+      R.openFacts.n = R.openFacts().length; // counted once: proof only comes with a new build
+      R.$('#hud').innerHTML = '<button id="date" aria-label="Date"></button><button id="trust"></button><button id="chest"></button><div id="purse" class="drop" aria-hidden="true"></div><div id="reign" class="drop" aria-hidden="true"></div>';
+      R.$('#bar').innerHTML = SPEEDS.map((n, i) => `<button class="spd" data-i="${i}" aria-label="${n}">${R.icon(IC[i], 20)}</button>`).join('') + '<button id="folkbtn" class="go2" aria-label="People"></button><button id="housebtn" class="go2" aria-label="The house"></button>';
+      date = R.$('#date'); chest = R.$('#chest'); box = R.$('#purse'); trust = R.$('#trust'); crown = R.$('#reign'); house = R.$('#housebtn'); btns = [...document.querySelectorAll('.spd')];
+      R.$('#folkbtn').innerHTML = R.figure('workHead', 28) + R.figure('farmHead', 28); R.$('#folkbtn').onclick = () => R.folk.open(R.game.S);
+      for (const b of [trust, house]) b.addEventListener('click', () => R.house.open());
       btns.forEach((b, i) => b.addEventListener('click', () => over ? i === 0 && R.game.restart() : R.game.speed(i)));
-      chest.addEventListener('click', () => panel(box)); date.addEventListener('click', () => panel(crown)); streak.addEventListener('click', () => panel(best));
+      chest.addEventListener('click', () => panel(box)); date.addEventListener('click', () => panel(crown));
+      box.addEventListener('click', e => { // the nation's tax: pick a level, see who feels it, then the check
+        const b = e.target.closest('button'), S = R.game.S; if (!b) return;
+        if (b.dataset.t) { const t = +b.dataset.t; level = level === t || !R.can(S, null, 'tax', t).ok ? null : t; seen = level === null ? null : R.preview(S, null, 'tax', level); H.preview(seen); }
+        else if (level !== null) { const x = R.pull(S, null, 'tax', level); panel(box); if (x.events.length) R.game.say(x.events); R.game.save(); }
+      });
       crown.addEventListener('click', e => { // the crown first, then yes or no
         const b = e.target.closest('button'); if (!b) return;
-        if (b.className === 'fresh') { sure = Date.now(); H.draw(R.game.S); } else if (Date.now() - sure > 700) { // the second half of a double tap must not end a reign
+        if (b.id === 'ver') R.event.changes(); else if (b.id === 'stamp') R.event.facts(R.openFacts()); else if (b.className === 'fresh') { sure = Date.now(); H.draw(R.game.S); } else if (Date.now() - sure > 700) { // the second half of a double tap must not end a reign
           panel(crown); if (b.className === 'ok go') R.game.renew(); }
       });
       document.addEventListener('pointerdown', e => { shut = !!open && !e.target.closest('#hud'); if (shut) panel(open); });
-      R.$('#ver').addEventListener('click', () => R.event.changes());
-      R.$('#stamp').addEventListener('click', () => R.event.facts(R.openFacts()));
     },
     draw(S) {
-      put(date, `<b>${R.MONTHS[S.month - 1]}</b><span>${S.year}</span>`);
+      put(date, `<b>${R.MONTHS[S.month - 1]}</b><span>${S.year}${R.openFacts.n ? R.icon('stamp', 13) : ''}</span>`);
       const n = Math.round(R.budget.net(S)), coins = Math.trunc(S.coins) || 0, minus = v => (v < 0 ? '\u2212' : '') + Math.abs(v), dir = n > 0 ? 'up' : n < 0 ? 'down' : 'flat';
       const extra = (v, c) => Math.abs(v) >= 0.05 ? `<i class="pv ${c}">${R.signed1(v)}</i>` : '';
       put(chest, `${R.icon('chest', 26)}<span class="num${coins < 0 ? ' down' : ''}">${minus(coins)}${pv ? extra(-pv.cost, 'cost') : ''}</span>` +
         `<span class="net ${dir}"><span>${R.icon(dir, 7)}${Math.abs(n)}</span>${pv ? extra(pv.perMonth, pv.perMonth > 0 ? 'up' : 'down') : ''}</span>`);
       const lab = `Chest: ${coins} coins, ${n} a month`; if (chest._l !== lab) chest.setAttribute('aria-label', chest._l = lab);
-      streak.classList.toggle('on', S.streak >= 2);
-      if (S.streak >= 2) { put(streak, `<span>${R.icon('crown', 15)}${R.ring(S.streakLeft / (S.streakMax || 1), 19)}</span><b>${S.streak}</b>`); if (streak._l !== S.streak) streak.setAttribute('aria-label', 'Streak ' + (streak._l = S.streak)); }
-      else if (open === best) panel(best);
+      const tr = Math.round(S.trust); put(trust, `${crownOf(S.trust, 28)}<b class="${S.trust < 35 ? 'down' : ''}">${tr}</b>`); if (trust._l !== tr) trust.setAttribute('aria-label', 'Trust ' + (trust._l = tr));
+      const B = S.bill; put(house, R.icon('hall', 30) + (B ? R.ring((B.step + Math.min(1, B.p)) / 3, 23) : ''));
       if (open === box) {
-        const t = totals(S), row = (i, v, x) => `<div>${R.icon(i, 22)}${x || ''}<b class="${v < 0 ? 'down' : v ? 'up' : ''}">${R.signed1(v)}</b></div>`;
-        put(box, row('sack', t.inc) + row('care', -t.care) + row('hall', -t.works) + row('crown', -t.state, `<i class="jan">${R.icon('era', 14)}${R.signed1(-t.step)}</i>`) + (t.interest > 0 ? row('bank', -t.interest) : '') + row('coin', t.net));
-      } else if (open === best) put(best, `<div>${R.icon('crown', 18)}<b>${S.best}</b></div><div>${R.icon('cup', 22)}<b>${Math.max(S.best, R.save.best())}</b></div>`);
-      else if (open === crown) put(crown, sure ? `<button class="ok go" aria-label="Yes, new reign">${R.icon('check', 20)}</button><button class="x" aria-label="No">${R.icon('close', 18)}</button>` : `<button class="fresh" aria-label="New reign">${R.icon('crown', 26)}</button>`);
+        const t = totals(S), row = (i, v, x) => `<div>${i === 'gavel' ? R.lawArt('gavel', 24) : R.icon(i, 22)}${x || ''}<b class="${v < 0 ? 'down' : v ? 'up' : ''}">${R.signed1(v)}</b></div>`;
+        put(box, row('sack', t.inc) + row('care', -t.care) + row('crane', -t.works) + row('gavel', -t.laws) + row('crown', -t.state, `<i class="jan">${R.icon('era', 14)}${R.signed1(-t.step)}</i>`) + (t.interest > 0 ? row('bank', -t.interest) : '') + row('coin', t.net) + `<div class="nat" role="group" aria-label="Tax"><span class="lev${S.taxWait ? ' wait' : ''}">${R.icon('sack', 26)}<span class="r">${S.taxWait ? R.ring(S.taxWait / R.TUNE.cooldown, 19) : ''}</span></span>${[-1, 0, 1].map(v => `<button data-t="${v}" class="${S.tax === v ? 'in' : ''}${level === v ? ' pre' : ''}" aria-label="Tax ${['low', 'normal', 'high'][v + 1]}" aria-pressed="${S.tax === v || level === v}" ${S.taxWait || (S.tax !== v && !R.can(S, null, 'tax', v).ok) ? 'disabled' : ''}>${R.icon('coin', 16).repeat(v + 2)}</button>`).join('')}</div>` +
+          (seen ? `<div class="felt" role="img" aria-label="Who feels it">${R.pops.KEYS.map(k => { const x = R.folk.pull(seen.pops[k]); return `<span class="${x ? '' : 'off'}" data-pop="${k}">${R.folk.head(k, 26)}${x}</span>`; }).join('')}</div><button class="ok go" aria-label="Confirm">${R.icon('check', 22)}</button>` : ''));
+      } else if (open === crown) put(crown, sure ? `<button class="ok go" aria-label="Yes, new reign">${R.icon('check', 20)}</button><button class="x" aria-label="No">${R.icon('close', 18)}</button>` :
+        `<div class="best" role="img" aria-label="Streak ${S.streak}, best ${S.best}, ever ${Math.max(S.best, R.save.best())}"><span>${R.icon('heart', 16)}${S.streak ? R.ring(S.streakLeft / (S.streakMax || 1), 17) : ''}</span><b>${S.streak}</b><span>${R.icon('cup', 22)}</span><b>${Math.max(S.best, R.save.best())}</b></div>` +
+        `<div class="three"><button class="fresh" aria-label="New reign">${R.icon('crown', 26)}</button><button id="stamp" class="${R.openFacts.n ? 'on' : ''}" aria-label="Unchecked facts">${R.icon('stamp', 28)}</button><button id="ver" aria-label="What's new">b${R.changes[0].b}</button></div>`);
     },
     speed(i) { btns.forEach((b, k) => { b.classList.toggle('in', k === i); b.setAttribute('aria-pressed', k === i); }); },
     // After the last month the first button becomes "new game"; the short wait keeps a thumb on pause from restarting.
     end(on) {
-      over = on;
+      over = on; for (const b of document.querySelectorAll('.go2')) b.disabled = on; trust.disabled = on;
       btns.forEach((b, i) => { b.disabled = on; if (on) { b.classList.remove('in'); b.setAttribute('aria-pressed', false); } if (!i) { b.innerHTML = R.icon(on ? 'crown' : 'pause', on ? 24 : 20); b.setAttribute('aria-label', on ? 'New game' : 'Pause'); b.classList.toggle('new', on); } });
       if (on) setTimeout(() => { if (over) btns[0].disabled = false; }, 1200);
     },

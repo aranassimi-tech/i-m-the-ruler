@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>House test</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="../../game/css/style.css"><link rel="stylesheet" href="../../game/css/house.css"></head>
+<body><div id="app"><header id="hud"></header><div id="ticker"></div><main id="map"></main><nav id="bar"><button id="go" class="spd" aria-label="The house"></button></nav><div id="over"></div></div>
+<script src="../../game/js/data/pops.js"></script><script src="../../game/js/figures.js"></script><script src="../../game/js/figures-law.js"></script><script src="../../game/js/hud.js"></script>
+<script src="fixtures/house.js"></script><script src="../../game/js/house.js"></script>
+<script>
+// Play by hand: the button opens the house. T.S is a made-up game; T.hear() lets somebody stand up against the bill.
+var T = { held: [], S: R.houseS(['p3', 'p5'], 23), hear() { R.laws.stand(T.S); R.house.hearing(T.S, a => { T.said = a; }); } };
+R.game = { S: T.S, hold: w => T.held.push(w), free: w => { T.held = T.held.filter(x => x !== w); }, save() { T.saved = (T.saved || 0) + 1; } };
+R.$('#go').innerHTML = R.icon('hall', 26); R.$('#go').onclick = () => R.house.open();
+</script></body></html>

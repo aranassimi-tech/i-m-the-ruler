@@ -1,7 +1,7 @@
 var R = globalThis.R = globalThis.R || {};
 // The ticker: one line at a time, a queue of 3, lever and chest lines first.
 (() => {
-  const FIRST = /^(tax|services|project|chest|debt|bank|ask-yes)/, STAY = 3800;
+  const FIRST = /^(tax|nation|project|chest|debt|bank|ask-yes|law|hearing|promise|gov|trust)/, STAY = 3800;
   let el, q = [], left = 0, now = null, span = null, off = 0, over = 0, wait = 0, used = {};
   function pick(type) {
     const all = (R.lines || {})[type] || []; if (!all.length) return null;
@@ -12,8 +12,8 @@ var R = globalThis.R = globalThis.R || {};
   }
   // Which events may speak. Replies to your own lever and chest lines always; of the rest the best one, one line in 2 months,
   // and no landskap named twice within 6. S.said remembers: { last, areas:{ id: month } }. Passing the result on to push is safe.
-  const REPLY = /^(start$|tax-|services-|project-start$|chest-|debt-|bank-|ask-yes$|streak$)/, GAP = 2, SAME = 6, MANY = 3;
-  const RANK = ['change', 'ask', 'ask-no', 'mood-down', 'mood-up', 'state-grows', 'project-done', 'moving', 'pop', 'project-worn', 'ripple', 'grow-many', 'shrink-many', 'grow', 'shrink', 'other', 'idle'];
+  const REPLY = /^(start$|tax-|nation-|law-|hearing$|promise|gov-|trust-|project-start$|chest-|debt-|bank-|ask-yes$|streak$)/, GAP = 2, SAME = 6, MANY = 3;
+  const RANK = ['change', 'ask', 'ask-no', 'mood-down', 'mood-up', 'state-grows', 'project-done', 'moving', 'pop', 'ripple', 'grow-many', 'shrink-many', 'grow', 'shrink', 'other', 'idle'];
   const rank = e => { const i = RANK.indexOf(e.type.startsWith('pop-') ? 'pop' : e.type); return i < 0 ? RANK.indexOf('other') : i; }, passed = new WeakSet();
   function filter(events, S) {
     if (passed.has(events)) return events;
@@ -38,8 +38,8 @@ var R = globalThis.R = globalThis.R || {};
           const f = R.fact(e.fact); if (f && f.checked && f.text) add.push({ text: f.date + ': ' + f.text, first: true, fact: e.fact });
           continue;
         }
-        const name = id => (S.areas.find(x => x.id === id) || { name: '' }).name, line = pick(e.type);
-        if (line) add.push({ text: line.replace(/\{area\}/g, name(e.area)).replace(/\{to\}/g, name(e.to)), type: e.type, first: FIRST.test(e.type) });
+        const title = (l, id) => (l.find(x => x.id === id) || { name: '' }).name, name = id => (S.areas.find(x => x.id === id) || { name: '' }).name, line = pick(e.type);
+        if (line) add.push({ text: line.replace(/\{area\}/g, name(e.area)).replace(/\{to\}/g, name(e.to)).replace(/\{law\}/g, title(R.LAWS, e.law)).replace(/\{group\}/g, title(R.GROUPS, e.group)), type: e.type, first: FIRST.test(e.type) });
       }
       if (!add.length) return;
       q.push(...add);

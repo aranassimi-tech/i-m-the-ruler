@@ -1,18 +1,21 @@
 var R = globalThis.R = globalThis.R || {};
-// The chest: income, spending (both follow the people), debt, the state's bill and project prices. Numbers live in R.TUNE (rules.js).
+// The chest: income, spending (both follow the people), debt, the state's bill and what a building costs. Numbers live in R.TUNE (rules.js).
 R.budget = {
   earns: a => { let s = 0; for (const k of R.pops.KEYS) s += a.pops[k].n * R.POPRULES.pay[k]; return s * a.rate; }, // what can be taxed: 1 per landskap of average people at the start
-  taxOf(a) { return this.earns(a) * R.TUNE.tax[a.tax].inc * R.mood.face(a).pay; }, // one area's income a month
-  costOf: a => a.weight * a.size / 100 * R.TUNE.services[a.services].cost,         // one area's services a month
-  wealth(S) { return S.areas.reduce((s, a) => s + this.earns(a), 0); },
+  rate: (S, a) => 1 + R.TUNE.tax.nation * S.tax + R.TUNE.tax.step * a.step, // tax against the start: the nation's level and this area's own step
+  rise: S => 1 + R.TUNE.tax.rise * (S.prod - 1), // a country that makes more pays more
+  taxOf(S, a) { return this.earns(a) * this.rise(S) * R.TUNE.tax.inc * this.rate(S, a) * (1 + R.laws.sum(S, 'inc')) * R.mood.face(a).pay; }, // one area's income a month
+  costOf: a => a.weight * a.size / 100 * R.TUNE.basics,                            // what every land has to do for its people, laws or not
+  lawCost: S => R.laws.sum(S, 'cost') * R.LAWTUNE.cost * S.areas.reduce((s, a) => s + a.weight * a.size, 0) / 100 / S.areas.reduce((s, a) => s + a.weight, 0), // all laws a month; they follow the people too
+  wealth(S) { return S.areas.reduce((s, a) => s + this.earns(a), 0) * this.rise(S); },
   heavy: a => Math.max(R.TUNE.priceFloor, a.weight),
-  upkeep(a) { return a.projects.reduce((s, p) => s + (p.left > 0 ? 0 : R.TUNE.upkeep[p.kind] * this.heavy(a)), 0); }, // one area's standing projects a month
+  upkeep(a) { return a.projects.reduce((s, p) => s + (p.left > 0 ? 0 : R.TUNE.upkeep * this.heavy(a)), 0); }, // one area's standing buildings a month
   interest: S => Math.min(R.TUNE.interestMax, Math.max(0, -S.coins) * R.TUNE.interest),
-  income(S) { return S.areas.reduce((s, a) => s + this.taxOf(a), 0); },
-  spend(S) { return S.state + this.interest(S) + S.areas.reduce((s, a) => s + this.costOf(a) + this.upkeep(a), 0); },
+  income(S) { return S.areas.reduce((s, a) => s + this.taxOf(S, a), 0); },
+  spend(S) { return S.state + this.interest(S) + this.lawCost(S) + S.areas.reduce((s, a) => s + this.costOf(a) + this.upkeep(a), 0); },
   net(S) { return this.income(S) - this.spend(S); },
-  price(S, id, kind) { return Math.round(R.TUNE.project[kind].cost * this.heavy(R.area(S, id))); },
-  // Month end: money in and out. The chest may go below 0; no service is ever cut for you.
+  price(S, id) { const a = R.area(S, id), T = R.TUNE.project; return Math.round((T.cost + T.more * a.projects.length) * this.heavy(a)); }, // any building: dearer for each that stands
+  // Month end: money in and out. The chest may go below 0; no law is ever cut for you.
   settle(S) {
     const T = R.TUNE, ev = [], say = type => ev.push({ type, area: null });
     S.coins = Math.min(T.cap, S.coins + this.net(S));

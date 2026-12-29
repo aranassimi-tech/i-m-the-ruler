@@ -1,6 +1,20 @@
 var R = globalThis.R = globalThis.R || {};
 // What's new, newest first. b = build, d = date.
 R.changes = [
+  { b: 14, d: '2026-12-29', items: [
+    'Added: form a government. Pick partners among five parties and watch the seats and the trust move.',
+    'Added: nine laws, each in three steps. Your partners decide which are open.',
+    'Added: laws grow old and lose their shine. A law with a round arrow can be renewed.',
+    'Added: three readings, and hearings where somebody stands up against you.',
+    'Added: trust, the crown at the top. Tap it to go to the house.',
+    'Added: homes, schools and clinics to build.',
+    'Changed: one tax for the whole country, in the chest. Five landskap may differ.',
+    'Changed: how people live and how they feel now look different, and reasons have names.',
+    'Changed: the people and house buttons no longer cover the map. The version is under the date.',
+    'Fixed: an arrow pointed up beside a worse mood.',
+    'Removed: services and projects in each landskap. Laws and buildings take their place.',
+    'Added: the parties are Party A to E until the real ones are proven, with made-up voters and wishes in each reign.',
+  ] },
   { b: 13, d: '2026-12-29', items: [
     'Added: eight kinds of people live in every landskap, each with its own face.',
     'Added: tap one to see how they live, what they are used to, why they feel as they do and where they go.',

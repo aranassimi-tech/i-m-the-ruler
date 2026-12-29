@@ -17,7 +17,7 @@ var R = globalThis.R = globalThis.R || {};
     hold: why => R.clock.hold(why), free: why => R.clock.release(why),
     speed(i) {
       if (S.over || R.event.isOpen()) return;
-      R.clock.set(i); R.hud.speed(i); R.sheet.close(); R.folk.close0();
+      R.clock.set(i); R.hud.speed(i); R.sheet.close(); R.folk.close0(); R.house.close();
     },
     save() { R.save.write(S); },
     say(ev) { R.ticker.push(R.ticker.filter ? R.ticker.filter(ev, S) : ev, S); },
@@ -25,21 +25,23 @@ var R = globalThis.R = globalThis.R || {};
     // A saved reign goes on in the same month, paused; without one a new reign starts.
     start(saved) {
       S = saved || R.newGame(R.packs.sweden, 'folkhemmet');
-      R.sheet.close(); R.folk.close0(); R.event.clear(); R.clock.reset(); if (document.hidden) R.clock.hold('hidden');
+      R.sheet.close(); R.folk.close0(); R.house.close(true); R.event.clear(); R.clock.reset(); if (document.hidden) R.clock.hold('hidden');
       R.hud.preview(null); R.hud.end(S.over); R.hud.speed(0); R.ticker.reset(); R.map.clearPreview(); R.map.select(null); R.map.draw(S, 0); R.hud.draw(S);
-      if (saved) next(); else R.ticker.push([{ type: 'start' }], S);
+      if (!saved) R.ticker.push([{ type: 'start' }], S);
+      if (!S.gov.length && !S.over) R.house.open('gov'); // a reign begins with a government
+      next();
     },
     renew() { R.save.clear(); G.start(); },
     restart() { if (S.over) G.renew(); },
     step() {
       const ev = R.tick(S);
-      G.say(ev); G.save(); R.sheet.refresh(S); R.folk.refresh(S); next();
-      if (S.over) { R.sheet.close(); R.folk.close0(); R.clock.set(0); R.hud.end(true); }
+      G.say(ev); G.save(); R.sheet.refresh(S); R.folk.refresh(S); R.house.refresh(S); next();
+      if (S.over) { R.sheet.close(); R.folk.close0(); R.house.close(); R.clock.set(0); R.hud.end(true); }
     },
   };
-  // Real events, one card at a time. They wait in S.cards until they are closed, also over a reload.
+  // A hearing first: no month passes until it is answered. Then real events, one card at a time. They wait in S.cards until they are closed, also over a reload.
   function next() {
-    if (R.event.isOpen()) return;
+    if (R.event.isOpen()) return; if (S.hearing) return R.event.hearing(S, next);
     while (S.cards.length && !changeOf(S.cards[0])) R.closeCard(S, S.cards[0]);
     const f = S.cards[0]; if (f) R.event.show(changeOf(f), () => { R.closeCard(S, f); G.save(); next(); });
   }

@@ -1,11 +1,7 @@
 var R = globalThis.R = globalThis.R || {};
-// The landskap card: its own band and shield, its people on one side and three levers on the other, a preview, one big check. Nothing is spent before the check.
+// The landskap card: its own band and shield, its people on one side, its own tax step and its buildings on the other, a preview, one big check. Nothing is spent before the check.
 (() => {
-  const ROWS = [
-    ['tax', 'sack', 'Tax', [['low', 'coin', 1], ['normal', 'coin', 2], ['high', 'coin', 3]]],
-    ['services', 'care', 'Services', [['lean', 'heart', 1], ['normal', 'heart', 2], ['generous', 'heart', 3]]],
-    ['project', 'hammer', 'Project', [['small', 'craneS', 1], ['big', 'craneB', 1]]],
-  ];
+  const KINDS = [['homes', 'Homes'], ['school', 'School'], ['clinic', 'Clinic']], STEP = ['Less tax', 'As the nation', 'More tax'], val = c => /^-?\d$/.test(c) ? +c : c;
   let el, S, id = null, pick = null, seen = null, side = 'men', pop = null; // seen: the preview of the pick; side: men or levers; pop: the kind up close
   const SPEED = [['pause', 'Pause'], ['play1', 'Slow'], ['play2', 'Normal'], ['play3', 'Fast']];
   // ---- colours: a checked emblem's own two, or else the map colour of its part ----
@@ -21,7 +17,7 @@ var R = globalThis.R = globalThis.R || {};
   const emblem = id => { const st = R.emblem.state(id); return { open: st === 'open', live: st === 'art', e: areaOf(id).emblem || {} }; };
   const put = (e, h) => { if (e._h !== h) { e._h = h; e.innerHTML = h; } };
   const names = (v, d) => R.pops.KEYS.filter(k => v.pops[k] && Math.sign(v.pops[k].to - v.pops[k].from) === d).map(R.folk.nameOf).join(', ');
-  const blocked = why => why === 'wait' || why === 'building' || why === 'slots' || why === 'over';
+  const blocked = why => why === 'wait' || why === 'marks' || why === 'building' || why === 'slots' || why === 'over';
 
   function graph(a) {
     const h = a.history.slice(-24), W = 96, H = 54; if (h.length < 2) h.unshift(h[0] ?? a.size);
@@ -29,6 +25,8 @@ var R = globalThis.R = globalThis.R || {};
     const X = i => (4 + (W - 8) * (24 - h.length + i) / 23).toFixed(1), Y = v => (H - 3 - (H - 6) * (v - lo) / (hi - lo)).toFixed(1);
     return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path class="base" d="M4 ${Y(a.startSize)}H${W - 4}"/><path class="line" d="M${h.map((v, i) => X(i) + ' ' + Y(v)).join('L')}"/><circle cx="${X(h.length - 1)}" cy="${Y(h.at(-1))}" r="3"/></svg>`;
   }
+  // The tax here: one coin less than the nation, as the nation (its hall), one more
+  const coins = v => { const n = S.tax + 2 + v; return R.icon('coin', 17).repeat(Math.max(1, Math.min(4, n))) + (n < 1 ? R.icon('down', 7) : ''); };
   function setPick(p) {
     pick = p;
     const v = seen = p && R.preview(S, id, p[0], p[1]);
@@ -53,19 +51,19 @@ var R = globalThis.R = globalThis.R || {};
   function why(on) {
     el.classList.toggle('asked', on); const w = R.$('.why', el); w.setAttribute('aria-hidden', !on); if (!on) return;
     const a = R.area(S, id), l = R.mood.why(S, a).filter(x => Math.round(x.points));
-    put(w, l.map(x => `<span>${R.icon(x.icon, 20)}<b class="${x.points < 0 ? 'down' : 'up'}">${R.signed(x.points)}</b></span>`).join('') || `<span>${R.icon(a.face, 20)}<b>\u00b10</b></span>`);
+    put(w, R.folk.reasons(l) || `<span>${R.icon(a.face, 20)}<b>\u00b10</b></span>`);
   }
   // The people or the levers, and one kind up close
   function turn(to, k = null) { side = to; pop = k; why(false); R.sheet.refresh(S); }
   function build() {
     el = R.$('#sheet');
-    el.innerHTML = `<button class="back"></button><div class="band"><span class="land"></span><span class="stands"></span><h1></h1><div class="nums"><span class="ppl"></span><span class="chg"></span><button class="face"></button></div><button class="x" aria-label="Close">${R.icon('close', 16)}</button></div><button class="flip"></button><div class="why" aria-hidden="true"></div><span class="hook"></span><div class="in"><div class="side men"><div class="tiles"></div><div class="near"></div></div><div class="side levers">` +
-      ROWS.map(([k, ic, lab, ch]) => `<div class="row ${k}" role="group" aria-label="${lab}"><span class="lev">${R.icon(ic, 30)}<span class="r"></span></span>` +
-        ch.map(([c, i, n]) => `<button data-l="${k}" data-c="${c}" data-wish="" data-name="${lab} ${c}" aria-label="${lab} ${c}">${R.icon(i, i === 'craneB' ? 36 : i === 'craneS' ? 22 : 19).repeat(n)}</button>`).join('') + (k === 'project' ? '<span class="slots"></span>' : '') + '</div>').join('') +
+    el.innerHTML = `<button class="back"></button><div class="band"><span class="land"></span><h1></h1><div class="nums"><span class="ppl"></span><span class="chg"></span><button class="face"></button></div><button class="x" aria-label="Close">${R.icon('close', 16)}</button></div><button class="flip"></button><div class="why" aria-hidden="true"></div><span class="hook"></span><div class="in"><div class="side men"><div class="tiles"></div><div class="near"></div></div><div class="side levers">` +
+      `<div class="row step" role="group" aria-label="Tax here"><span class="lev">${R.icon('sack', 30)}<span class="r"></span></span>${STEP.map((n, i) => `<button data-l="step" data-c="${i - 1}" data-wish="" data-name="${n}" aria-label="${n}"><span class="cs"></span></button>`).join('')}</div><div class="marks" role="img"></div>` +
+      `<div class="row project" role="group" aria-label="Build"><span class="lev">${R.icon('hammer', 30)}<span class="r"></span></span>${KINDS.map(([k, n]) => `<button data-l="project" data-c="${k}" data-wish="" data-name="${n}" aria-label="${n}">${R.building(k, 42)}<em>${n}</em></button>`).join('')}<span class="plots" role="img"></span></div>` +
       `<div class="felt" role="img"></div><div class="last"><span class="graph" role="img"></span><span class="sum"></span><button class="ok" aria-label="Confirm">${R.icon('check', 24)}</button></div></div></div>`;
     el.addEventListener('click', e => {
       if (el._slid) return; const b = e.target.closest('button'), face = !!b && b.classList.contains('face'); why(face && !el.classList.contains('asked')); if (!b || id === null || face) return;
-      if (b.classList.contains('x')) R.sheet.close(); else if (b.classList.contains('back')) R.game.speed(R.clock.speed); else if (b.classList.contains('crest')) R.sheet.emblem(id); else if (b.classList.contains('ok')) confirm(); else if (b.classList.contains('flip')) turn(side === 'men' ? 'levers' : 'men'); else if (b.classList.contains('ret')) turn('men'); else if (b.dataset.area) R.sheet.open(S, b.dataset.area, pop); else if (b.dataset.pop) turn('men', b.dataset.pop); else tap(b.dataset.l, b.dataset.c);
+      if (b.classList.contains('x')) R.sheet.close(); else if (b.classList.contains('back')) R.game.speed(R.clock.speed); else if (b.classList.contains('crest')) R.sheet.emblem(id); else if (b.classList.contains('ok')) confirm(); else if (b.classList.contains('flip')) turn(side === 'men' ? 'levers' : 'men'); else if (b.classList.contains('ret')) turn('men'); else if (b.dataset.area) R.sheet.open(S, b.dataset.area, pop); else if (b.dataset.pop) turn('men', b.dataset.pop); else tap(b.dataset.l, val(b.dataset.c));
     });
     // Down closes, left shows the levers, right goes back to the people.
     R.slide(el, () => id !== null, d => { if (d === 'down') R.sheet.close(); else if (d === 'left') { if (side === 'men') turn('levers'); } else turn('men'); });
@@ -129,22 +127,19 @@ var R = globalThis.R = globalThis.R || {};
       put(q('.tiles'), R.folk.tiles(S, a, v && v.pops, wish)); put(q('.near'), pop ? R.folk.close(S, a, pop) : '');
       put(q('.felt'), R.pops.KEYS.map(k => { const x = v && R.folk.pull(v.pops[k]); return `<span class="${v && !x ? 'off' : ''}" data-pop="${k}">${R.folk.head(k, 28)}${x || (v ? '' : R.icon(R.pops.face(a, k), 16))}</span>`; }).join('')); q('.felt').setAttribute('aria-label', v ? 'Gain: ' + names(v, 1) + '. Lose: ' + names(v, -1) : 'People');
       for (const b of el.querySelectorAll('.row button')) {
-        const [l, c] = [b.dataset.l, b.dataset.c], can = R.can(S, id, l, c), on = l !== 'project' && a[l] === c, pre = !!pick && pick[0] === l && pick[1] === c;
+        const [l, c] = [b.dataset.l, val(b.dataset.c)], can = R.can(S, id, l, c), on = l === 'step' && a.step === c, pre = !!pick && pick[0] === l && pick[1] === c;
         b.classList.toggle('in', on); b.classList.toggle('pre', pre); b.classList.toggle('poor', can.why === 'coins');
         if (can.why === 'coins' && !R.$('.nobank', b)) b.insertAdjacentHTML('beforeend', `<span class="nobank">${R.icon('bank', 18)}</span>`); // the bank says no: not the grey of a cooldown
         // the wish sits on the button that was asked for; a tick when the picked choice grants it
         const asked = !!wish && wish.lever === l && wish.choice === c, yes = pre && v && v.granted, k = asked || yes ? yes ? 'yes' : 'ask' : '';
         if (b.dataset.wish !== k || b.dataset.by !== (k && wish ? wish.pop : '')) { b.dataset.wish = k; b.dataset.by = k && wish ? wish.pop : ''; const o = R.$('.wish', b); if (o) o.remove(); if (k) b.insertAdjacentHTML('beforeend', `<span class="wish${k === 'ask' && wish.pop ? ' say' : ''}">${k === 'ask' && wish.pop ? R.folk.head(wish.pop, 20) : R.icon(k, 24)}</span>`); b.setAttribute('aria-label', b.dataset.name + (asked ? ', wished for' : '')); }
-        b.disabled = blocked(can.why) || a.wait[l] > 0; b.setAttribute('aria-pressed', on || pre);
+        b.disabled = blocked(can.why) || (l === 'step' && a.stepWait > 0); if (l === 'step') put(R.$('.cs', b), c ? coins(c) : R.icon('hall', 20) + coins(0)); b.setAttribute('aria-pressed', on || pre);
       }
-      for (const [l] of ROWS) {
-        const site = a.projects.find(p => p.left > 0);
-        const f = l === 'project' ? (site ? site.left / T.project[site.kind].build : 0) : a.wait[l] / (a.waitMax ? a.waitMax[l] : T.cooldown);
-        const lev = q(`.${l} .lev`); lev.classList.toggle('wait', f > 0); put(R.$('.r', lev), f > 0 ? R.ring(f, 21) : '');
-      }
-      const mark = (p, h) => R.icon(p.kind === 'big' ? 'hall' : 'tower', h);
-      put(q('.stands'), a.projects.filter(p => p.left <= 0).map(p => mark(p, p.kind === 'big' ? 34 : 28)).join(''));
-      put(q('.slots'), [0, 1].map(i => { const p = a.projects[i]; return `<span class="slot">${p ? (p.left > 0 ? R.icon(p.kind === 'big' ? 'craneB' : 'craneS', p.kind === 'big' ? 18 : 13) : mark(p, 19)) + (p.left > 0 ? '' : R.ring(p.life / T.projectLasts, 17)) : ''}</span>`; }).join(''));
+      const site = a.projects.find(p => p.left > 0), ring = (l, f) => { const lev = q(`.${l} .lev`); lev.classList.toggle('wait', f > 0); put(R.$('.r', lev), f > 0 ? R.ring(f, 21) : ''); };
+      ring('step', a.stepWait / T.cooldown); ring('project', site ? site.left / T.project.build : 0);
+      const n = R.marks(S), mine = !!a.step, will = v && pick[0] === 'step' ? n + !!pick[1] - mine : n; // five marks: this landskap's own in red
+      put(q('.marks'), Array.from({ length: T.tax.marks }, (_, i) => `<i class="${i < n - mine ? 'on' : i < Math.max(n, will) ? i < will ? 'own' : 'gone' : ''}"></i>`).join('')); q('.marks').setAttribute('aria-label', `${n} of ${T.tax.marks} landskap differ`);
+      put(q('.plots'), Array.from({ length: T.project.max }, (_, i) => { const p = a.projects[i]; return `<span class="plot">${p ? R.building(p.kind, 26, p.left > 0) : ''}</span>`; }).join('')); q('.plots').setAttribute('aria-label', a.projects.map(p => p.kind).join(', ') || 'Empty');
       put(q('.graph'), graph(a)); q('.graph').setAttribute('aria-label', `Size ${Math.round(a.size)}`);
       const chip = (i, h, t, c) => `<span class="${c || ''}">${R.icon(i, h)}${t}</span>`;
       put(q('.sum'), v ? chip('chest', 15, R.signed(-v.cost), dear ? 'bad' : '') + chip('coin', 15, R.signed1(v.perMonth), v.perMonth < -0.05 ? 'down' : v.perMonth > 0.05 ? 'up' : '') +

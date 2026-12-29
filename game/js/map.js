@@ -7,7 +7,8 @@ var R = globalThis.R = globalThis.R || {};
 //   R.map.showPreview(p)    p from R.preview                       R.map.clearPreview()
 //   R.map.silhouette(id, w, h, colour) -> canvas, w x h css px: the outline filled, middle of the box. Kept: don't draw on it
 //   R.map.hitEdge(x, y)     -> id of a wish that waits at the edge because its landskap is off the screen, or null
-//   R.map.view(kind|null)   colours every landskap by that pop's share, in five steps (R.map.STEPS, light = fewer than in the country, middle = the same); no wishes or faces meanwhile; null = moods again
+//   R.map.view(kind|null)   colours every landskap by that pop's share, in five steps (R.map.STEPS, light = fewer than in the country, middle = the same)
+//                           and puts them there as small figures, more where more live. The camera goes to where most of them are. No wishes, faces or houses meanwhile; null = back
 //   R.map.stepOf(S, a, k)   -> 0-4, the step a landskap gets: its share beside the whole country's
 //   R.map.scrollTo(id, now) glides there (now = at once)           R.map.merge(change, done)  no show on this map: just done()
 // The map scrolls itself (pointer events, momentum). A drag never reaches the page as a click, a tap does.
@@ -33,24 +34,29 @@ const ART = {
   tree: ['...g...', '..ggG..', '..lgG..', '.gggGG.', '.lggGG.', 'ggggGGG', '...b...', '...b...'],
   bush: ['..g..', '.lgG.', '.ggG.', 'lggGG', '..b..'],
   fogtree: ['..f..', '.ffF.', '.ffF.', 'fffFF', '..F..'],
-  small: ['...rr...', '..rrrR..', '.rrrrRR.', 'wwwwwwss', 'wBwBwBss', 'wwwwwwss', '.k.ww.k.', '.k.ws.k.', '..kwsk..', '..kwsk..', '.k.ws.k.', '.k.ws.k.', 'k..ws..k'], // water tower
-  big: ['.....o........', '....ooO.......', '.....k........', '....ddd.......', '...ddddD......', '...wwwws......', '...wyyws......', '...wwwws......', '.ddwyywsddddd.', 'dddwwwwsdddddD', 'wwwwwwwswwwwws', 'wBwBwkwswBwBws', 'wwwwwkwswwwwws', 'wBwBwkwswBwBws', 'wwwwwkwswwwwws'], // hall with a tower
+  // The three buildings, as R.building draws them: flats with balconies, a red school with its bell, a white clinic with a heart
+  homes: ['..d.......', '.dddddddd.', 'dddddddddD', '.oooooooO.', '.oBBoBBoO.', '.owwowwoO.', '.oBBoBBoO.', '.owwowwoO.', '.oBBoBBoO.', '.owwowwoO.', '.oooooooO.', '.oBBokkoO.', '.oooookkO.'],
+  school: ['......r......', '.....rrr.....', '....rrrrR....', '....wkykw....', '....wyyyw....', '..RRRRRRRRR..', '.rrrrrrrrrrr.', 'RRRRRRRRRRRRR', '.wrrrrrrrrRw.', '.wrBwrGrwBRw.', '.wrBwrGrwBRw.', '.wrrrrGrrrRw.'],
+  clinic: ['...sssssss...', '...wrrwrrs...', '...wrrrrrs...', '...wrrrrrs...', '...wwrrrws...', '...wwwrwws...', 'sssswwwwwssss', 'wwwwwwwwswwws', 'wBBwwwwwswBBs', 'wwwwwBBBswwws', 'wBBwwBBBswBBs', 'wwwwwBBBswwws', 'ggggwBBBsgggg'],
   crane: ['..o...........', '.oOoooooooooo.', 'oOo.o.o.o.o.oo', 'oooooooooooooo', '..oOo......k..', '..o.o......k..', '..oOo......k..', '..o.o....rrrR.', '..oOo....rrrR.', '..o.o.........', '..oOo..s.s.s..', '..o.o.sssssss.', '..oOo.sSsSsSs.', '..o.o.sssssss.', '.kkkkksSsSsSs.'],
+  person: ['.ccc.', '.ccc.', '.....', 'ccccc', 'ccccc', '.ccc.', '.ccc.', '.c.c.'],
   chevR: ['c...', 'cc..', 'ccc.', 'cccc', 'ccc.', 'cc..', 'c...'],
   chevL: ['...c', '..cc', '.ccc', 'cccc', '.ccc', '..cc', '...c'],
   chevU: ['...c...', '..ccc..', '.ccccc.', 'ccccccc'],
   chevD: ['ccccccc', '.ccccc.', '..ccc..', '...c...'],
-  coins: ['..OOO..', '.OooyO.', 'OoyoooO', 'OoooooO', 'OoooooO', '.OoooO.', '..OOO..'],
-  hearts: ['.rr.rr.', 'rwrrrrR', 'rrrrrrR', '.rrrrR.', '..rrR..', '...R...'],
-  coinT: ['.OOO.', 'OoyoO', 'OoooO', 'OoooO', '.OOO.'],
-  heartT: ['rr.rr', 'rrrrR', 'rrrrR', '.rrR.', '..R..'],
+  homesT: ['.dddddd..', 'dddddddd.', '.oooooo..', '.oBoBBo..', '.oooooo..', '.oBoBBo..', '.oooooo..', '.oBokko..', '.oookko..'],
+  schoolT: ['....r....', '...rrr...', '...wyw...', '..RRRRR..', '.RRRRRRR.', 'RRRRRRRRR', '.rBrGrBr.', '.rBrGrBr.', '.rrrGrrr.'],
+  clinicT: ['..sssss..', '..rrsrr..', '..rrrrr..', '..srrrs..', 'ssssrssss', 's.......s', 's.B.B.B.s', 's...B...s', 'sss.B.sss'],
+  less: ['.OOO......', 'OoyoO.....', 'OoooO.kkkk', 'OoooO.....', '.OOO......'],
   smallC: ['.ooooo.', '..o..k.', '..o..k.', '..o.rrr', '..o.rrr', '.kkk...'],
-  bigC: ['..o......', 'ooooooooo', 'oOoOoOoOo', '.oo....k.', '.oO....k.', '.oo..rrrr', '.oO..rRrR', '.oo..rrrr', 'kkkk.....'],
   crown: ['.o..o....', '.oo.oo..o', '.oyooooo.', '..oyoooO.', '..oooOOO.', '..kOOkk..'],
   up: ['...c...', '..ccc..', '.ccccc.', 'ccccccc', '..ccc..', '..ccc..', '..ccc..'],
   down: ['..c..', '..c..', '..c..'],
 };
 ART.down = [...ART.up].reverse();
+// Going up: the same crane, but the walls below and what hangs from the hook (a roof, a bell, a heart) tell which one it will be
+const KINDS = { homes: ['o', '....d', '...ddd', '..ddddd'], school: ['r', '....y', '...yyy', '..yyyyy', '....O'], clinic: ['w', '..rr.rr', '..rrrrr', '...rrr', '....r'] };
+for (const k in KINDS) { const [wall, ...load] = KINDS[k]; ART[k + 'Up'] = ART.crane.map((q, y) => { let l = y > 5 && y < 10 ? q.slice(0, 6) + (load[y - 6] || '').padEnd(8, '.') : q; if (y > 9) l = q.slice(0, 5) + q.slice(5).replace(/s/g, wall).replace(/S/g, k === 'clinic' ? 'B' : 'w'); return l; }); }
 const FOGPAL = { f: C.fog2, F: C.fogD };
 
 // ---- lettering: capitals 7 high, small letters 5, two rows above for rings and dots, two below ----
@@ -69,7 +75,7 @@ const F = {
   v: '..... ..... x...x x...x x...x .x.x. ..x..', w: '..... ..... x...x x...x x.x.x x.x.x .x.x.', x: '... ... x.x x.x .x. x.x x.x', y: '.... .... x..x x..x x..x x..x .xxx ...x .xx.', z: '.... .... xxxx ...x .xx. x... xxxx',
   0: '.xx. x..x x..x x..x x..x x..x .xx.', 1: '.x. xx. .x. .x. .x. .x. xxx', 2: '.xx. x..x ...x ..x. .x.. x... xxxx', 3: 'xxx. ...x ...x .xx. ...x ...x xxx.', 4: '...x. ..xx. .x.x. x..x. xxxxx ...x. ...x.',
   5: 'xxxx x... xxx. ...x ...x x..x .xx.', 6: '.xx. x... xxx. x..x x..x x..x .xx.', 7: 'xxxx ...x ..x. ..x. .x.. .x.. .x..', 8: '.xx. x..x x..x .xx. x..x x..x .xx.', 9: '.xx. x..x x..x .xxx ...x ..x. .x..',
-  '-': '... ... ... xxx ... ... ...', ' ': '.. .. .. .. .. .. ..',
+  '-': '... ... ... xxx ... ... ...', '+': '..... ..... ..x.. ..x.. xxxxx ..x.. ..x..', '\u2212': '..... ..... ..... ..... xxxxx ..... .....', ' ': '.. .. .. .. .. .. ..',
 };
 const RING = { Å: ['A', '.xxx. .x.x.'], Ä: ['A', '.x.x. .....'], Ö: ['O', '.x.x. .....'], å: ['a', '.xx. .xx.', 1], ä: ['a', '.... x..x', 1], ö: ['o', '.... x..x', 1], é: ['e', '..x. .x..', 1] };
 const glyph = ch => {
@@ -116,8 +122,7 @@ function cells(of, name, from) {
   rows.forEach((r, y) => [...r].forEach((q, x) => { if (ink[q]) { g.fillStyle = ink[q]; g.fillRect(x, y, 1, 1); } }));
   return cache[k] = c;
 }
-// A wish: a round bubble with the head of those who ask and, on a small tag, what they ask for: as many coins or hearts as on
-// the card's button. The ring empties
+// A wish: a round bubble with the head of those who ask and, on a small tag, what they ask for: a building, or a coin less in tax. The ring empties
 function bubble(q, open) {
   const pop = q.pop && R.figure && R.figure.cells(q.pop + 'Head'), RB = pop ? 14 : 12, n = Math.max(0, Math.min(1, q.left / open)), late = n <= 0.25, k = ['B', pop ? q.pop : '', q.lever, q.choice, q.left, open].join(); if (cache[k]) return cache[k];
   const c = can(RB * 2, RB * 2), g = c.getContext('2d');
@@ -126,17 +131,16 @@ function bubble(q, open) {
     const turn = (Math.atan2(dx, -dy) / Math.PI / 2 + 1) % 1; // from the top, clockwise: the empty part grows that way
     g.fillStyle = d > RB - 1 ? C.ink : d > RB - 3.2 ? (turn >= 1 - n ? (late ? '#a63a2b' : '#e3b341') : '#cbbd9c') : d > RB - 4.1 ? C.ink : '#fffaf0'; g.fillRect(x, y, 1, 1);
   }
-  const many = q.lever === 'project' ? 1 : 1 + ({ low: 0, normal: 1, high: 2, lean: 0, generous: 2 })[q.choice], coin = q.lever === 'tax';
+  const coin = q.lever === 'step' || q.lever === 'tax', what = coin ? 'less' : ART[q.choice + 'T'] ? q.choice + 'T' : 'smallC', th = spr(what); // a building, or a coin less
   if (pop) {
-    const im = figure(q.pop + 'Head'), one = many === 1, th = spr(coin ? (one ? 'coins' : 'coinT') : q.lever === 'services' ? (one ? 'hearts' : 'heartT') : q.choice === 'big' ? 'bigC' : 'smallC'), w = (th.width + 1) * many + 3, h = th.height + 4, x = RB * 2 - w, y = RB * 2 - h;
-    g.drawImage(im, RB - 8, 4);
+    const w = th.width + 4, h = th.height + 4, x = RB * 2 - w, y = RB * 2 - h;
+    g.drawImage(figure(q.pop + 'Head'), RB - 8, 4);
     g.fillStyle = C.ink; g.fillRect(x + 1, y, w - 2, h); g.fillRect(x, y + 1, w, h - 2); g.fillStyle = '#fffaf0'; g.fillRect(x + 1, y + 1, w - 2, h - 2);
-    for (let i = 0; i < many; i++) g.drawImage(th, x + 2 + i * (th.width + 1), y + 2);
-  } else if (many === 1) { const im = icon(coin ? 'coin' : q.lever === 'services' ? 'heart' : q.choice === 'big' ? 'craneB' : 'craneS'); g.drawImage(im, Math.round(RB - im.width / 2), Math.round(RB - im.height / 2)); }
-  else for (const [x, y] of many === 2 ? [[-7, -3], [0, -3]] : [[-7, -6], [0, -6], [-3, 0]]) g.drawImage(spr(coin ? 'coins' : 'hearts'), RB + x, RB + y);
+    g.drawImage(th, x + 2, y + 2);
+  } else g.drawImage(th, RB - (th.width >> 1), RB - (th.height >> 1));
   return cache[k] = c;
 }
-const STEPS = ['#fdf5dc', '#ecd592', '#b9b4a3', '#5f968a', '#1f5560'], FADE = 260; // fewer = pale and gold, the same = plain grey, more = green to deep teal; darker every step, so it reads in grey
+const STEPS = ['#fff6dc', '#f2cb6c', '#8fb583', '#3c8280', '#173f5b'], FADE = 260, CROWD = 33; // fewer = cream and gold, the same = meadow green, more = teal to night blue; darker every step, so it reads in grey. CROWD: so many figures for everybody, as on the card (people.js)
 const TINTS = { happy: '#f2a81d', grumpy: '#7a5c98', sulk: '#43305f' }; // the ground under a mood, at a quarter strength
 
 // 'M x y L x y ... Z' -> rings
@@ -161,7 +165,7 @@ let sel = null, prev = null, dirty = true, t = 0, water = 0, pulseAt = -1, lookA
 let cam = null, goal = null, home = null;  // cam: { x, y: world pixel at the middle, s: device px per art pixel }; goal: () => cam
 let drag = null, vel = null, eat = false, easing = false;
 let bubs = {}, asked = null;                // wishes on screen: id -> { key, age, edge, box }
-let keep = null, view = null, walk = [], walkIn = 900, walkers = 0; // the pop whose share colours the map; people on their way
+let keep = null, view = null, crowd = null, back = null, walk = [], walkIn = 900, walkers = 0; // the kind in view (crowd: also while it fades out), and where the map was before; people on their way
 let show = {}, links = [];                 // show, per area: { n, size, peak, pop:[ms...], trend, projects }
 
 // ---- building the land ----
@@ -177,8 +181,12 @@ function build(E) {
     if (x < b[0]) b[0] = x; if (x >= b[2]) b[2] = x + 1; if (y < b[1]) b[1] = y; if (y >= b[3]) b[3] = y + 1;
     if (x < lo[y]) lo[y] = x; if (x > hi[y]) hi[y] = x;
   }
+  for (const o of list) { o.cx = o.X / o.n; o.cy = o.Y / o.n; o.label = o.at ? [o.at[0] + OX, o.at[1] + OY] : [o.cx, o.cy]; }
+  list.forEach((o, i) => list.slice(i + 1).forEach(q => { // two names that would just touch give way, half each: else one of them has to leave its place, and stands on its buildings
+    const a = textCan(o.name, C.cream), b = textCan(q.name, C.cream), dx = Math.abs(o.label[0] - q.label[0]), dy = q.label[1] - o.label[1], need = (a.height + b.height) * 0.55 + 1 - Math.abs(dy);
+    if (dx < (a.width + b.width) * 0.55 && need > 0 && need < 7) { const v = need / 2 * (dy < 0 ? -1 : 1); o.label[1] -= v; q.label[1] += v; }
+  }));
   for (const o of list) {
-    o.cx = o.X / o.n; o.cy = o.Y / o.n; o.label = o.at ? [o.at[0] + OX, o.at[1] + OY] : [o.cx, o.cy];
     const c = textCan(o.name, C.cream), w = c.width * 1.05, h = c.height * 1.05, [x, y] = o.label;
     o.reach = [Math.min(o.box[0], x - w / 2), Math.min(o.box[1], y - h / 2), Math.max(o.box[2], x + w / 2), Math.max(o.box[3], y + h / 2)];
     o.tag = [x - w * 0.43 - 1, y - h * 0.43, w * 0.86 + 2, h * 0.86 + 8]; // where the name (and its small arrow) sits: houses keep clear
@@ -197,7 +205,7 @@ function crossing(l) {
   for (let i = 0; i <= n; i++) l.dots.push([Math.round(a[0] + (b[0] - a[0]) * i / n), Math.round(a[1] + (b[1] - a[1]) * i / n)]);
   return l.dots;
 }
-// Fixed spots for houses (in the order they are built), two projects and some firs. Done when the area first comes near the screen
+// Fixed spots for houses (in the order they are built), four buildings and some firs. Done when the area first comes near the screen
 function place(o) {
   if (o.slots) return;
   const own = geo.own, id = o.i + 1, [x0, y0, x1, y1] = o.box, tags = geo.list.map(a => a.tag), st = Math.max(1, Math.sqrt(o.n / 1100) | 0);
@@ -206,11 +214,11 @@ function place(o) {
   const hits = (q, x, y, w, h, m) => x < q[0] + q[2] + m && x + w + m > q[0] && y < q[1] + q[3] + m && y + h + m > q[1];
   const inside = (x, y, w, h) => own[(y + h - 1) * W + x] === id && own[(y + h - 1) * W + x + w - 1] === id && own[(y + (h >> 1)) * W + x] === id && own[(y + (h >> 1)) * W + x + w - 1] === id && own[(y + h - 1) * W + x + (w >> 1)] === id;
   const proj = [];
-  for (let k = 0; k < 2; k++) {
+  for (let k = 0; k < 4; k++) {
     let best = null;
     for (let y = y0 - 8; y < y1 - 14; y += st) for (let x = x0 - 3; x < x1; x += st) {
       if (own[(y + 14) * W + x + 3] !== id || own[(y + 14) * W + x + 11] !== id) continue;
-      const s = near(x + 7, y + 10) + (inside(x, y, 14, 15) ? 0 : 30) + (tags.some(q => hits(q, x, y, 14, 15, 0)) ? 60 : 0) + (proj.some(q => hits([...q, 14, 15], x, y, 14, 15, 1)) ? 90 : 0) + hash(x, y) * 8;
+      const s = near(x + 7, y + 10) + (inside(x, y, 14, 15) ? 0 : 30) + (tags.some(q => hits(q, x, y, 14, 15, 0)) ? 60 : 0) + (tags.some(q => hits(q, x, y, 14, 15, -4)) ? 250 : 0) + (proj.some(q => hits([...q, 14, 15], x, y, 14, 15, o.few ? 0 : 1)) ? 50 : 0) + (proj.some(q => hits([...q, 14, 15], x, y, 14, 15, -4)) ? 90 : 0) + hash(x, y) * 8;
       if (!best || s < best[2]) best = [x, y, s];
     }
     proj.push(best ? best.slice(0, 2) : [Math.round(o.cx) - 7, Math.round(o.cy) - 10]);
@@ -296,6 +304,12 @@ function clampX(x, y, s) {
 }
 const spot = (x, y, s) => { y = clampY(y, s); return { x: clampX(x, y, s), y, s }; };
 const viewOf = id => () => { const o = geo.area[id]; return spot(o.cx, o.cy, baseS()); };
+// A step back, to the stretch of the country where most of the kind in view live
+function most() {
+  const s = baseS() * 0.74, h = vh / s / 2 - 12, at = cur.areas.map(a => [geo.area[a.id], R.pops ? many(a, view || crowd) : 1]).filter(q => q[0]); let best = null;
+  for (let y = OY; y < OY + 836; y += 6) { let n = 0, far = 0; for (const [o, m] of at) { const d = Math.abs(o.cy - y); if (d < h) { n += m; far += m * d; } } const v = n - far / h * 0.2; if (!best || v > best[0]) best = [v, y]; }
+  return spot(W / 2, best[1], s);
+}
 // The area in the middle; the neighbours' names too when a small step back is enough (the rest get an arrow at the edge)
 function cardView(id) {
   const o = geo.area[id]; if (!o) return viewOf(START);
@@ -363,17 +377,20 @@ function follow(S, dt) {
     const st = view ? stepOf(S, a, view) : -1; s.of = view;
     if (s.step == null) { s.step = s.last = -1; s.f = 1; }
     if (st !== s.step) { s.last = s.f < 0.5 ? s.last : s.step; s.step = st; s.f = 0; move = true; }
-    const gap = R.target ? R.target(S, a.id) - a.size : 0, trend = Math.abs(gap) > 1 ? Math.sign(gap) : 0, pr = moodOf(a) + a.projects.map(p => p.kind + (p.left > 0 ? 1 : 0)).join();
+    const gap = R.target ? (R.target(S, a.id) - a.size) / a.size : 0, keep1 = q => s.trend === q ? 0.015 : 0, trend = gap > 0.07 - keep1(1) ? 1 : gap < -0.04 + keep1(-1) ? -1 : 0, // over two years: more than the few in a hundred that every landskap grows by itself, or clearly fewer
+       pr = moodOf(a) + a.projects.map(p => p.kind + (p.left > 0 ? 1 : 0)).join();
     if (s.trend !== trend || s.pr !== pr) { s.trend = trend; s.pr = pr; move = true; }
   }
   return move;
 }
-// A landskap's share of a pop beside the share in the whole country: clearly fewer, fewer, the same, more, clearly more
+// A landskap's share of a kind beside the whole country's: clearly fewer, fewer, the same, more, clearly more. By share, not by
+// number: most kinds seldom move, so numbers stay alike for years. The small figures count the same share, as on the card
 let mean = {}, meanAt = -1;
+const many = (a, k) => R.pops.share(a, k) * (a.pops ? R.pops.adults(a) : a.size);
 function stepOf(S, a, k) {
   if (!R.pops || !R.pops.share) return -1;
   if (meanAt !== lookAt || mean.S !== S) { mean = { S }; meanAt = lookAt; }
-  if (mean[k] == null) { let n = 0, d = 0; for (const b of S.areas) { n += R.pops.share(b, k) * b.size; d += b.size; } mean[k] = n / d || 0; }
+  if (mean[k] == null) { let n = 0, d = 0; for (const b of S.areas) { const m = many(b, k), f = R.pops.share(b, k); n += m; if (f) d += m / f; } mean[k] = n / d || 0; }
   const q = mean[k] ? R.pops.share(a, k) / mean[k] : 0; return q < 0.88 ? 0 : q < 0.96 ? 1 : q <= 1.04 ? 2 : q <= 1.12 ? 3 : 4; // every landskap starts alike: then all are in the middle
 }
 // People who move: now and then one or two small figures walk over a border, where R.pops.moves says that people leave.
@@ -418,7 +435,12 @@ function stamp(img, x, y, alpha, rows) { // rows: how much of it has risen, from
   if (alpha !== 1) sx.globalAlpha = 1;
 }
 function drawArea(a, o, list) {
-  const s = show[a.id], own = prev && prev.own.id === a.id, to = own ? houses(a.id, prev.own.to) : s.n, pulse = 0.62 + 0.18 * Math.sin(t / 260), hh = o.small ? 6 : 9;
+  const s = show[a.id], hx = o.small ? 6 : 9;
+  if (crowd && (s.step >= 0 ? s.f >= 0.5 || s.last >= 0 : s.last >= 0 && s.f < 0.5) && R.pops) { // the view of one kind: they stand where the houses were
+    const n = Math.max(1, Math.round(R.pops.share(a, crowd) * CROWD)), c = figure(crowd + 'Tiny');
+    o.slots.slice(0, n).forEach(([x, y]) => list.push([y + hx, c, x + (hx - 7 >> 1), y + hx - c.height, 1])); return;
+  }
+  const own = prev && prev.own.id === a.id, to = own ? houses(a.id, prev.own.to) : s.n, pulse = 0.62 + 0.18 * Math.sin(t / 260), hh = o.small ? 6 : 9;
   o.slots.forEach(([x, y, v], i) => {
     if (i >= s.n && i >= to && i >= s.peak && !(s.pop[i] > 0)) return;
     const img = o.small ? (v ? 'town' : 'cot') : (v ? 'house' : 'house2'), c = spr(img), ground = y + hh, py = ground - c.height, pop = s.pop[i];
@@ -427,15 +449,17 @@ function drawArea(a, o, list) {
     else if (i < s.peak) { const f = spr(o.small ? 'bush' : 'tree'); list.push([ground, f, x + 1, ground - f.height, pop > 0 ? 1 - pop / POP_MS : 1]); }
     if (pop > 0) list.push([ground, c, x, py, pop / POP_MS]);
   });
-  a.projects.forEach((p, k) => { const q = o.proj[k]; if (!q) return; const c = spr(p.left > 0 ? 'crane' : p.kind); list.push([q[1] + 15, c, q[0] + (14 - c.width >> 1), q[1] + 15 - c.height, 1]); });
+  // A kind the map doesn't know is left out
+  a.projects.forEach((p, k) => { const q = o.proj[k]; if (!q || !Object.hasOwn(KINDS, p.kind)) return; const c = spr(p.left > 0 ? p.kind + 'Up' : p.kind); list.push([q[1] + 15, c, q[0] + (14 - c.width >> 1), q[1] + 15 - c.height, 1]); });
 }
 function text(c, x, y, px, alpha = 1) { // centre in device px
   cx.globalAlpha = alpha; cx.drawImage(c, Math.round(x - c.width * px / 2), Math.round(y - c.height * px / 2), c.width * px, c.height * px); cx.globalAlpha = 1;
 }
-function arrow(up, col, x, y, q) {
-  const im = tint(up ? 'up' : 'down', col), ed = tint(up ? 'up' : 'down', C.ink);
-  for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) cx.drawImage(ed, x + i * q, y + j * q, 7 * q, 7 * q);
-  cx.drawImage(im, x, y, 7 * q, 7 * q);
+// Somebody more, or somebody fewer: a small person with a plus or minus (and how many). Never an arrow: that reads as mood
+function folk(n, how, x, y, q) { // x = the middle, y = the top
+  const c = textCan([(n > 0 ? '+' : '\u2212') + (how || '')], C.cream), w = (7 + c.width) * q, im = spr('person'), ed = tint('person', C.ink), l = Math.round(x - w / 2) + q, t = Math.round(y) + q;
+  for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) cx.drawImage(ed, l + i * q, t + j * q, 5 * q, 8 * q);
+  cx.drawImage(im, l, t, 5 * q, 8 * q); text(c, l + 6 * q + c.width * q / 2, t + 3 * q, q);
 }
 function render(S) {
   // 1. the scene in art pixels, only the part in view
@@ -459,7 +483,7 @@ function render(S) {
   for (const [a, o] of vis) { const v = show[a.id]; if (!v || v.step == null) continue; if (v.last >= 0 && v.f < 1) over(o, STEPS[v.last], -2, v.step < 0 ? 1 - v.f : 1); if (v.step >= 0) over(o, STEPS[v.step], -2, v.f); }
   if (prev) for (const [a, o] of vis) if (pts[a.id]) over(o, pts[a.id] > 0 ? '#fffdf2' : C.blue, 0, 0.5);
   for (const [a, o] of vis) { place(o); drawArea(a, o, list); }
-  for (const w of walk) if (w.at >= -15) { const n = Math.floor(w.at), x = Math.round(w.x + w.dx * n), y = Math.round(w.y + w.dy * n), c = figure(w.k + (n & 1 ? 'Tiny' : 'Tiny2')); list.push([y, c, x - 3, y - c.height, Math.min(1, (n + 16) / 3, (16 - n) / 3)]); }
+  for (const w of walk) if (w.at >= -15 && (!view || w.k === view)) { const n = Math.floor(w.at), x = Math.round(w.x + w.dx * n), y = Math.round(w.y + w.dy * n), c = figure(w.k + (n & 1 ? 'Tiny' : 'Tiny2')); list.push([y, c, x - 3, y - c.height, Math.min(1, (n + 16) / 3, (16 - n) / 3)]); }
   list.sort((p, q) => p[0] - q[0]); for (const p of list) stamp(p[1], p[2], p[3], p[4], p[5]);
   if (prev) {
     const pulse = 0.65 + 0.35 * Math.sin(t / 260);
@@ -489,15 +513,15 @@ function names(S, on, pts, X, Y) {
     const n = pts[a.id], mine = a.id === sel, [x0, y0, x1, y1] = o.box, shows = x1 > vx && x0 < vx + vw / s && y1 > vy && y0 < vy + vh / s;
     const natural = home(o) === 0; if (!shows && !n && !natural) continue;
     if (o.name.join(' ') !== a.name) o.name = a.name.split(' ');
-    const c = textCan(o.name, C.cream), tr = !prev && show[a.id] ? show[a.id].trend : 0, q = Math.round(px * 1.35), cq = Math.round(px * 1.5);
-    const num = n ? textCan([String(Math.abs(Math.round(n)))], n > 0 ? '#fffdf2' : C.blue) : null, fc = view || moodOf(a) === 'calm' ? null : icon(moodOf(a) + '16'), fw = fc ? 14 * px : 0, tw = c.width * px + fw, th = c.height * px, w = Math.max(tw, num ? (9 + num.width) * q : 0), up = mine ? 5 * cq : 0, down = n ? 9 * q : tr ? 7 * px : 0;
+    const c = textCan(o.name, C.cream), tr = !prev && !view && show[a.id] ? show[a.id].trend : 0, q = Math.round(px * 1.35), cq = Math.round(px * 1.5);
+    const num = n ? textCan(['+' + Math.abs(Math.round(n))], C.cream) : null, fc = view || moodOf(a) === 'calm' ? null : icon(moodOf(a) + '16'), fw = fc ? 14 * px : 0, tw = c.width * px + fw, th = c.height * px, w = Math.max(tw, num ? (8 + num.width) * q : 0), up = mine ? 5 * cq : 0, down = n ? 10 * q : tr ? 10 * px : 0;
     const box = (x, y) => [x - w / 2, y - th / 2 - up, w, up + th + down], half = w / 2 + m + 1;
     let at = null, edge = null;
     // its own place, or a small push in from the edge
     const hx = X(o.label[0]), hy = Y(o.label[1]), nx = mid(hx, half, vw - half), ny = mid(hy, th / 2 + up + m + 1, vh - th / 2 - down - m - 1);
     if (Math.abs(nx - hx) + Math.abs(ny - hy) < 16 * dpr && free(box(nx, ny))) at = [nx, ny];
-    if (!at && natural && !sel && keep) { // the People button stands on its place: step aside
-      const b = box(nx, ny); if (b[0] < keep[0] + keep[2] && b[0] + b[2] > keep[0] && b[1] < keep[1] + keep[3] && b[1] + b[3] > keep[1]) { let best = 90 * dpr; for (let j = -16; j <= 4; j++) for (let i = -16; i <= 4; i++) { const x = mid(hx + i * 5 * dpr, half, vw - half), y = ny + j * 5 * dpr, d = Math.hypot(x - hx, y - hy); if (d < best && free(box(x, y))) { best = d; at = [x, y]; } } }
+    if (!at && natural && !sel && (keep || view)) { // the People button stands on its place, or a view has packed the names closer: step aside
+      const b = box(nx, ny); if (view || b[0] < keep[0] + keep[2] && b[0] + b[2] > keep[0] && b[1] < keep[1] + keep[3] && b[1] + b[3] > keep[1]) { let best = (view ? 45 : 90) * dpr; for (let j = -16; j <= 8; j++) for (let i = -16; i <= 8; i++) { const x = mid(hx + i * 5 * dpr, half, vw - half), y = ny + j * 5 * dpr, d = Math.hypot(x - hx, y - hy); if (d < best && free(box(x, y))) { best = d; at = [x, y]; } } }
     }
     if (!at && shows) { // the nearest spot where the land in view is wide enough
       const lw = w / s * 0.42, me = o.i + 1, own = (x, y) => geo.own[(y | 0) * W + (x | 0)] === me; let best = 1e9;
@@ -529,10 +553,7 @@ function names(S, on, pts, X, Y) {
     const pale = prev && !mine && !n ? 0.55 : 1; text(c, lx + fw / 2, ly, px, pale);
     if (fc) text(fc, lx - tw / 2 + 6 * px, ly + px / 2, px, pale);
     if (mine) cx.drawImage(spr('crown'), Math.round(lx - 5 * cq), Math.round(ly - th / 2 - 5 * cq), 9 * cq, 6 * cq);
-    if (n) {
-      const ay = Math.round(ly + th / 2 + 5 * q), ax = Math.round(lx - (9 + num.width) * q / 2);
-      arrow(n > 0, n > 0 ? '#fffdf2' : C.blue, ax, Math.round(ay - 3.5 * q), q); text(num, ax + 9 * q + num.width * q / 2, ay + q, q);
-    } else if (tr) arrow(tr > 0, tr > 0 ? C.cream : C.blue, Math.round(lx - 3.5 * px), Math.round(ly + th / 2), px);
+    if (n) folk(n, Math.abs(Math.round(n)), lx, ly + th / 2, q); else if (tr) folk(tr, '', lx, ly + th / 2, px);
     if (edge) { // a gold pointer: that way
       const e = tint(edge, C.gold), k = tint(edge, C.ink), ew = e.width * px, eh = e.height * px, cy = ly + down / 2;
       const [gx, gy] = edge === 'chevL' ? [m, cy - eh / 2] : edge === 'chevR' ? [vw - m - ew, cy - eh / 2] : edge === 'chevU' ? [lx - ew / 2, Math.max(m, ly - th / 2 - eh - px)] : [lx - ew / 2, Math.min(vh - m - eh, ly + th / 2 + down + px)];
@@ -666,13 +687,17 @@ R.map = {
   },
   scrollTo(id, now) { if (!geo || !geo.area[id]) return; vel = home = null; goal = viewOf(id); if (now) { cam = goal(); goal = null; } dirty = true; },
   silhouette, STEPS, stepOf,
-  view(k) { view = k || null; dirty = true; },
-  showPreview(p) { prev = p || null; dirty = true; },
+  view(k) {
+    k = k || null; if (k === view) return; const was = view; view = k; dirty = true; if (k) crowd = k; if (!cam || !geo || sel) return;
+    if (k) { if (!was) back = { x: cam.x, top: cam.y - vh / 2 / cam.s }; vel = home = null; goal = most; }
+    else if (back) { const b = back; back = null; vel = null; goal = () => spot(b.x, b.top + vh / 2 / baseS(), baseS()); }
+  },
+  showPreview(p) { prev = p && p.own ? p : null; /* a tax for the whole nation has no place of its own */dirty = true; },
   clearPreview() { prev = null; dirty = true; },
   merge(change, done) { if (done) done(); },
   busy: () => false,
   // for tests: houses that fit, and where things are on screen (css px)
-  probe: () => ({ cam: { ...cam }, moving: !!(goal || vel || drag || easing), strips: geo.strips.filter(Boolean).length, names: drawn, view, walk: walk.map(w => ({ ...w })), walkers, wishes: Object.fromEntries(Object.entries(bubs).map(([id, b]) => [id, { box: b.box, edge: b.edge || null, age: b.age }])), areas: Object.fromEntries(geo.list.map(o => { place(o); const f = (v, c, s) => ((v - c) * cam.s + s / 2) / dpr;
-    return [o.id, { slots: o.slots.length, small: o.small, few: o.few, n: o.n, x: f(o.cx, cam.x, vw), y: f(o.cy, cam.y, vh), label: [f(o.label[0], cam.x, vw), f(o.label[1], cam.y, vh)], box: [f(o.box[0], cam.x, vw), f(o.box[1], cam.y, vh), f(o.box[2], cam.x, vw), f(o.box[3], cam.y, vh)] }]; })) }),
+  probe: () => ({ cam: { ...cam }, moving: !!(goal || vel || drag || easing), strips: geo.strips.filter(Boolean).length, names: drawn, trend: Object.fromEntries(Object.entries(show).map(([id, v]) => [id, v.trend])), view, walk: walk.map(w => ({ ...w })), walkers, wishes: Object.fromEntries(Object.entries(bubs).map(([id, b]) => [id, { box: b.box, edge: b.edge || null, age: b.age }])), areas: Object.fromEntries(geo.list.map(o => { place(o); const f = (v, c, s) => ((v - c) * cam.s + s / 2) / dpr;
+    return [o.id, { sites: o.proj.map(q => [f(q[0], cam.x, vw), f(q[1], cam.y, vh)]), slots: o.slots.length, small: o.small, few: o.few, n: o.n, x: f(o.cx, cam.x, vw), y: f(o.cy, cam.y, vh), label: [f(o.label[0], cam.x, vw), f(o.label[1], cam.y, vh)], box: [f(o.box[0], cam.x, vw), f(o.box[1], cam.y, vh), f(o.box[2], cam.x, vw), f(o.box[3], cam.y, vh)] }]; })) }),
 };
 })();

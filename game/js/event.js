@@ -57,7 +57,8 @@ var R = globalThis.R = globalThis.R || {};
       };
       if (change.type === 'merge' && R.map.merge) R.map.merge(change, card); else card();
     },
-    isOpen: () => busy, day,
+    isOpen: () => busy || !!R.$('.hear', box()), day,
+    hearing: (S, done) => R.house.hearing(S, done), // somebody stands up against a law (house.js)
     facts(list) { paper(R.icon('stamp', 26), `<ul class="facts">${list.map(factRow).join('')}</ul>`, 'Facts'); },
     changes() {
       paper(R.icon('crown', 22), R.changes.map(c => `<h2>b${c.b}<time>${day(c.d)}</time></h2><ul class="news-list">${c.items.map(i => `<li>${R.esc(i)}</li>`).join('')}</ul>`).join(''), "What's new");

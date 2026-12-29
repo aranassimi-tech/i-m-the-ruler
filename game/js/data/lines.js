@@ -386,5 +386,85 @@ R.lines = {
     "{to} borrows people from {area}.",
     "Off to {to}, says {area}.",
     "{area} waves. {to} makes room."
+  ],
+  'nation-low': [
+    "Lower tax for all. The Ruler waits for thanks.",
+    "Everyone keeps more. The chest keeps less.",
+    "Coins stay in pockets all over the map."
+  ],
+  'nation-normal': [
+    "Tax is back to normal for everyone.",
+    "The usual tax, all round. Very calm, Ruler.",
+    "No more tax surprises. For now."
+  ],
+  'nation-high': [
+    "Higher tax for all. Nobody is left out.",
+    "The whole map digs deeper into its pockets.",
+    "The chest cheers. It cheers alone."
+  ],
+  'law-lay': [
+    "On the table: {law}. Stand back.",
+    "Debate time: {law}. Brew coffee.",
+    "You want {law} changed. Bold, Ruler."
+  ],
+  'law-read': [
+    "{law} got through a reading. Onward.",
+    "One step closer on {law}.",
+    "A small step on {law}. Try to look calm."
+  ],
+  'law-pass': [
+    "It passed! New rules on {law}.",
+    "{law}: changed. Your signature is huge.",
+    "Done. {law} will never be the same."
+  ],
+  'law-fell': [
+    "{law} stalled once too often. It fell.",
+    "The change to {law} did not make it.",
+    "{law} fell flat. You saw nothing."
+  ],
+  'law-dropped': [
+    "Quietly off the table: {law}.",
+    "No more talk of {law}. For now.",
+    "The papers on {law} go in a drawer."
+  ],
+  'hearing': [
+    "{group} wants a word about {law}.",
+    "A snag on {law}: {group}.",
+    "{group} on {law}: hold on, Ruler."
+  ],
+  'promise': [
+    "You gave your word to {group}.",
+    "A promise on {law}. Write it down.",
+    "{group}: we will remember that, Ruler."
+  ],
+  'promise-kept': [
+    "You kept your word on {law}. Gasp!",
+    "A promise kept. The moose is moved.",
+    "{law}, as promised. Well, well, Ruler."
+  ],
+  'promise-broken': [
+    "Your promise on {law} has expired.",
+    "About {law}: you did say, Ruler.",
+    "A broken promise. It made a loud noise."
+  ],
+  'gov-new': [
+    "A new government. Fresh chairs, warm hopes.",
+    "New faces at your table. Learn the names.",
+    "The government changes. The coffee stays."
+  ],
+  'trust-low': [
+    "People squint at you a bit, Ruler.",
+    "Trust is wearing thin. Smile carefully.",
+    "Your word weighs less than last week."
+  ],
+  'trust-lost': [
+    "Hardly anyone believes you now, Ruler.",
+    "Trust is gone. Even the moose looks away.",
+    "You speak. The room checks its watch."
+  ],
+  'trust-back': [
+    "People are listening to you again.",
+    "Trust creeps back. Don't startle it.",
+    "Your word is worth something again."
   ]
 };

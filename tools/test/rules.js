@@ -1,15 +1,14 @@
-// The rules side of the acceptance checks 3 and 5-10 in docs/v0-spec.md, 1, 5, 6, 7 of step 1 2, 3, 4 of step 2 in docs/v02-spec.md, and step P1 of docs/pops-design.md. Run: node tools/test/rules.js
+// The rules side of the acceptance checks 3 and 5-10 in docs/v0-spec.md, 1, 5, 6, 7 of step 1 2, 3, 4 of step 2 in docs/v02-spec.md, and steps P1 and P2a of docs/pops-design.md (government alone: govern.js). Run: node tools/test/rules.js
 'use strict';
 const R = require('../load.js')(), T = R.TUNE, P = R.packs.sweden, E = P.eras.folkhemmet;
 let n = 0, bad = 0;
 const ok = (c, what) => { n++; if (!c) { bad++; console.log('FAILED: ' + what); } };
 const near = (a, b) => Math.abs(a - b) < 1e-9, copy = x => JSON.parse(JSON.stringify(x));
 const game = (seed = 1) => R.newGame(P, 'folkhemmet', seed), run = (S, m) => { const ev = []; while (m--) ev.push(...R.tick(S)); return ev; };
-const CHOICES = [['tax', 'low'], ['tax', 'normal'], ['tax', 'high'], ['services', 'lean'], ['services', 'normal'], ['services', 'generous'], ['project', 'small'], ['project', 'big']];
+const CHOICES = [['tax', -1], ['tax', 0], ['tax', 1], ['step', -1], ['step', 0], ['step', 1], ['project', 'homes'], ['project', 'school'], ['project', 'clinic']], IDS = R.PARTIES.map(p => p.id);
 const noAsks = f => () => { const m = T.ask.max; T.ask.max = 0; f(); T.ask.max = m; }; // for checks that look at one lever alone
 const finish = (S, id) => { const p = R.area(S, id).projects.at(-1); p.left = 0; }; // the crane leaves at once
 const targets = S => Object.fromEntries(S.areas.map(a => [a.id, R.target(S, a.id)]));
-const other = { tax: 'high', services: 'lean' };
 const check = (no, f) => { const b = bad; f(); console.log((bad > b ? 'FAIL ' : 'ok   ') + no); };
 
 check('new game', () => {
@@ -20,7 +19,7 @@ check('new game', () => {
   ok(near(S.areas.reduce((s, a) => s + a.weight, 0), 25), 'weights add up to 25'); ok(Math.abs(S.net - 2) < 1e-6, 'two coins a month at the start');
   ok([['gotaland', 10], ['svealand', 6], ['norrland', 9]].every(([p, n]) => E.areas.filter(a => a.part === p).length === n), 'three parts');
   ok(E.areas.every(a => a.emblem && a.emblem.fact === 'emblem-' + a.id), 'every landskap has an emblem entry');
-  ok(S.areas.every(a => a.size === 100 && a.tax === 'normal' && a.services === 'normal' && a.name), 'areas start equal');
+  ok(S.areas.every(a => a.size === 100 && a.step === 0 && !a.stepWait && a.name) && S.tax === 0 && !S.gov.length && !S.bill && S.v === 4, 'areas start equal');
   ok(S.areas.every(a => R.target(S, a.id) === 100), 'nobody is heading anywhere yet');
 });
 
@@ -42,7 +41,9 @@ check('3 clock: 10 months at each speed', () => {
 
 const KEYS = R.pops.KEYS, LAND = 25, total = S => S.areas.reduce((s, a) => s + R.pops.people(a), 0), close = (a, b, e = 1e-6) => Math.abs(a - b) < e;
 // A thumb that pulls anything anywhere
-const thumb = seed => { let s = seed; const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; return S => { const [l, c] = CHOICES[Math.floor(rnd() * 8)]; return R.pull(S, S.areas[Math.floor(rnd() * S.areas.length)].id, l, c); }; };
+const thumb = seed => { let s = seed; const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; return S => { const [l, c] = CHOICES[Math.floor(rnd() * 9)], id = S.areas[Math.floor(rnd() * S.areas.length)].id;
+  if (!S.gov.length || rnd() < 0.02) R.gov.form(S, IDS.filter(() => rnd() < 0.5)); if (S.hearing) R.laws.answer(S, ['mend', 'promise', 'force', 'wait'][Math.floor(rnd() * 4)]) || R.laws.answer(S, 'wait'); const can = R.laws.open(S); if (can.length && rnd() < 0.3) { const x = can[Math.floor(rnd() * can.length)]; R.laws.lay(S, x.law, x.to); }
+  return R.pull(S, l === 'tax' ? null : id, l, c); }; };
 
 check('P1 the start: the same people everywhere', () => {
   ok(KEYS.join() === 'farm,hand,work,desk,staff,shop,home,old' && R.POPS.every(p => p.name), 'eight kinds');
@@ -57,7 +58,7 @@ check('P1 people only come by birth and go by death; every why and part adds up'
   for (let g = 1; g <= 8; g++) {
     const S = game(g), pull = thumb(g * 31), first = total(S);
     while (!S.over) {
-      if (g > 1) for (let i = 0; i < g % 4 + 1; i++) pull(S); if (g === 5) S.coins = Math.max(S.coins, 300);
+      if (g > 1) for (let i = 0; i < g % 4 + 1; i++) pull(S); if (S.hearing) R.laws.answer(S, 'wait'); if (g === 5) S.coins = Math.max(S.coins, 300);
       const was = total(S), { born, died } = S.folk; R.tick(S);
       worst = Math.max(worst, Math.abs(total(S) - was - (S.folk.born - born) + (S.folk.died - died))); moved += S.areas.reduce((s, a) => s + Math.abs(a.moved), 0); ok(close(S.areas.reduce((s, a) => s + a.moved, 0), 0), 'who leaves one arrives at another');
       if (S.month % 5) continue;
@@ -72,19 +73,22 @@ check('P1 people only come by birth and go by death; every why and part adds up'
   ok(worst < 1e-9 && moved > 100, `off by ${worst} at most`);
 });
 
-check('P1 kinds feel a lever differently, and change with it', noAsks(() => {
-  const S = game(), a = R.area(S, 'narke'), b = R.area(S, 'skane'); S.coins = 900; R.pull(S, 'narke', 'services', 'generous'); R.pull(S, 'skane', 'tax', 'high'); const c = R.area(S, 'jamtland');
-  const p = R.preview(S, 'dalarna', 'services', 'lean').pops; ok(p.old.to - p.old.from === -11 && p.shop.to > p.shop.from - 1 && !R.preview(S, 'dalarna', 'services', 'generous').pops.none, 'lean services hit the old, not the shops');
-  run(S, 60); ok(a.pops.old.living > c.pops.old.living + 6 && b.pops.shop.living < c.pops.shop.living - 7, 'living moved'); ok(R.pops.share(a, 'staff') > R.pops.share(c, 'staff') * 1.3 && b.pops.shop.n < c.pops.shop.n * 0.92, 'and so did the work');
-  ok(a.size > b.size + 1, 'people went where life is better'); ok(R.pops.trend(c, 'farm') === -1 && R.pops.trend(c, 'desk') === 1, 'trends');
-  const m = R.pops.moves(S, b, 'work'); ok(m.out.length > 0 && m.out.length <= 2 && m.out.every(x => R.neighbours(S, 'skane').includes(x)), 'where they move'); const f = R.pops.moves(S, c, 'farm'); ok(f.work.length <= 2 && f.work[0].to === 'work' && f.work[0].dir === 1 && !f.out.length, 'what they become'); ok(R.pops.moves(S, a, 'staff').work.every(x => x.dir === -1), 'and who joins');
+const law = (S, id, at) => { S.law[id] = { at, age: 0, times: 0 }; S.net = R.budget.net(S); };
+check('P1 kinds feel a law, a tax and a building differently, and change with it', noAsks(() => {
+  const S = game(), a = R.area(S, 'narke'), b = R.area(S, 'skane'), c = R.area(S, 'jamtland'); S.coins = 900; R.pull(S, 'narke', 'project', 'clinic'); R.pull(S, 'skane', 'step', 1);
+  const p = R.preview(S, 'dalarna', 'project', 'clinic').pops; ok(near(p.old.to - p.old.from, 5) && near(p.desk.to - p.desk.from, 1), 'a clinic is for the old'); const t = R.preview(S, 'dalarna', 'step', 1).pops; ok(t.shop.to - t.shop.from < 3 * (t.old.to - t.old.from), 'tax is felt by the shops');
+  run(S, 60); ok(a.pops.old.living > c.pops.old.living + 3 && b.pops.shop.living < c.pops.shop.living - 2, 'living moved'); ok(a.size > c.size + 0.5 && c.size > b.size + 0.5, 'people went where life is better'); ok(R.pops.trend(c, 'farm') === -1 && R.pops.trend(c, 'desk') === 1, 'trends');
+  const A = game(), Z = game(); for (const [l, x] of [['land', 0], ['child', 2], ['school', 2], ['care', 2], ['trade', 2]]) law(Z, l, x); const old = Z.areas[0].pops.old.living; run(A, 120); run(Z, 120); const sh = (S, k) => R.pops.nation(S, k).share;
+  ok(sh(Z, 'farm') > sh(A, 'farm') * 1.15 && sh(Z, 'home') < sh(A, 'home') * 0.9 && sh(Z, 'staff') > sh(A, 'staff') * 1.4 && sh(Z, 'shop') > sh(A, 'shop') * 1.15, 'laws change who lives there'); ok(Z.areas[0].pops.old.living > A.areas[0].pops.old.living + 5 && old < A.areas[0].pops.old.living + 5, 'free care is for the old');
+  const m = R.pops.moves(S, b, 'work'); ok(m.out.length > 0 && m.out.length <= 2 && m.out.every(x => R.neighbours(S, 'skane').includes(x)), 'where they move'); const f = R.pops.moves(S, c, 'farm'); ok(f.work.length <= 2 && f.work[0].to === 'work' && f.work[0].dir === 1 && !f.out.length, 'what they become');
+  const U = game(), sad = R.area(U, 'narke'); for (const k of KEYS) sad.pops[k].mem = -40; run(U, 1); for (let i = 0; i < 36; i++) { for (const k of KEYS) sad.pops[k].mem = -40; R.tick(U); } ok(sad.face === 'sulk' && sad.size < 0.99 * R.area(U, 'jamtland').size && R.mood.face(sad).pay < 0.5, 'a landskap that sulks loses people and pays less than half');
 }));
 
 check('P1 equal landskap grow apart, and not in step', () => {
   let most = 0; for (let g = 1; g <= 4; g++) { const S = game(g); while (!S.over) most = Math.max(most, R.tick(S).filter(e => /^mood/.test(e.type)).length); } ok(most <= 10, 'faces of one month: ' + most);
   let off = 0; for (let g = 1; g <= 8; g++) {
     const S = game(g); // answers wishes it can pay for, one lever every second month
-    for (let i = 0; i < 60; i++) { if (i % 2) { const q = S.asks.find(q => { const p = R.quote(S, q.area, q.lever, q.choice); return S.coins - p.cost > 30 && S.net + p.perMonth > 1 && R.can(S, q.area, q.lever, q.choice).ok; }); if (q) R.pull(S, q.area, q.lever, q.choice); else if (S.net < 3) { const a = [...S.areas].sort((x, y) => y.mood - x.mood).find(a => R.can(S, a.id, 'tax', 'high').ok); if (a) R.pull(S, a.id, 'tax', 'high'); } } R.tick(S); }
+    for (let i = 0; i < 60; i++) { if (i % 2) { const q = S.asks.find(q => { const p = R.quote(S, q.area, q.lever, q.choice); return S.coins - p.cost > 30 && S.net + p.perMonth > 1 && R.can(S, q.area, q.lever, q.choice).ok; }); if (q) R.pull(S, q.area, q.lever, q.choice); else if (S.net < 3 && S.coins < 60) R.pull(S, null, 'tax', 1); } R.tick(S); }
     const mid = f => S.areas.map(f).sort((x, y) => x - y)[12], ms = mid(a => a.size), mm = mid(a => a.mood);
     off += S.areas.filter(a => Math.abs(a.size - ms) >= 3 || Math.abs(a.mood - mm) >= 4 || KEYS.some(k => Math.abs(R.pops.share(a, k) - mid(b => R.pops.share(b, k))) >= 0.01)).length / 8;
   }
@@ -94,87 +98,123 @@ check('P1 equal landskap grow apart, and not in step', () => {
 // Every choice; fresh or lived-in, with and without a request, in the black, going into debt and in debt. The money and living at once, size and mood by playing on.
 check('5 preview equals what happens', () => {
   let grants = 0, far = 0; const max = T.ask.max, lands = E.areas.map(a => a.id);
-  for (const id of lands) for (const [n8, [lever, choice]] of CHOICES.entries()) for (const busy of [false, true]) for (const asked of [false, true]) for (const coins of [900, 100, -40]) {
-    if ((lands.indexOf(id) + n8 + busy * 3 + asked * 5 + coins / 20) % 3) continue; // every third, spread over all
-    const S = game(), a = R.area(S, id), what = [id, lever, choice, busy ? 'busy' : 'fresh', asked ? 'asked' : '', coins].join(' ');
-    if (busy) { S.coins = 900; R.pull(S, id, 'project', 'small'); R.pull(S, R.neighbours(S, id)[0], 'tax', 'low'); R.pull(S, id, 'services', 'generous'); run(S, 8); a.wait.tax = a.wait.services = 0; }
-    if (lever !== 'project' && a[lever] === choice) { a[lever] = other[lever]; if (choice === other[lever]) a[lever] = 'normal'; }
-    S.asks = asked ? [{ area: id, pop: 'home', lever, choice, left: 5 }] : []; S.coins = coins; S.net = R.budget.net(S);
-    const was = JSON.stringify(S), p = R.preview(S, id, lever, choice), O = copy(S), quick = R.quote(S, id, lever, choice);
+  for (const id0 of lands) for (const [n8, [lever, choice]] of CHOICES.entries()) for (const busy of [false, true]) for (const asked of [false, true]) for (const coins of [900, 100, -40]) {
+    const nation = lever === 'tax', id = nation ? null : id0; if ((lands.indexOf(id0) + n8 + busy * 3 + asked * 5 + coins / 20) % 4 || (nation && (asked || lands.indexOf(id0) > 7))) continue; // every fourth, spread over all
+    const S = game(), a = R.area(S, id0), what = [id, lever, choice, busy ? 'busy' : 'fresh', asked ? 'asked' : '', coins].join(' ');
+    if (busy) { S.coins = 900; law(S, 'care', 1); R.pull(S, id0, 'project', 'homes'); R.pull(S, R.neighbours(S, id0)[0], 'step', -1); R.pull(S, id0, 'step', 1); run(S, 10); a.stepWait = 0; }
+    if (nation && S.tax === choice) S.tax = choice ? 0 : 1; if (lever === 'step' && a.step === choice) a.step = choice ? 0 : 1;
+    S.asks = asked ? [{ area: id0, pop: 'home', lever, choice, left: 5 }] : []; S.coins = coins; S.net = R.budget.net(S);
+    const was = JSON.stringify(S), p = R.preview(S, id, lever, choice), O = copy(S), quick = R.quote(S, id, lever, choice), L = nation ? S.areas : [a], mean = (S, f) => { let s = 0, t = 0; for (const b of nation ? S.areas : [R.area(S, id)]) { const n = R.pops.adults(b); s += n * f(b); t += n; } return s / t; };
     ok(JSON.stringify(S) === was, what + ': preview changes nothing'); ok(quick.cost === p.cost && quick.perMonth === p.perMonth, what + ': quote');
-    const goals = KEYS.map(k => R.pops.goal(S, a, k)), net = R.budget.net(S), r = R.pull(S, id, lever, choice);
+    const goal = k => { let s = 0, t = 0; for (const b of L) { s += b.pops[k].n * R.pops.goal(S, b, k); t += b.pops[k].n; } return s / t; }, goals = KEYS.map(goal), net = R.budget.net(S), r = R.pull(S, id, lever, choice);
     if (!r.ok) { ok(r.why === 'coins' && coins - p.cost < T.credit, what + ': refused, ' + r.why); continue; }
-    ok(coins - S.coins === p.cost && p.cost === r.cost, what + ': price'); ok(p.granted === asked && r.events.some(e => e.type === 'ask-yes') === asked && !S.asks.length, what + ': the request'); if (asked) grants++;
-    if (lever === 'project') { ok(p.months === T.project[choice].build && KEYS.every((k, i) => near(R.pops.goal(S, a, k), goals[i])), what + ': nothing before it is built'); finish(S, id); }
-    ok(near(R.budget.net(S) - net, p.perMonth), what + ': coins a month');
-    KEYS.forEach((k, i) => { const to = R.pops.goal(S, a, k), q = p.pops[k]; ok(q ? near(q.from, goals[i]) && near(q.to, to) : near(to, goals[i]), what + ': living of ' + k); });
-    if (far++ % 4) continue; // the two years ahead, against the same two years without it
-    S.asks = []; O.asks = []; T.ask.max = 0; run(S, 12); run(O, 12); const b = R.area(O, id);
-    ok(close(p.mood.to - p.mood.from, a.mood - b.mood), what + ': mood after a year'); run(S, 12); run(O, 12); T.ask.max = max;
-    ok(close(p.own.from, b.size) && close(p.own.to, a.size), what + ': size after two years'); ok(p.neighbours.length === R.neighbours(S, id).length && p.neighbours.every(x => close(x.points, R.area(S, x.id).size - R.area(O, x.id).size)), what + ': neighbours');
+    ok(near(coins - S.coins, p.cost) && p.cost === r.cost, what + ': price'); ok(p.granted === asked && r.events.some(e => e.type === 'ask-yes') === asked && !S.asks.length, what + ': the request'); if (asked) grants++;
+    if (lever === 'project') { ok(p.months === T.project.build && KEYS.every((k, i) => near(goal(k), goals[i])), what + ': nothing before it is built'); finish(S, id); }
+    ok(close(R.budget.net(S) - net, p.perMonth, 1e-9), what + ': coins a month');
+    KEYS.forEach((k, i) => { const to = goal(k), q = p.pops[k]; ok(q ? close(q.from, goals[i]) && close(q.to, to) : close(to, goals[i]), what + ': living of ' + k); });
+    if (far++ % 3) continue; // the two years ahead, against the same two years without it
+    S.asks = []; O.asks = []; T.ask.max = 0; run(S, 12); run(O, 12);
+    ok(close(p.mood.to - p.mood.from, mean(S, x => x.mood) - mean(O, x => x.mood)), what + ': mood after a year'); run(S, 12); run(O, 12); T.ask.max = max; if (nation) { ok(p.own === null && !p.neighbours.length, 'the nation has no neighbours here'); continue; }
+    ok(close(p.own.from, R.area(O, id).size) && close(p.own.to, a.size), what + ': size after two years'); ok(p.neighbours.length === R.neighbours(S, id).length && p.neighbours.every(x => close(x.points, R.area(S, x.id).size - R.area(O, x.id).size)), what + ': neighbours');
   }
-  ok(grants > 100 && far > 300, `tried: ${grants} requests, ${far} pulls`);
-  const F = game(), gold = R.area(F, 'gotland'); gold.weight = 0.1; ok(R.budget.price(F, 'gotland', 'big') === 75, 'price floor at half'); gold.weight = 2; ok(R.budget.price(F, 'gotland', 'big') === 300, 'above it the price follows the weight');
-  const S = game(); ok(R.preview(S, 'nowhere', 'tax', 'low') === null && R.preview(S, 'uppland', 'tax', 'toString') === null, 'unknown: null');
+  ok(grants > 100 && far > 250, `tried: ${grants} requests, ${far} pulls`);
+  const F = game(), gold = R.area(F, 'gotland'); gold.weight = 0.1; ok(R.budget.price(F, 'gotland') === 30, 'price floor at half'); gold.weight = 2; gold.projects = [{ kind: 'homes', left: 0 }]; ok(R.budget.price(F, 'gotland') === 180, 'above it the price follows the weight, and each building makes the next one dearer');
+  const S = game(); ok(R.preview(S, 'nowhere', 'step', 1) === null && R.preview(S, 'uppland', 'step', 'toString') === null && R.preview(S, 'uppland', 'project', 'castle') === null && R.preview(S, null, 'services', 1) === null, 'unknown: null');
 });
 
 check('6 the neighbours feel it: better pulls people over the border, worse sends them', () => {
-  for (const [lever, choice, sign] of [['tax', 'low', 1], ['tax', 'high', -1], ['services', 'lean', -1], ['services', 'generous', 1], ['project', 'small', 1], ['project', 'big', 1]]) for (const { id } of E.areas) {
+  for (const [lever, choice, sign] of [['step', -1, 1], ['step', 1, -1], ['project', 'homes', 1], ['project', 'school', 1], ['project', 'clinic', 1]]) for (const { id } of E.areas) {
     const p = R.preview(game(), id, lever, choice), what = [lever, choice, id].join(' ');
     ok(Math.sign(p.own.to - p.own.from) === sign && p.neighbours.every(n => Math.sign(n.points) === -sign), what);
   }
-  const g = R.preview(game(), 'gotland', 'project', 'big').neighbours; ok(g.map(x => x.id).sort().join() === 'oland,smaland', 'Gotland reaches Oland and Smaland');
+  const g = R.preview(game(), 'gotland', 'project', 'homes').neighbours; ok(g.map(x => x.id).sort().join() === 'oland,smaland', 'Gotland reaches Oland and Smaland');
 });
 
-check('7 cooldowns, projects, coins', noAsks(() => {
+check('7 the nation and five marks, buildings, coins', noAsks(() => {
   const S = game(), id = 'uppland', a = R.area(S, id);
-  const refuse = (l, c, why) => { const was = JSON.stringify(S), r = R.pull(S, id, l, c); ok(!r.ok && r.why === why && JSON.stringify(S) === was, `${l} ${c} should be refused (${why}), got ${r.why}`); };
-  refuse('tax', 'normal', 'same'); S.coins = -51; refuse('project', 'big', 'coins'); S.coins = 120;
-  ok(R.pull(S, id, 'tax', 'low').ok && R.can(S, id, 'services', 'lean').ok, 'levers cool down apart'); ok(R.can(S, 'skane', 'tax', 'low').ok, 'areas cool down apart');
-  for (let i = 0; i < T.cooldown; i++) { refuse('tax', 'high', 'wait'); R.tick(S); }
-  ok(R.can(S, id, 'tax', 'high').ok, 'open again after the cooldown');
-  S.coins = 900; ok(R.pull(S, id, 'project', 'small').events[0].type === 'project-start', 'start'); refuse('project', 'small', 'building');
-  run(S, 6); ok(a.projects[0].left === 0, 'built in 6'); S.coins = 900; ok(R.pull(S, id, 'project', 'big').ok, 'a second one'); run(S, 18);
-  refuse('project', 'small', 'slots'); ok(near(R.pops.parts(S, a, 'work')[3].points, 7.5), 'both count');
-  const G = game(); R.pull(G, id, 'project', 'small'); run(G, 6); let m = 0; while (R.pops.parts(G, R.area(G, id), 'work')[3].points > 0) { m++; R.tick(G); }
-  ok(m === T.projectLasts && !R.area(G, id).projects.length, 'lasts 120 months, was ' + m);
-  G.coins = -140.1; ok(R.can(G, id, 'project', 'small').why === 'coins', 'a hair past the line of the bank'); G.coins = -140; ok(R.can(G, id, 'project', 'small').ok, 'exactly on it');
+  const refuse = (l, c, why, to = l === 'tax' ? null : id) => { const was = JSON.stringify(S), r = R.pull(S, to, l, c); ok(!r.ok && r.why === why && JSON.stringify(S) === was, `${l} ${c} should be refused (${why}), got ${r.why}`); };
+  refuse('tax', 0, 'same'); refuse('step', 0, 'same'); S.coins = -141; refuse('project', 'homes', 'coins'); S.coins = 120;
+  ok(R.pull(S, null, 'tax', 1).events[0].type === 'nation-high' && near(R.budget.rate(S, a), 1.16), 'the nation'); ok(R.pull(S, id, 'step', -1).events[0].type === 'tax-low' && near(R.budget.rate(S, a), 1.06), 'and one landskap below it');
+  for (let i = 0; i < T.cooldown; i++) { refuse('tax', 0, 'wait'); refuse('step', 0, 'wait'); R.tick(S); }
+  ok(R.can(S, null, 'tax', 0).ok && R.can(S, id, 'step', 1).ok, 'both open again after a year');
+  for (const x of ['skane', 'narke', 'dalarna', 'gotland']) R.pull(S, x, 'step', 1); ok(R.marks(S) === 5, 'five marks'); refuse('step', 1, 'marks', 'halland'); ok(R.can(S, id, 'step', 1).ok, 'one of the five may turn'); R.pull(S, id, 'step', 0); ok(R.marks(S) === 4 && R.can(S, 'halland', 'step', -1).ok && a.stepWait === 0, 'taken back, it is free for another');
+  S.coins = 900; ok(R.pull(S, id, 'project', 'homes').events[0].type === 'project-start', 'start'); refuse('project', 'school', 'building');
+  run(S, T.project.build); ok(a.projects[0].left === 0, 'built in 9'); for (const c of ['school', 'clinic', 'homes']) { S.coins = 900; ok(R.pull(S, id, 'project', c).ok, 'another one'); run(S, 9); }
+  refuse('project', 'clinic', 'slots'); ok(near(R.pops.parts(S, a, 'work')[3].points, 12), 'all four count'); run(S, 150); ok(a.projects.length === 4, 'and they stay');
+  const G = game(); G.coins = -140.1; ok(R.can(G, id, 'project', 'homes').why === 'coins', 'a hair past the line of the bank'); G.coins = -140; ok(R.can(G, id, 'project', 'homes').ok, 'exactly on it');
 }));
+
+// P2a's check 6
+check('a tax nobody touched is never asked for', () => {
+  for (let g = 1; g <= 8; g++) { const S = game(g), was = []; for (let i = 0; i < 90; i++) for (const e of R.tick(S)) if (e.type === 'ask') was.push(R.asks.at(S, e.area).lever); ok(was.length > 9 && was.every(l => l === 'project'), 'only buildings are asked for'); }
+  let seen = 0; for (let g = 1; g <= 12; g++) { const S = game(g); for (const a of S.areas.slice(0, 5)) R.pull(S, a.id, 'step', 1); for (let i = 0; i < 200; i++) for (const e of R.tick(S)) if (e.type === 'ask') { const q = R.asks.at(S, e.area); if (q.lever === 'step') { seen++; ok(q.choice === 0 && R.area(S, e.area).step === 1 && [null, 'coins'].includes(R.can(S, e.area, 'step', 0).why), 'only an end to one you raised'); } } } ok(seen > 3, 'and that is asked for: ' + seen);
+});
 
 // Step 2's check 3
 check('8 debt: nothing is cut for you, and the line of the bank', () => {
-  const S = game(), id = 'narke', a = R.area(S, id), can = (l, c) => R.can(S, id, l, c).ok;
-  for (const b of S.areas) { R.pull(S, b.id, 'tax', 'low'); R.pull(S, b.id, 'services', 'generous'); }
-  const ev = run(S, 100); ok(S.coins < T.credit && S.areas.every(b => b.services === 'generous' && b.tax === 'low'), 'services stay as you set them: ' + S.coins);
+  const S = game(), id = 'narke', a = R.area(S, id), can = (l, c) => R.can(S, l === 'tax' ? null : id, l, c).ok;
+  R.pull(S, null, 'tax', -1); law(S, 'care', 2); law(S, 'pension', 1); const at0 = JSON.stringify(Object.values(S.law).map(l => l.at));
+  const ev = run(S, 100); ok(S.coins < T.credit && S.tax === -1 && JSON.stringify(Object.values(S.law).map(l => l.at)) === at0, 'laws stay as they are: ' + S.coins);
   ok(ev.filter(e => e.type === 'debt-start').length === 1 && !ev.some(e => e.type === 'debt-out'), 'debt starts once');
-  a.projects = []; a.wait.tax = a.wait.services = 0; a.tax = a.services = 'normal';
-  S.coins = -201; ok(can('tax', 'high') && can('services', 'lean') && !can('tax', 'low') && !can('services', 'generous') && !can('project', 'small') && !can('project', 'big'), 'at -201 only earning levers');
-  const r = R.pull(S, id, 'tax', 'low'); ok(!r.ok && r.why === 'coins' && r.events[0].type === 'bank-no', 'the bank says no');
-  a.tax = 'low'; ok(can('tax', 'normal') && can('tax', 'high'), 'at -201 up from low'); a.tax = 'high'; ok(!can('tax', 'normal'), 'at -201 not down from high'); a.tax = 'normal';
-  S.coins = -199; ok(can('tax', 'high') && can('services', 'lean') && can('tax', 'low') && can('services', 'generous') && !can('project', 'small'), 'at -199 tax and services all do');
-  S.coins = -140; ok(can('project', 'small') && !can('project', 'big'), 'a project down to -200'); S.coins = -50; ok(can('project', 'big'), 'a big one too'); S.coins = -50.5; ok(!can('project', 'big'), 'and no further');
-  const at = (coins, state = 98) => { const G = game(); G.coins = coins; G.state = state; G.wealth = R.budget.wealth(G); return [R.budget.interest(G), R.budget.stateStep(G)]; };
+  S.tax = 0; S.taxWait = 0; S.coins = -201; ok(can('tax', 1) && !can('tax', -1) && can('step', 1) && !can('step', -1) && !can('project', 'homes'), 'at -201 only what earns');
+  const r = R.pull(S, id, 'step', -1); ok(!r.ok && r.why === 'coins' && r.events[0].type === 'bank-no', 'the bank says no'); a.step = 1; ok(!can('step', 0), 'nor back from high'); a.step = 0;
+  S.coins = -199; ok(can('tax', 1) && can('tax', -1) && can('step', -1) && !can('project', 'homes'), 'at -199 all tax does'); S.coins = -140; ok(can('project', 'homes'), 'a building down to -200');
+  R.gov.form(S, IDS.slice(0, 3)); S.trust = 60; S.coins = -201; ok(R.laws.open(S).every(x => (R.laws.why(S, x.law, x.to) === 'coins') === (R.laws.coins(S, x.law, x.to) < 0)), 'past the line only laws that cost nothing');
+  const at = (coins, state = 98) => { const G = game(); G.coins = coins; G.state = state; G.wealth = R.budget.wealth(G); return [R.budget.interest(G), R.budget.stateStep(G)]; }, B0 = T.belt, g = T.greed;
   ok(at(100)[0] === 0 && near(at(-100)[0], 1.5) && at(-5000)[0] === 10, 'interest, ten at most');
-  ok(near(at(0)[1], T.stateGrow) && near(at(320)[1], T.stateGrow + 2) && near(at(998)[1], T.stateGrow + T.greed.max) && at(-1)[1] === 0 && at(-200)[1] === 0 && at(-201)[1] === -6 && at(-201, 72)[1] === -2 && at(-201, 70)[1] === 0, 'the step of the state in January');
-  const J = game(); run(J, 11); J.coins = 498; const w0 = J.wealth, s0 = J.state; R.tick(J); ok(near(J.state, s0 * J.wealth / w0 + T.stateGrow + (J.coins - 200) / 60) && J.wealth > w0 && J.month === 1, 'January does it, and follows the country'); R.tick(J); const st = J.state; run(J, 10); ok(J.state === st, 'and only January');
-  const U = game(); U.areas[0].projects = [{ kind: 'small', left: 0, life: 50 }, { kind: 'big', left: 3, life: 120 }]; ok(near(R.budget.net(game()) - R.budget.net(U), 0.4), 'upkeep for what stands'); U.areas[0].projects[1].left = 0; U.areas[0].weight = 0.1; ok(near(R.budget.upkeep(U.areas[0]), 0.7), 'half at least');
+  ok(near(at(0)[1], T.stateGrow) && near(at(320)[1], T.stateGrow + 120 / g.per) && near(at(998)[1], T.stateGrow + g.max) && at(-1)[1] === 0 && at(-200)[1] === 0 && at(-201)[1] === -B0 && at(-201, 72)[1] === -2 && at(-201, 70)[1] === 0, 'the step of the state in January');
+  const J = game(); run(J, 11); J.coins = 498; const w0 = J.wealth, s0 = J.state; R.tick(J); ok(close(J.state, s0 * (1 + T.stateFollow * (J.wealth / w0 - 1)) + T.stateGrow + (J.coins - g.over) / g.per) && J.wealth > w0 && J.month === 1, 'January does it, and follows the country'); R.tick(J); const st = J.state; run(J, 10); ok(J.state === st, 'and only January');
+  const U = game(); U.areas[0].projects = [{ kind: 'homes', left: 0 }, { kind: 'clinic', left: 3 }]; ok(near(R.budget.net(game()) - R.budget.net(U), T.upkeep), 'upkeep for what stands'); U.areas[0].projects[1].left = 0; U.areas[0].weight = 0.1; ok(near(R.budget.upkeep(U.areas[0]), T.upkeep), 'half at least');
   const B = game(); B.coins = 1; B.state = 105; const e1 = run(B, 1); ok(B.coins < 0 && e1.some(e => e.type === 'debt-start'), 'into debt'); B.state = 80; ok(run(B, 2).some(e => e.type === 'debt-out') && B.coins >= 0, 'and out');
 });
 
+// P2a's checks 1, 2 and 3
+check('laws: the preview comes true, readings, hearings, promises', noAsks(() => {
+  const three = seed => { const S = game(seed); R.gov.form(S, IDS.slice(0, 3)); return S; }, reading = R.luck;
+  let n1 = 0; for (let g = 1; g <= 12; g++) for (const x of R.laws.open(three(g))) for (const coins of [120, -60]) { // every open step, all readings won
+    const S = three(g); S.coins = coins; const was = JSON.stringify(S), p = R.laws.preview(S, x.law, x.to), what = [g, x.law, x.to, coins].join(' '); ok(JSON.stringify(S) === was, what + ': the preview changes nothing');
+    const Z = copy(S); law(Z, x.law, x.to); ok(near(R.budget.net(Z) - R.budget.net(S), p.coins), what + ': coins'); for (const k of KEYS) { const a = S.areas[3], b = Z.areas[3]; ok(close(R.pops.goal(Z, b, k) - R.pops.goal(S, a, k), p.pops[k].living + (R.pops.parts(Z, b, k)[0].points - R.pops.parts(S, a, k)[0].points)), what + ': living of ' + k); }
+    const mem = S.areas[0].pops.shop.mem; ok(R.laws.lay(S, x.law, x.to) && near(S.bill.odds, p.odds) && R.laws.why(S, x.law, x.to) === 'busy' && R.laws.lay(S, x.law, x.to) === false, what + ': on the table'); R.luck = () => 0; let m = 0; while (S.bill && m < 60) { R.tick(S); m++; } R.luck = reading; n1++;
+    ok(S.law[x.law].at === x.to && Math.abs(m - p.months) <= 1, `${what}: law after ${m} months, said ${p.months}`); ok(Math.sign(S.areas[0].pops.shop.mem - mem) === Math.sign(p.pops.shop.like), what + ': friends are glad, foes sulk');
+  }
+  ok(n1 > 80, 'tried ' + n1);
+  // The odds are the odds: how often a reading is lost
+  let lost = 0, said = 0, N = 0; for (let g = 1; g <= 400; g++) { const S = three(g), x = R.laws.open(S)[g % R.laws.open(S).length]; R.laws.lay(S, x.law, x.to); while (S.bill && !S.bill.step && !S.hearing) R.tick(S); if (!S.bill) continue; N++; said += 1 - S.bill.odds; if (S.hearing) lost++; } ok(Math.abs(lost - said) < 0.08 * N, `readings lost: ${lost}, by the odds ${said.toFixed(0)}, of ${N}`);
+  // A hearing holds the clock, and each answer does what it says
+  const held = g => { const S = three(g); R.luck = () => 1; const x = R.laws.open(S)[0]; R.laws.lay(S, x.law, x.to); let ev = []; while (!S.hearing) ev = R.tick(S); R.luck = reading; ok(ev.some(e => e.type === 'hearing' && R.GROUPS.some(q => q.id === e.group)), 'a group stands up, never a party'); return S; }; let promised = 0;
+  for (let g = 1; g <= 20; g++) {
+    const H = held(g), was = JSON.stringify(H), b = H.bill, G = R.GROUPS.find(q => q.id === H.hearing.group); ok(R.gov.heard(H, G, b) < 0, 'and one that loses by it'); ok(!R.tick(H).length && JSON.stringify(H) === was, 'the clock stands still'); ok(R.laws.answer(H, 'dance') === false, 'only four answers'); const again = () => JSON.parse(was); ok(R.preview(H, 'skane', 'step', 1).own.to !== 0 && JSON.stringify(H) === was, 'other previews still work');
+    let S = again(); ok(R.laws.answer(S, 'mend') && S.coins === H.coins - R.LAWTUNE.mend && S.bill.step === 1 && !S.hearing, 'made up for'); S = again(); S.coins = -170; ok(R.laws.answer(S, 'mend') === false && S.hearing, 'not past the line of the bank');
+    S = again(); ok(R.laws.answer(S, 'force') && near(S.trust, H.trust - R.LAWTUNE.force) && S.areas[0].pops.shop.mem <= H.areas[0].pops.shop.mem, 'forced');
+    S = again(); for (let i = 1; i <= 3; i++) { ok(R.laws.answer(S, 'wait') && !S.hearing, 'waits'); if (i < 3) { ok(S.bill.stuck === i && S.bill.step === 0 && S.bill.p === 0, 'the reading starts over'); R.luck = () => 1; while (!S.hearing) R.tick(S); R.luck = reading; } } ok(!S.bill && S.law[b.law].at !== b.to, 'three waits and it falls');
+    S = again(); const pr = S.hearing.promise; if (!pr) { ok(R.laws.answer(S, 'promise') === false, 'nothing to promise'); continue; } promised++; R.laws.answer(S, 'promise'); ok(S.owed.length === 1 && R.laws.open(S).some(x => x.law === pr.law && x.to === pr.to), 'what you promised is open'); S.bill = null;
+    const K = copy(S); K.owed[0].left = 3; const Z = copy(K); Z.owed = []; let ev = run(K, 3); run(Z, 3); ok(ev.some(e => e.type === 'promise-broken') && !K.owed.length && K.trust < Z.trust - 7, 'broken: trust and bad memory'); R.luck = () => 0; ok(R.laws.lay(S, pr.law, pr.to), 'laid'); ev = []; for (let i = 0; i < 40 && S.bill; i++) ev.push(...R.tick(S)); R.luck = reading; ok(ev.some(e => e.type === 'promise-kept') && !S.owed.length, 'kept');
+  }
+  ok(promised > 3, 'promises tried: ' + promised);
+  const S = three(3); S.trust = 10; ok(R.laws.open(S).every(x => R.laws.why(S, x.law, x.to) === (S.gov.every(p => R.gov.stance(S, p, x.law, x.to) > 0) ? null : 'trust')), 'below 20 only what every partner wants'); S.trust = 60; ok(R.laws.open(S).every(x => R.laws.why(S, x.law, x.to) === null) && R.laws.why(S, 'week', 2) === 'shut', 'else all that is open');
+  const m35 = (S.trust = 36, R.laws.months(S)); S.trust = 12; ok(R.laws.months(S) > m35, 'poor trust: readings crawl'); const E0 = game(); ok(!R.laws.open(E0).length && R.laws.why(E0, 'week', 1) === 'shut', 'without a government no law is open');
+  { // Two parties swapped, and one that is silent: the odds belong to the data, not to the slot
+    const S = three(9), Z = copy(S), [a, b] = [IDS[0], IDS[3]], sw = p => p === a ? b : p === b ? a : p; S.seats[a] = 31; S.seats[b] = 9; Z.seats[a] = 9; Z.seats[b] = 31; for (const f of ['parties', 'support', 'programme']) { const x = Z[f][a]; Z[f][a] = Z[f][b]; Z[f][b] = x; } Z.gov = S.gov.map(sw);
+    ok(R.gov.moves(S).every(x => near(R.laws.odds(S, x.law, x.to), R.laws.odds(Z, x.law, x.to)) && R.laws.why(S, x.law, x.to) === R.laws.why(Z, x.law, x.to)), 'swapped slots swap'); ok(!/['"`]p\d['"`]|\.p[1-9]\b/.test(['laws', 'rules', 'budget', 'pops', 'asks', 'ticker', 'save'].map(f => require('fs').readFileSync(`${__dirname}/../../game/js/${f}.js`, 'utf8')).join()), 'no rule names a slot');
+    const p = IDS[2], x = R.gov.moves(S).find(x => R.gov.stance(S, p, x.law, x.to)); S.parties[p].stance[x.law] = null; const o = R.laws.odds(S, x.law, x.to); S.seats[p] = 0; ok(near(o, R.laws.odds(S, x.law, x.to)) && R.laws.preview(S, x.law, x.to).parties[p] === 0, 'a silent party counts for nobody'); }
+  let far = 0; for (let g = 1; g <= 6; g++) { const S = three(g); run(S, 60); far = Math.max(far, Math.abs(S.trust - R.gov.worth(S, S.gov).trust)); } ok(far < 4, 'trust ends where worth says, after 5 quiet years: ' + far);
+}));
+
 check('moods and faces', noAsks(() => {
   const at = (face, mood) => R.mood.faceAt({ face }, mood).id, k = T.mood.sticky;
-  for (const [lo, hi, line] of [['sulk', 'grumpy', 20], ['grumpy', 'calm', 34], ['calm', 'happy', 62]]) ok(at(lo, line + k - 0.01) === lo && at(lo, line + k) === hi && at(hi, line - k) === hi && at(hi, line - k - 0.01) === lo, 'no flicker at ' + line);
+  for (const [lo, hi, line] of [['sulk', 'grumpy', 20], ['grumpy', 'calm', 34], ['calm', 'happy', 80]]) ok(at(lo, line + k - 0.01) === lo && at(lo, line + k) === hi && at(hi, line - k) === hi && at(hi, line - k - 0.01) === lo, 'no flicker at ' + line);
   ok(at('happy', 5) === 'sulk' && at('sulk', 90) === 'happy', 'more than one step at once');
   const S = game(), a = R.area(S, 'skane'); R.pops.remember(a, 'old', -60); ok(a.pops.old.mem === -R.POPRULES.memMax, 'memory has an end'); run(S, 17); ok(Math.abs(a.pops.old.mem + R.POPRULES.memMax / 2) < 0.5, 'and is half gone after 17 months');
-  R.pull(S, 'skane', 'tax', 'high'); R.pull(S, 'skane', 'services', 'lean'); const ev = run(S, 36); ok(a.face !== 'calm' && ev.some(e => e.type === 'mood-down' && e.area === 'skane'), 'high tax and lean services at once are not borne');
-  const t = R.budget.taxOf(a), pay = R.mood.face(a).pay; a.face = 'calm'; ok(pay < 1 && near(t, R.budget.taxOf(a) * pay), 'and they pay less');
-  const G = game(), b = R.area(G, 'narke'); R.pull(G, 'narke', 'services', 'generous'); let glad = false; for (let i = 0; i < 48; i++) { R.tick(G); glad = glad || KEYS.some(q => R.pops.face(b, q) === 'happy'); } ok(glad, 'good care makes somebody happy');
+  R.pull(S, null, 'tax', 1); R.pull(S, 'skane', 'step', 1); const ev = run(S, 36); ok(a.face !== 'calm' && ev.some(e => e.type === 'mood-down' && e.area === 'skane'), 'high tax twice over is not borne');
+  const t = R.budget.taxOf(S, a), pay = R.mood.face(a).pay; a.face = 'calm'; ok(pay < 1 && near(t, R.budget.taxOf(S, a) * pay), 'and they pay less');
+  const C = game(); C.coins = 800; run(C, 2); ok(R.pops.why(C, C.areas[0], 'work').find(x => x.icon === 'chest').points < -15, 'coins heaped up weigh on everybody');
+  const G = game(), b = R.area(G, 'narke'); law(G, 'care', 1); law(G, 'homes', 1); law(G, 'pension', 1); G.coins = 150; R.pull(G, 'narke', 'project', 'clinic'); let glad = false; for (let i = 0; i < 48; i++) { R.tick(G); glad = glad || KEYS.some(q => R.pops.face(b, q) === 'happy'); } ok(glad, 'good care makes somebody happy');
 }));
 
 check('requests and streak', () => {
   let seen = 0, worst = 0; const who = {};
   for (let g = 1; g <= 12; g++) {
-    const S = game(g), last = {}; let when = 0, m = 0;
+    const S = game(g), last = {}; if (g % 4 === 1) for (const a of S.areas.slice(0, 5)) R.pull(S, a.id, 'step', 1); let when = 0, m = 0;
     while (!S.over) {
       const before = S.asks.map(q => q.area), ev = R.tick(S); m++;
       ok(S.asks.length <= T.ask.max, 'three at most'); worst = Math.max(worst, S.asks.length);
@@ -190,10 +230,10 @@ check('requests and streak', () => {
   ok(seen > 12 * 50 && worst === 3, `requests: ${seen}, at once: ${worst}`);
   ok(KEYS.every(k => who[k] > 9), 'every kind asks for something: ' + JSON.stringify(who));
   const G = (lever, choice, l, c) => { const S = game(); S.asks = [{ area: 'narke', pop: 'old', lever, choice, left: 5 }]; return R.asks.granted(S, 'narke', l, c); };
-  ok(G('tax', 'normal', 'tax', 'low') && G('services', 'normal', 'services', 'generous') && G('project', 'small', 'project', 'big') && !G('project', 'big', 'project', 'small') && !G('tax', 'low', 'tax', 'normal') && !G('tax', 'normal', 'services', 'generous'), 'that or better grants it');
+  ok(G('step', 0, 'step', 0) && G('step', 0, 'step', -1) && !G('step', 0, 'step', 1) && G('project', 'homes', 'project', 'homes') && !G('project', 'homes', 'project', 'school') && !G('project', 'homes', 'step', -1), 'that grants it, and for tax a lower one too');
   const S = game(); S.nextAsk = 1e9; S.coins = 900; const pull = (id, l, c) => R.pull(S, id, l, c).events.map(e => e.type).join();
-  pull('narke', 'tax', 'low'); ok(S.streak === 0 && S.last === 'narke', 'the first kind thing only starts it'); pull('gotland', 'tax', 'low'); ok(S.streak === 0, 'far away does not count'); pull('oland', 'project', 'small'); ok(S.streak === 1, 'next door does');
-  pull('smaland', 'tax', 'high'); ok(S.streak === 1 && S.last === 'oland', 'unkind neither counts nor breaks'); ok(pull('smaland', 'services', 'generous') === 'services-generous,streak' && S.streak === 2, 'two in a row get a line'); S.streakMax === 12 || ok(false, 'ring');
+  pull('narke', 'step', -1); ok(S.streak === 0 && S.last === 'narke', 'the first kind thing only starts it'); pull('gotland', 'step', -1); ok(S.streak === 0, 'far away does not count'); pull('oland', 'project', 'homes'); ok(S.streak === 1, 'next door does');
+  pull('smaland', 'step', 1); ok(S.streak === 1 && S.last === 'oland', 'unkind neither counts nor breaks'); ok(pull('smaland', 'project', 'clinic') === 'project-start,streak' && S.streak === 2, 'two in a row get a line'); S.streakMax === 12 || ok(false, 'ring');
   run(S, 11); ok(S.streak === 2, 'holds 11'); R.tick(S); ok(S.streak === 1 && S.streakLeft === 3, 'drops at 12'); run(S, 3); ok(S.streak === 0 && S.best === 2, 'gone 3 later, the best stays'); run(S, 9); ok(S.streak === 0, 'never below 0');
 });
 
@@ -202,11 +242,14 @@ check('save and reload, the same luck', () => {
   const store = {}, fake = { getItem: k => k in store ? store[k] : null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
   const put = v => Object.defineProperty(globalThis, 'localStorage', { value: v, configurable: true, writable: true }), had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   put(fake); let s = 5; const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
-  ok(R.save.read() === null && R.save.best() === 0, 'nothing saved yet');
+  ok(R.save.read() === null && R.save.best() === 0, 'nothing saved yet'); let held = 0;
   for (let g = 0; g < 10; g++) {
     let S = game(100 + g), L = copy(S), loads = 0; // L is reloaded now and then, S never
     while (!S.over) {
-      if (rnd() < 0.4) { const [l, c] = CHOICES[Math.floor(rnd() * 8)], id = S.areas[Math.floor(rnd() * 25)].id, a = R.pull(S, id, l, c), b = R.pull(L, id, l, c); ok(JSON.stringify(a) === JSON.stringify(b), 'the same answer'); R.ticker.filter(a.events, S); R.ticker.filter(b.events, L); }
+      if (!S.gov.length || (S.month === 6 && rnd() < 0.2)) { const set = IDS.filter(() => rnd() < 0.5); ok(JSON.stringify(R.gov.form(S, set)) === JSON.stringify(R.gov.form(L, set)), 'the same government'); }
+      if (S.hearing) { held++; if (rnd() < 0.5) { R.save.write(L); L = R.save.read(); } ok(L.hearing && L.hearing.group === S.hearing.group, 'the hearing came back'); const how = ['mend', 'promise', 'force', 'wait'][Math.floor(rnd() * 4)], a = R.laws.answer(S, how), b = R.laws.answer(L, how); ok(JSON.stringify(a) === JSON.stringify(b), 'the same outcome'); if (!a) { R.laws.answer(S, 'wait'); R.laws.answer(L, 'wait'); } }
+      const can = R.laws.open(S); if (can.length && rnd() < 0.3) { const x = can[Math.floor(rnd() * can.length)]; R.laws.lay(S, x.law, x.to); R.laws.lay(L, x.law, x.to); }
+      if (rnd() < 0.4) { const [l, c] = CHOICES[Math.floor(rnd() * 9)], id = l === 'tax' ? null : S.areas[Math.floor(rnd() * 25)].id, a = R.pull(S, id, l, c), b = R.pull(L, id, l, c); ok(JSON.stringify(a) === JSON.stringify(b), 'the same answer'); R.ticker.filter(a.events, S); R.ticker.filter(b.events, L); }
       if (rnd() < 0.1 || S.cards.length) { ok(R.save.write(L), 'written'); L = R.save.read(); loads++; ok(L && JSON.stringify(L) === JSON.stringify(S), 'back as it was'); }
       if (S.cards.length && rnd() < 0.5) { ok(L.cards.join() === 'merge-1968', 'the open card came back, once'); R.closeCard(S, 'merge-1968'); R.closeCard(L, 'merge-1968'); R.save.write(L); ok(!R.save.read().cards.length, 'a closed card stays closed'); }
       const a = R.tick(S), b = R.tick(L); ok(JSON.stringify(a) === JSON.stringify(b), 'the same month'); ok(JSON.stringify(R.ticker.filter(a, S)) === JSON.stringify(R.ticker.filter(b, L)), 'the same lines');
@@ -214,8 +257,8 @@ check('save and reload, the same luck', () => {
     }
     R.save.write(L); L = R.save.read(); ok(L.over && JSON.stringify(L) === JSON.stringify(S) && !R.tick(L).length, 'after the last month too'); ok(loads > 5, 'reloaded'); ok(R.save.best() >= S.best, 'the best streak is kept');
   }
-  const best = R.save.best(); R.save.write(game()); ok(best > 0 && R.save.best() === best, 'a new reign keeps the best ever'); R.save.clear(); ok(R.save.read() === null && R.save.best() === best, 'cleared');
-  const good = { v: 3, S: game() }; for (const [bad, why] of [['{oh', 'broken'], ['null', 'null'], ['7', 'a number'], [JSON.stringify({ ...good, v: 2 }), 'an old one'], [JSON.stringify({ v: 3 }), 'empty'], [JSON.stringify({ v: 3, S: { ...good.S, pack: 'mars' } }), 'another land'], [JSON.stringify({ v: 3, S: { ...good.S, areas: [{ id: 'uppsala', size: 1, mood: 1 }] } }), 'an unknown area'], [JSON.stringify({ v: 3, S: { ...good.S, areas: good.S.areas.map(a => ({ ...a, pops: undefined })) } }), 'without people'], [JSON.stringify({ v: 3, S: { ...good.S, coins: null } }), 'no coins']]) { store.itr_save = bad; ok(R.save.read() === null, 'a save that is ' + why + ' is left alone'); }
+  ok(held > 5, 'hearings: ' + held); const best = R.save.best(); R.save.write(game()); ok(best > 0 && R.save.best() === best, 'a new reign keeps the best ever'); R.save.clear(); ok(R.save.read() === null && R.save.best() === best, 'cleared');
+  const good = { v: 4, S: game() }; for (const [bad, why] of [['{oh', 'broken'], ['null', 'null'], ['7', 'a number'], [JSON.stringify({ ...good, v: 3 }), 'an old one'], [JSON.stringify({ v: 4, S: { ...good.S, v: 3 } }), 'old inside'], [JSON.stringify({ v: 4, S: { ...good.S, law: {} } }), 'without laws'], [JSON.stringify({ v: 4 }), 'empty'], [JSON.stringify({ v: 4, S: { ...good.S, pack: 'mars' } }), 'another land'], [JSON.stringify({ v: 4, S: { ...good.S, areas: [{ id: 'uppsala', size: 1, mood: 1 }] } }), 'an unknown area'], [JSON.stringify({ v: 4, S: { ...good.S, areas: good.S.areas.map(a => ({ ...a, pops: undefined })) } }), 'without people'], [JSON.stringify({ v: 4, S: { ...good.S, coins: null } }), 'no coins']]) { store.itr_save = bad; ok(R.save.read() === null, 'a save that is ' + why + ' is left alone'); }
   const no = () => { throw new Error('no'); }; put({ getItem: no, setItem: no, removeItem: no }); ok(R.save.write(game()) === false && R.save.read() === null && R.save.best() === 0, 'storage that throws'); R.save.clear(); put(undefined); ok(R.save.write(game()) === false && R.save.read() === null, 'no storage'); R.save.clear();
   if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage;
 });
@@ -235,36 +278,37 @@ check('merge (made-up land)', () => {
     links: [{ a: 'town', b: 'ring' }, { a: 'ring', b: 'field' }], changes: [{ date: '6-01-01', type: 'merge', from: 'town', into: 'ring', name: null, fact: 'm' }] } } };
   const state = T.stateCost; T.stateCost = 8; T.ask.max = 0; // a bill three areas can pay, no requests
   const S = R.newGame(L, 'test'), town = R.area(S, 'town'), k = R.area(S, 'ring'); town.weight = 1.5; k.weight = 0.5; for (const [a, w] of [[town, 1.5], [k, 0.5]]) { for (const q of KEYS) a.pops[q].n *= w; a.young *= w; a.start *= w; }
-  run(S, 30); S.coins = 900; R.pull(S, 'town', 'project', 'big'); R.pull(S, 'ring', 'project', 'small'); R.pull(S, 'town', 'services', 'generous');
-  run(S, 23); S.coins = 900; R.pull(S, 'town', 'project', 'small'); R.pull(S, 'ring', 'tax', 'low');
+  for (const c of ['homes', 'school', 'clinic']) { S.coins = 900; R.pull(S, 'town', 'project', c); R.pull(S, 'ring', 'project', c); run(S, 10); }
+  run(S, 23); S.coins = 900; R.pull(S, 'town', 'project', 'homes'); R.pull(S, 'ring', 'step', -1);
   let ev = run(S, 6); ok(S.year === 5 && S.month === 12 && S.areas.length === 3 && !ev.some(e => e.type === 'change'), 'still three the month before');
   const G = copy(S), real = R.applyChanges; R.applyChanges = () => []; R.tick(G); R.applyChanges = real;
   const people = total;
   ev = R.tick(S); ok(ev.filter(e => e.type === 'change').length === 1, 'the event');
   ok(S.areas.length === 2 && !R.area(S, 'town') && S.links.join('|') === 'ring,field', 'one area, no loose links');
   ok(near(people(S), people(G)) && near(k.size, 100 * R.pops.people(k) / k.start) && near(k.pops.old.n, R.area(G, 'town').pops.old.n + R.area(G, 'ring').pops.old.n) && near(k.weight, 2), 'nobody is lost, weights add up'); ok(near(S.coins, G.coins), 'coins stay');
-  ok(k.tax === 'low' && k.services === 'normal' && k.wait.tax === R.area(G, 'ring').wait.tax, 'the one that stays keeps its levers');
-  ok(k.projects.length === 2 && k.projects[0].kind === 'big' && k.projects[1].kind === 'small' && k.projects[1].life === T.projectLasts - 1, 'two projects stay, biggest first, then newest: ' + JSON.stringify(k.projects));
+  ok(k.step === -1 && k.stepWait === R.area(G, 'ring').stepWait, 'the one that stays keeps its mark');
+  ok(k.projects.length === 4 && k.projects.every(p => p.left === 0), 'four buildings stay, those that stand first: ' + JSON.stringify(k.projects));
   ok(k.history.length === T.history && near(k.history.at(-1), k.size), 'the graph ends at the new size');
-  ok(R.preview(S, 'town', 'tax', 'low') === null && R.can(S, 'town', 'tax', 'low').why === 'unknown', 'the town is gone, nothing breaks');
+  ok(R.preview(S, 'town', 'step', -1) === null && R.can(S, 'town', 'step', -1).why === 'unknown', 'the town is gone, nothing breaks');
   ok(!run(S, 100).some(e => e.type === 'change'), 'only once'); delete R.packs.mergeland; T.stateCost = state; T.ask.max = 3;
 });
 
 check('10 the end', () => {
   const S = game(), ev = run(S, 323); ok(!S.over && S.year === 1976 && S.month === 12, 'December 1976'); R.tick(S);
   ok(S.over && S.year === 1976 && S.month === 12, 'over after it'); const was = JSON.stringify(S);
-  ok(!run(S, 5).length && !R.pull(S, 'uppland', 'tax', 'low').ok && JSON.stringify(S) === was, 'nothing moves after the end');
+  ok(!run(S, 5).length && !R.pull(S, 'uppland', 'step', -1).ok && R.laws.lay(S, 'week', 1) === false && JSON.stringify(S) === was, 'nothing moves after the end');
   const N = game(); ok(N.year === 1950 && N.areas.length === 25 && !R.tick(N).some(e => e.type === 'change'), 'a new game starts clean');
 });
 
 check('events and history', () => {
-  const types = new Set(['project-start', 'project-done', 'project-worn', 'grow', 'shrink', 'moving', ...KEYS.flatMap(k => ['up', 'down', 'more', 'less'].map(x => `pop-${x}-${k}`)), 'chest-low', 'chest-full', 'debt-start', 'debt-out', 'bank-no', 'state-grows', 'streak', 'ask', 'ask-yes', 'ask-no', 'mood-up', 'mood-down', 'idle', 'change']);
-  for (const [l, c] of CHOICES) if (l !== 'project') types.add(l + '-' + c);
+  const types = new Set(['project-start', 'project-done', 'grow', 'shrink', 'moving', ...KEYS.flatMap(k => ['up', 'down', 'more', 'less'].map(x => `pop-${x}-${k}`)), 'chest-low', 'chest-full', 'debt-start', 'debt-out', 'bank-no', 'state-grows', 'streak', 'ask', 'ask-yes', 'ask-no', 'mood-up', 'mood-down', 'idle', 'change']);
+  const fresh = ['nation-low', 'nation-normal', 'nation-high', 'law-lay', 'law-read', 'law-pass', 'law-fell', 'law-dropped', 'hearing', 'promise', 'promise-kept', 'promise-broken', 'gov-new', 'trust-low', 'trust-lost', 'trust-back']; for (const t of ['tax-low', 'tax-normal', 'tax-high', ...fresh]) types.add(t);
   let s = 7; const r = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296, seen = new Set();
   for (let g = 0; g < 40; g++) {
     const S = game(g);
     while (!S.over) {
-      const [l, c] = CHOICES[Math.floor(r() * 8)], a = S.areas[Math.floor(r() * S.areas.length)], ev = g ? R.pull(S, a.id, l, c).events : [];
+      const [l, c] = CHOICES[Math.floor(r() * 9)], a = S.areas[Math.floor(r() * S.areas.length)], ev = g ? R.pull(S, l === 'tax' ? null : a.id, l, c).events : [];
+      if (g > 1) { if (!S.gov.length || r() < 0.02) ev.push(...R.gov.form(S, IDS.filter(() => r() < 0.5)).events); if (S.hearing) { const how = ['mend', 'promise', 'force', 'wait'][Math.floor(r() * 4)]; ev.push(...(R.laws.answer(S, how) || R.laws.answer(S, 'wait')).events); } const can = R.laws.open(S), x = can[Math.floor(r() * can.length)]; if (x) { const d = R.laws.lay(S, x.law, x.to); if (d) ev.push(...d.events); } }
       ev.push(...R.tick(S));
       for (const e of ev) { seen.add(e.type); ok(types.has(e.type), 'type ' + e.type); ok(!e.area || E.areas.some(x => x.id === e.area), 'area'); }
       for (const x of S.areas) ok(x.history.length <= T.history && x.size > 10 && x.size < 400, 'size ' + x.size);
@@ -272,8 +316,9 @@ check('events and history', () => {
     }
   }
   const missing = [...types].filter(t => !seen.has(t)); ok(missing.every(t => t === 'idle' || t.startsWith('pop-')) && missing.length < 14, 'never seen: ' /* requests leave no 8 silent months */ + missing);
-  if (R.lines) for (const t of [...types, 'grow-many', 'shrink-many']) ok(t === 'change' || R.lines[t], 'no lines for ' + t);
-  ok(Object.values(R.lines).flat().every(l => !/\{(?!area\}|to\})/.test(l)), 'no unknown words to fill in');
+  if (R.lines) for (const t of [...types, 'grow-many', 'shrink-many']) if (!fresh.includes(t)) ok(t === 'change' || R.lines[t], 'no lines for ' + t);
+  const due = fresh.filter(t => !R.lines[t]); if (due.length) console.log('     waiting for the Writer, lines for: ' + due.join(', '));
+  ok(Object.values(R.lines).flat().every(l => !/\{(?!area\}|to\}|law\}|group\})/.test(l)), 'no unknown words to fill in');
 });
 
 check('the ticker filter', () => {
@@ -293,10 +338,10 @@ check('the ticker filter', () => {
     const S = game(), named = {}; let last = -9;
     while (!S.over) {
       for (let k = 0; k < g % 4; k++) {
-        const a = S.areas[Math.floor(rnd() * 25)], [l, c] = CHOICES[Math.floor(rnd() * 8)], ev = R.pull(S, a.id, l, c).events;
+        const a = S.areas[Math.floor(rnd() * 25)], [l, c] = CHOICES[Math.floor(rnd() * 9)], ev = R.pull(S, l === 'tax' ? null : a.id, l, c).events;
         ok(F(ev, S).length === ev.length, 'replies pass'); if (ev[0] && ev[0].area) named[a.id] = S.year * 12 + S.month;
       }
-      const ev = R.tick(S), now = S.year * 12 + S.month, out = F(ev, S).filter(x => !/^(chest|debt)/.test(x.type));
+      const ev = R.tick(S), now = S.year * 12 + S.month, out = F(ev, S).filter(x => !/^(chest|debt|trust)/.test(x.type));
       if (!out.length) continue;
       ok(out.length === 1 && now - last >= 2, 'one unasked line in two months'); last = now; if (/many/.test(out[0].type)) many++;
       if (out[0].area) { ok(!(now - named[out[0].area] < 6), 'not named twice within six'); named[out[0].area] = now; }

@@ -47,7 +47,7 @@ Three layers, each with one job. **Pops** live and vote. **Groups** are loud: cl
 
 **Government.** Pick any set of parties. Each expects one law from its programme within 2½ years, or it walks out. You may rebuild once a year, for 5 trust.
 **Trust** (0 to 100, legitimacy) glides 6% a month towards:
-`40 × seats (full at half) + 15 × clout of its voters (full at half) + 25 × how close their stances are + 20 × approval in the whole country − 5 if the biggest party is left out − 6 for each partner you don't need for half the seats − debt (1 per 40 owed, 12 at most)`
+`22 × seats (full at half) + 8 × clout of its voters (full at half) + 25 × how close their stances are (from 0.4 up) + 30 × approval in the whole country (from 44, full at 90; below 44 it takes 1.7 a point, 30 at most) − 5 if the biggest party is left out − 6 for each partner you don't need for half the seats − debt (1 per 40 owed, 16 at most)`
 
 **Laws.** Nine tracks of three steps, one dot lit; one step at a time, either way. The real position of each in 1950 is **NEEDS SOURCE**.
 

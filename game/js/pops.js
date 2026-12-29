@@ -35,15 +35,18 @@ const size = a => 100 * people(a) / a.start;
 
 // ---- living ----
 const standing = (a, f) => { let s = 0; for (const p of a.projects) if (p.left <= 0) s += f(p.kind); return s; };
-const parts = (S, a, k) => { const D = P(); return [
-  { icon: 'coin', points: D.pay[k] * (1 - D.rise + D.rise * S.prod) + D.tax[a.tax][k] },
+// What tax gives or takes against the start, in points of living
+const taxed = (S, a, k, rate = R.budget.rate(S, a) - 1) => { const t = P().tax; return (rate > 0 ? t.high : t.low)[k] * Math.abs(rate) / t.full; };
+const fit = l => { const s = l.reduce((s, x) => s + x.points, 0), off = clamp(s, 0, 100) - s; if (off) l[0].points += off; return l; }; // past 0 or 100 pay gives way
+const parts = (S, a, k) => { const D = P(); return fit([
+  { icon: 'coin', points: D.pay[k] * (1 - D.rise + D.rise * S.prod) + taxed(S, a, k) },
   { icon: 'house', points: -D.crowd[k] * clamp((size(a) - 100) * D.crowdPer, D.crowdMin, D.crowdMax) },
-  { icon: 'heart', points: D.services[a.services][k] },
-  { icon: 'crane', points: standing(a, kind => D.project[kind][k]) }]; };
+  { icon: 'heart', points: R.laws.living(S, k) },
+  { icon: 'crane', points: standing(a, kind => D.project[kind][k]) }]); };
 // The living a kind is heading for: the sum of its parts. Same sums, without the lists, because every month asks 200 times.
 const goalsOf = (S, a) => {
-  const D = P(), rise = 1 - D.rise + D.rise * S.prod, crowd = clamp((size(a) - 100) * D.crowdPer, D.crowdMin, D.crowdMax), tax = D.tax[a.tax], care = D.services[a.services], done = a.projects.filter(p => p.left <= 0);
-  return k => { let s = D.pay[k] * rise + tax[k] - D.crowd[k] * crowd + care[k]; for (const p of done) s += D.project[p.kind][k]; return s; };
+  const D = P(), rise = 1 - D.rise + D.rise * S.prod, crowd = clamp((size(a) - 100) * D.crowdPer, D.crowdMin, D.crowdMax), rate = R.budget.rate(S, a) - 1, done = a.projects.filter(p => p.left <= 0);
+  return k => { let s = D.pay[k] * rise + taxed(S, a, k, rate) - D.crowd[k] * crowd + R.laws.living(S, k); for (const p of done) s += D.project[p.kind][k]; return clamp(s, 0, 100); };
 };
 const goal = (S, a, k) => goalsOf(S, a)(k);
 
@@ -63,34 +66,39 @@ const remember = (a, k, x) => { const p = a.pops[k], m = P().memMax; p.mem = cla
 const cheer = (a, k, x) => { remember(a, k, x); a.pops[k].soon = 2; };
 
 // ---- work: who becomes what this month -> [from, to, how many] ----
-function flows(a) {
-  const D = P(), n = k => a.pops[k].n, out = [], go = (from, year, to) => { const x = n(from) * year / 12; for (const k in to) out.push([from, k, x * to[k]]); };
-  go('farm', D.farm[a.tax], D.farmTo); go('hand', D.hand, D.handTo); go('home', D.home[a.services], D.homeTo);
-  go('work', D.school[a.services], { desk: 1 }); go('shop', D.shop[a.tax], D.shopTo); go('desk', D.open[a.tax], { shop: 1 });
+function flows(S, a) {
+  const D = P(), at = l => S.law[l].at, n = k => a.pops[k].n, out = [], go = (from, year, to) => { const x = n(from) * year / 12; for (const k in to) out.push([from, k, x * to[k]]); };
+  go('farm', D.farm[at('land')], D.farmTo); go('hand', D.hand[at('land')], D.handTo); go('home', D.home[at('child')], D.homeTo);
+  go('work', D.school[at('school')], { desk: 1 }); go('shop', D.shop[at('trade')], D.shopTo); go('desk', D.open[at('trade')], { shop: 1 });
   const site = standing(a, x => D.site[x]); if (site) for (const k of D.siteFrom) go(k, site, { work: 1 });
-  const want = (D.staff[a.services] * adults(a) - n('staff')) * D.hire;
+  let part = D.staff + standing(a, x => D.staffHouse[x]); for (const l in D.staffLaw) part += D.staffLaw[l][at(l)];
+  const want = (part * adults(a) - n('staff')) * D.hire;
   for (const k in D.hireFrom) out.push(want > 0 ? [k, 'staff', Math.min(want * D.hireFrom[k], n(k) * 0.02)] : ['staff', k, -want * D.hireFrom[k]]);
   return out;
 }
 // ---- moving: what draws people to an area ----
-function draw(a) {
+function draw(S, a) {
   const D = P(), t = adults(a); let town = 0, life = 0;
   for (const k of D.town) town += a.pops[k].n;
-  const tax = D.tax[a.tax], care = D.services[a.services], done = a.projects.filter(p => p.left <= 0);
-  for (const k of KEYS) { let x = tax[k] + care[k]; for (const p of done) x += D.project[p.kind][k]; life += a.pops[k].n * x; }
+  const rate = R.budget.rate(S, a) - 1, done = a.projects.filter(p => p.left <= 0); // laws are the same everywhere
+  for (const k of KEYS) { let x = taxed(S, a, k, rate); for (const p of done) x += D.project[p.kind][k]; life += a.pops[k].n * x; }
   return D.drawTown * town / t + D.drawLife * life / t + standing(a, x => D.drawProject[x]) + D.drawMood * (a.mood - 50) - D.drawCrowd * size(a);
 }
 const pace = (from, to) => { const D = P(); return clamp((to - from) * D.move, 0, D.moveMax); }; // share of a kind that goes, a month
 
+// How the chest weighs on every mood: a debt, or coins heaped up over people's heads
+const weight = S => { const M = R.TUNE.mood, H = M.hoard; return S.coins < 0 ? Math.min(M.debtMax, -S.coins / M.debtPer) : Math.min(H.max, Math.max(0, S.coins - H.over) / H.per); };
 function live(S) {
-  const D = P(); S.prod *= 1 + D.prod / 12;
+  const D = P(); S.prod *= 1 + (D.prod + D.lawGrow * R.laws.sum(S, 'grow')) / 12;
   for (const a of S.areas) {
-    a.hope += D.hopeYear / 12; a.owe = Math.min(R.TUNE.mood.debtMax, Math.max(0, -S.coins) / R.TUNE.mood.debtPer);
+    a.hope += D.hopeYear / 12; a.owe = weight(S);
     const to = goalsOf(S, a); for (const k of KEYS) { const p = a.pops[k]; p.living += (to(k) - p.living) * D.glide; p.used += (p.living - p.used) * D.usedTo + D.creep / 12; p.mem *= 1 - R.TUNE.mood.fade; }
   }
 }
+// What the young become, as the laws stand
+const firsts = S => { const D = P(); return Object.fromEntries(KEYS.map(k => { let x = D.first[k]; for (const l in D.firstLaw) x += D.firstLaw[l][S.law[l].at][k]; return [k, Math.max(0, x)]; })); };
 function age(S, a) {
-  const D = P(), first = D.first[a.services], grown = a.young / D.grow / 12, born = adults(a) * D.born / 12, died = a.pops.old.n / D.rest / 12;
+  const D = P(), first = firsts(S), grown = a.young / D.grow / 12, born = adults(a) * D.born / 12, died = a.pops.old.n / D.rest / 12;
   let w = 0; for (const k of KEYS) w += first[k];
   for (const k of KEYS) if (k !== 'old') { const g = a.pops[k].n / D.work / 12; a.pops[k].n -= g; a.pops.old.n += g; }
   a.pops.old.n -= died; a.young += born - grown;
@@ -98,7 +106,7 @@ function age(S, a) {
   S.folk.born += born; S.folk.died += died;
 }
 function move(S) {
-  const D = P(), by = {}, plan = []; for (const a of S.areas) by[a.id] = { a, d: draw(a), t: adults(a) };
+  const D = P(), by = {}, plan = []; for (const a of S.areas) by[a.id] = { a, d: draw(S, a), t: adults(a) };
   for (const l of S.links) for (const [x, y] of [[by[l[0]], by[l[1]]], [by[l[1]], by[l[0]]]]) {
     const r = pace(x.d, y.d); if (!r) continue;
     for (const k of D.movers) plan.push([x.a, y.a, k, x.a.pops[k].n * r, x.a.young * x.a.pops[k].n / x.t * r]); // their children go along
@@ -110,7 +118,7 @@ function move(S) {
 function tick(S) {
   const ev = [], was = S.areas.map(a => { const t = adults(a); return KEYS.map(k => a.pops[k].n / t); });
   live(S);
-  for (const a of S.areas) { for (const [x, y, n] of flows(a)) { a.pops[x].n -= n; a.pops[y].n += n; } age(S, a); }
+  for (const a of S.areas) { for (const [x, y, n] of flows(S, a)) { a.pops[x].n -= n; a.pops[y].n += n; } age(S, a); }
   move(S);
   S.areas.forEach((a, i) => {
     const t = adults(a);
@@ -137,8 +145,8 @@ R.pops = {
   trend(a, k) { const p = a.pops[k], y = p.flow / this.share(a, k); return y > 0.01 ? 1 : y < -0.01 ? -1 : 0; }, // its share grows or shrinks by 1 in 100 a year
   // Where this kind goes: out = areas it moves to; work = kinds it turns into (dir 1) or is joined by (dir -1). The strongest one or two of each, strongest first
   moves(S, a, k) {
-    const me = draw(a), out = P().movers.includes(k) ? R.neighbours(S, a.id).map(id => [id, pace(me, draw(R.area(S, id)))]).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]).slice(0, 2).map(x => x[0]) : [];
-    const net = {}; for (const [x, y, n] of flows(a)) { if (x === k) net[y] = (net[y] || 0) + n; if (y === k) net[x] = (net[x] || 0) - n; }
+    const me = draw(S, a), out = P().movers.includes(k) ? R.neighbours(S, a.id).map(id => [id, pace(me, draw(S, R.area(S, id)))]).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]).slice(0, 2).map(x => x[0]) : [];
+    const net = {}; for (const [x, y, n] of flows(S, a)) { if (x === k) net[y] = (net[y] || 0) + n; if (y === k) net[x] = (net[x] || 0) - n; }
     const work = Object.entries(net).filter(x => Math.abs(x[1]) * 12 > a.pops[k].n * 0.003).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 2).map(([to, n]) => ({ to, dir: n > 0 ? 1 : -1 }));
     return { out, work };
   },
@@ -146,7 +154,7 @@ R.pops = {
   nation: (S, k) => ({ share: share(S, k), start: S.folk.line[k][0], living: average(S, k, a => a.pops[k].living), used: average(S, k, a => a.pops[k].used), face: S.folk.face[k], line: S.folk.line[k] }),
   // The neighbour most people go to (or, where more come than go, come from)
   partner(S, a) {
-    const me = draw(a), l = R.neighbours(S, a.id).map(id => { const b = R.area(S, id), d = draw(b); return [id, a.drift < 0 ? pace(me, d) * adults(a) : pace(d, me) * adults(b)]; }).sort((x, y) => y[1] - x[1])[0];
+    const me = draw(S, a), l = R.neighbours(S, a.id).map(id => { const b = R.area(S, id), d = draw(S, b); return [id, a.drift < 0 ? pace(me, d) * adults(a) : pace(d, me) * adults(b)]; }).sort((x, y) => y[1] - x[1])[0];
     return l && l[1] > 0 ? l[0] : null;
   },
   january(S) { for (const k of KEYS) S.folk.line[k].push(share(S, k)); },
@@ -156,6 +164,6 @@ R.pops = {
     for (const id of KEYS) { const p = k.pops[id], q = c.pops[id], t = p.n + q.n; for (const f of ['living', 'used', 'mem', 'flow']) p[f] = (p[f] * p.n + q[f] * q.n) / t; p.n = t; p.face = R.mood.faceAt(p, mood(k, id)).id; }
     k.young += c.young; k.start += c.start;
   },
-  copy: a => ({ ...a, wait: { ...a.wait }, waitMax: { ...a.waitMax }, history: a.history.slice(), projects: a.projects.map(p => ({ ...p })), pops: Object.fromEntries(KEYS.map(k => [k, { ...a.pops[k] }])) }),
+  copy: a => ({ ...a, history: a.history.slice(), projects: a.projects.map(p => ({ ...p })), pops: Object.fromEntries(KEYS.map(k => [k, { ...a.pops[k] }])) }),
 };
 })();
